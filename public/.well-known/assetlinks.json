@@ -1,0 +1,9 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.nukkun.muti",
+    "sha256_cert_fingerprints":
+    ["93:7A:65:02:50:E2:51:4B:0F:57:D8:9F:69:90:3D:E2:D2:37:75:4E:58:9F:40:D6:41:3F:CC:D6:8A:BC:60:A2"]
+  }
+}]
