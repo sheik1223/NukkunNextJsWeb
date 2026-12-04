@@ -24,6 +24,7 @@ import useScrollToTop from "../src/api-manage/hooks/custom-hooks/useScrollToTop"
 import { useEffect } from "react";
 import ModuleChecker from "../src/components/module-select/ModuleChecker";
 import ProSubscriptionExpiredModal from "../src/components/pro-plan/ProSubscriptionExpiredModal";
+import FlashInfoModal from "../src/components/flash-info/FlashInfoModal";
 import App from "next/app";
 
 Router.events.on("routeChangeStart", nProgress.start);
@@ -97,6 +98,7 @@ function MyApp(props) {
                       <Toaster position="top-center" containerStyle={{ zIndex: 99999 }} />
                       <ModuleChecker />
                       <ProSubscriptionExpiredModal />
+                      <FlashInfoModal />
                       {getLayout(<Component {...pageProps} />)}
                     </RTL>
                   </ThemeProvider>

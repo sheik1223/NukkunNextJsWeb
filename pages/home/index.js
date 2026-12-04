@@ -7,7 +7,6 @@ import AiChatBotLauncher from "../../src/components/ai-chatbot/AiChatBotLauncher
 import MainLayout from "../../src/components/layout/MainLayout";
 import ModuleWiseLayout from "../../src/components/module-wise-layout";
 import ZoneGuard from "../../src/components/route-guard/ZoneGuard";
-import FlashInfoModal from "../../src/components/flash-info/FlashInfoModal";
 import SEO from "../../src/components/seo";
 import useGetLandingPage from "../../src/api-manage/hooks/react-query/useGetLandingPage";
 import { getCommonServerSideProps } from "utils/serverSidePropsHelper";
@@ -82,7 +81,6 @@ const Home = ({ metaData, configData }) => {
           landingPageData={dataLanding}
         />
       </MainLayout>
-      <FlashInfoModal />
       {!isRideModule && (
         <AiChatBotLauncher happyHourBannerActive={happyHourActive} />
       )}
