@@ -1,13 +1,20 @@
 import React from "react";
 import CssBaseline from "@mui/material/CssBaseline";
+import { useRouter } from "next/router";
 import MainLayout from "../../src/components/layout/MainLayout";
 import { getServerSideProps } from "../index";
-import TrackOrder from "../../src/components/track-order";
-import { NoSsr } from "@mui/material";
+import TrackOrderInput from "../../src/components/track-order/TrackOrderInput";
+import CustomContainer from "../../src/components/container";
+import SimpleMobileHeader from "components/common/SimpleMobileHeader";
 import SEO from "../../src/components/seo";
 import { getImageUrl } from "utils/CustomFunctions";
 
-const index = ({ configData, landingPageData }) => {
+const TrackOrderPage = ({ configData, landingPageData }) => {
+  const router = useRouter();
+  const orderId = Array.isArray(router.query.id)
+    ? router.query.id[0]
+    : router.query.id;
+
   return (
     <>
       <CssBaseline />
@@ -21,13 +28,14 @@ const index = ({ configData, landingPageData }) => {
         businessName={configData?.business_name}
       />
       <MainLayout configData={configData} landingPageData={landingPageData}>
-        <NoSsr>
-          <TrackOrder configData={configData} />
-        </NoSsr>
+        <SimpleMobileHeader title="Track Order" />
+        <CustomContainer>
+          <TrackOrderInput configData={configData} initialOrderId={orderId} />
+        </CustomContainer>
       </MainLayout>
     </>
   );
 };
 
-export default index;
+export default TrackOrderPage;
 export { getServerSideProps };

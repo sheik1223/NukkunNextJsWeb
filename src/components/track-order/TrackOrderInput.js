@@ -43,7 +43,7 @@ const mapBookingToTrackOrderData = (booking) =>
     delivered: booking.status_history?.completed,
   };
 
-const TrackOrderInput = ({ configData, pt = "62px" }) => {
+const TrackOrderInput = ({ configData, pt = "62px", initialOrderId }) => {
   const dispatch = useDispatch();
   const [showOrderDetails, setShowOrderDetails] = useState(false);
   const [didSearchTrip, setDidSearchTrip] = useState(false);
@@ -53,7 +53,7 @@ const TrackOrderInput = ({ configData, pt = "62px" }) => {
 
   const trackOrderFormik = useFormik({
     initialValues: {
-      order_id: "",
+      order_id: initialOrderId ? String(initialOrderId) : "",
       contact_person_number: "",
     },
     validationSchema: Yup.object().shape({
@@ -119,6 +119,16 @@ const TrackOrderInput = ({ configData, pt = "62px" }) => {
     },
     false,
   );
+
+  useEffect(() => {
+    if (!initialOrderId || !getToken()) {
+      return;
+    }
+
+    setShowOrderDetails(true);
+    refetchTrackOrder();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialOrderId]);
 
   useEffect(() => {
     if (serviceBookingTrackIsError) setShowOrderDetails(false);
