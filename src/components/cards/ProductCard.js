@@ -17,12 +17,6 @@ import React, { useEffect, useReducer, useState, useRef } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
-import {
-  setCart,
-  setDecrementToCartItem,
-  setIncrementToCartItem,
-  setRemoveItemFromCart,
-} from "redux/slices/cart";
 import { CustomButtonPrimary } from "styled-components/CustomButtons.style";
 import {
   CustomBoxFullWidth,
@@ -358,17 +352,6 @@ const ProductCard = (props) => {
   const isInCart = cartList?.find((things) => things.id === item?.id);
   const handleSuccess = (res) => {
     if (res) {
-      let product = {};
-      res?.forEach((item) => {
-        product = {
-          ...item?.item,
-          cartItemId: item?.id,
-          quantity: item?.quantity,
-          totalPrice: item?.price,
-          selectedOption: [],
-        };
-      });
-      reduxDispatch(setCart(product));
       toast.success(t("Item added to cart"));
       dispatch({ type: ACTION.setClearCartModal, payload: false });
     }
@@ -458,43 +441,8 @@ const ProductCard = (props) => {
   };
 
   const quickViewHandleClick = () => {};
-  const cartUpdateHandleSuccess = (res) => {
-    if (res) {
-      res?.forEach((item) => {
-        if (isInCart?.cartItemId === item?.id) {
-          const product = {
-            ...item?.item,
-            cartItemId: item?.id,
-            totalPrice: item?.price,
-            quantity: item?.quantity,
-            food_variations: item?.item?.food_variations,
-            selectedAddons: item?.item?.addons,
-            itemBasePrice: item?.item?.price,
-            selectedOption: item?.variation,
-          };
-
-          reduxDispatch(setIncrementToCartItem(product)); // Dispatch the single product
-        }
-      });
-    }
-  };
-  const cartUpdateHandleSuccessDecrement = (res) => {
-    if (res) {
-      res?.forEach((item) => {
-        const product = {
-          ...item?.item,
-          cartItemId: item?.id,
-          totalPrice: item?.price,
-          quantity: item?.quantity,
-          food_variations: item?.item?.food_variations,
-          selectedAddons: item?.item?.addons,
-          itemBasePrice: item?.item?.price,
-          selectedOption: item?.variation,
-        };
-        reduxDispatch(setDecrementToCartItem(product));
-      });
-    }
-  };
+  const cartUpdateHandleSuccess = () => {};
+  const cartUpdateHandleSuccessDecrement = () => {};
   const handleIncrement = () => {
     const isExisted = getItemFromCartlist();
     const updateQuantity = isInCart?.quantity + 1;
@@ -537,7 +485,6 @@ const ProductCard = (props) => {
               onSuccess: cartUpdateHandleSuccess,
               onError: onErrorResponse,
             });
-            reduxDispatch(setIncrementToCartItem(isInCart));
           }
         } else {
           toast.error(t(out_of_stock));
@@ -550,7 +497,6 @@ const ProductCard = (props) => {
   };
 
   const handleSuccessRemoveItem = () => {
-    reduxDispatch(setRemoveItemFromCart(isInCart));
     toast.success(t("Removed from cart."));
   };
   const handleDecrement = () => {
@@ -1397,4 +1343,4 @@ const ProductCard = (props) => {
 
 ProductCard.propTypes = {};
 
-export default ProductCard;
+export default React.memo(ProductCard);

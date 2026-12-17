@@ -42,7 +42,8 @@ const ParcelOnTime = () => {
     : [];
 
   useEffect(() => {
-    refetch();
+    if (data === undefined) refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!isLoading && banners.length === 0) {

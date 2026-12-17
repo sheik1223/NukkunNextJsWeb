@@ -1,20 +1,21 @@
-import React, { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Box, Stack, Typography, useTheme } from "@mui/material";
 import ErrorIcon from "@mui/icons-material/Error";
-import GoogleMapComponent from "components/Map/GoogleMapComponent";
-import { useSelector } from "react-redux";
-import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
+import { setZoneId } from "utils/zoneIdStorage";
+import { Box, Stack, Typography, useTheme } from "@mui/material";
+import useGetCheckZone from "api-manage/hooks/react-query/google-api/useGetCheckZone";
 import useGetGeoCode from "api-manage/hooks/react-query/google-api/useGetGeoCode";
 import useGetPlaceDetails from "api-manage/hooks/react-query/google-api/useGetPlaceDetails";
-import { useGeolocated } from "react-geolocated";
-import useGetAutocompletePlace from "api-manage/hooks/react-query/google-api/usePlaceAutoComplete";
 import useGetZoneId from "api-manage/hooks/react-query/google-api/useGetZone";
-import useGetCheckZone from "api-manage/hooks/react-query/google-api/useGetCheckZone";
-import { toast } from "react-hot-toast";
-import CustomMapSearch from "components/Map/CustomMapSearch";
+import useGetAutocompletePlace from "api-manage/hooks/react-query/google-api/usePlaceAutoComplete";
 import { CustomTypography } from "components/landing-page/hero-section/HeroSection.style";
+import CustomMapSearch from "components/Map/CustomMapSearch";
+import GoogleMapComponent from "components/Map/GoogleMapComponent";
 import ModalExtendShrink from "components/Map/ModalExtendShrink";
+import { useEffect, useRef, useState } from "react";
+import { useGeolocated } from "react-geolocated";
+import { toast } from "react-hot-toast";
+import { useTranslation } from "react-i18next";
+import { useSelector } from "react-redux";
+import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
 
 const MapForRestaurantJoin = ({
   handleLocation,
@@ -28,7 +29,15 @@ const MapForRestaurantJoin = ({
   fromVendor,
   showZoneWarning,
   setShowZoneWarning,
-  inZone
+  inZone,
+  // Bare map for the redesigned vendor application: no section heading, no
+  // grey frame, no lat/lng readout — just the map filling its column with the
+  // search box top-left, as the design shows.
+  compact = false,
+  // Google Maps needs a definite height — GoogleMapComponent's own wrapper is
+  // height:auto, so a percentage here resolves to zero and the map renders
+  // blank. Always pass pixels.
+  mapHeight,
 }) => {
   const theme = useTheme();
   const { configData } = useSelector((state) => state.configData);
@@ -51,7 +60,7 @@ const MapForRestaurantJoin = ({
       lng: configData?.default_location?.lng,
     });
   }, [configData?.default_location]);
-  const { coords, isGeolocationAvailable, isGeolocationEnabled, getPosition } =
+  const { coords, isGeolocationAvailable, getPosition, positionError } =
     useGeolocated({
       positionOptions: {
         enableHighAccuracy: false,
@@ -59,6 +68,39 @@ const MapForRestaurantJoin = ({
       userDecisionTimeout: 5000,
       isGeolocationEnabled: true,
     });
+  const [awaitingPosition, setAwaitingPosition] = useState(false);
+  const errorAtClickRef = useRef(undefined);
+
+  const applyCoords = (position) => {
+    setLocation({ lat: position?.latitude, lng: position?.longitude });
+    setLocationEnabled(true);
+    setPlaceDetailsEnabled(true);
+  };
+
+  const handleCurrentLocation = () => {
+    if (coords) {
+      applyCoords(coords);
+      return;
+    }
+    if (!isGeolocationAvailable || positionError?.code === 1) {
+      toast.error(t("Please allow browser location permission"));
+      return;
+    }
+    errorAtClickRef.current = positionError;
+    setAwaitingPosition(true);
+    getPosition?.();
+  };
+
+  useEffect(() => {
+    if (!awaitingPosition) return;
+    if (coords) {
+      setAwaitingPosition(false);
+      applyCoords(coords);
+    } else if (positionError && positionError !== errorAtClickRef.current) {
+      setAwaitingPosition(false);
+      toast.error(t("Please allow browser location permission"));
+    }
+  }, [awaitingPosition, coords, positionError]);
 
   const { data: places, isLoading } = useGetAutocompletePlace(
     searchKey,
@@ -79,7 +121,7 @@ const MapForRestaurantJoin = ({
   useEffect(() => {
     if (typeof window !== "undefined") {
       if (zoneData) {
-        localStorage.setItem("zoneid", zoneData?.zone_id);
+        setZoneId(zoneData?.zone_id);
         if (zoneData?.zone_id && zoneData?.zone_data?.[0]?.id) {
           zoneHandler?.(zoneData?.zone_data?.[0]?.id);
         }
@@ -145,38 +187,43 @@ const MapForRestaurantJoin = ({
   const handleCloseLocation = () => {
     setPredictions([]);
   };
-  console.log({inZone,showZoneWarning});
   return (
     <CustomStackFullWidth>
       <Box
         sx={{
-          backgroundColor: theme.palette.background.default,
-          padding: { xs: ".75rem", sm: "1rem" },
+          width: "100%",
+          backgroundColor: compact
+            ? "transparent"
+            : theme.palette.background.default,
+          padding: compact ? 0 : { xs: ".75rem", sm: "1rem" },
           borderRadius: { xs: ".25rem", sm: "10px" },
+          overflow: compact ? "hidden" : undefined,
         }}>
-        <Stack mb={2}>
-          <Typography
-            variant="body1"
-            fontWeight={500}
-            mb={".125rem"}
-          >
-            {t("Set Your Business Location on Map")}
-          </Typography>
-          <Typography
-            variant="body2"
-            fontSize="0.625rem !important"
-          >
-            {t("Please mark the exact location of your business so customers can easily find you.")}
-          </Typography>
-        </Stack>
+        {!compact && (
+          <Stack mb={2}>
+            <Typography
+              variant="body1"
+              fontWeight={500}
+              mb={".125rem"}
+            >
+              {t("Set Your Business Location on Map")}
+            </Typography>
+            <Typography
+              variant="body2"
+              fontSize="0.625rem !important"
+            >
+              {t("Please mark the exact location of your business so customers can easily find you.")}
+            </Typography>
+          </Stack>
+        )}
         <CustomStackFullWidth sx={{ position: "relative" }}>
           <CustomStackFullWidth
             sx={{
-              right: "10px",
               position: "absolute",
               zIndex: 999,
               maxWidth: "250px",
-              top: "10px",
+              top: compact ? "17px" : "10px",
+              ...(compact ? { left: "17px" } : { right: "10px" }),
             }}
           >
             <CustomMapSearch
@@ -191,6 +238,7 @@ const MapForRestaurantJoin = ({
               setPlaceDescription={setPlaceDescription}
               HandleChangeForSearch={HandleChangeForSearch}
               handleChange={handleChange}
+              handleCurrentLocation={handleCurrentLocation}
               searchHeight={searchHeight}
             />
           </CustomStackFullWidth>
@@ -202,7 +250,7 @@ const MapForRestaurantJoin = ({
             locationEnabled={locationEnabled}
             setPlaceDescription={setPlaceDescription}
             setLocationEnabled={setLocationEnabled}
-            height="250px"
+            height={mapHeight || (compact ? "300px" : "250px")}
             polygonPaths={polygonPaths}
             inZoom={inZoom}
             isModalExpand={isModalExpand}
@@ -253,7 +301,7 @@ const MapForRestaurantJoin = ({
                 {t("Please place the marker inside the available zones.")}
               </Typography>
             </Box>
-          ) : (
+          ) : compact ? null : (
             <CustomStackFullWidth
               sx={{
                 position: "absolute",

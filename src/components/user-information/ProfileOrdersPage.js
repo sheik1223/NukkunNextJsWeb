@@ -1,5 +1,5 @@
 import { useSelector } from "react-redux";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import ProfileOrdersList from "./ProfileOrdersList";
 import ProfileRidesList from "./ProfileRidesList";
@@ -20,7 +20,12 @@ const ProfileOrdersPage = ({ configData }) => {
   const router = useRouter();
   const { modules } = useSelector((state) => state.configData);
   const [offset, setOffset] = useState(1);
-  const [activeFilterTab, setActiveFilterTab] = useState(TAB_ALL);
+  // The list tab lives in the URL (`orderTab`) so a trip's Back To List
+  // returns to the same tab.
+  const urlTab =
+    typeof router.query.orderTab === "string" ? router.query.orderTab : null;
+  const [activeFilterTab, setActiveFilterTab] = useState(urlTab ?? TAB_ALL);
+  const firstModuleRef = useRef(true);
 
   const urlModuleId = router.query[ORDER_TAB_MODULE_KEY];
   const siteModuleParam = router.query.module;
@@ -42,6 +47,11 @@ const ProfileOrdersPage = ({ configData }) => {
 
   useEffect(() => {
     setOffset(1);
+    // Keep the tab from the URL on arrival; a module switch starts at All.
+    if (firstModuleRef.current) {
+      firstModuleRef.current = false;
+      return;
+    }
     setActiveFilterTab(TAB_ALL);
   }, [activeModuleId]);
 
@@ -86,12 +96,20 @@ const ProfileOrdersPage = ({ configData }) => {
   const onFilterTabChange = (tab) => {
     setOffset(1);
     setActiveFilterTab(tab?.key);
+    router.replace(
+      { pathname: router.pathname, query: { ...router.query, orderTab: tab?.key } },
+      undefined,
+      { shallow: true, scroll: false },
+    );
   };
 
   return (
     <ModuleTabbedLayout
       activeModuleId={activeModuleId}
       onModuleChange={onModuleChange}
+      mobileBareContent={isRental}
+      // Phones: trims the profile page's own 40px under the trip list.
+      sx={isRental ? { mb: { xs: "-40px", md: 0 } } : undefined}
     >
       {isRental ? (
         <MyTrips

@@ -3,8 +3,7 @@ import React, { useEffect } from "react";
 import SEO from "../../src/components/seo";
 import MainLayout from "../../src/components/layout/MainLayout";
 import FlashSales from "../../src/components/flash-sales";
-import { useDispatch, useSelector } from "react-redux";
-import { useGetConfigData } from "../../src/api-manage/hooks/useGetConfigData";
+import { useDispatch } from "react-redux";
 import { setConfigData } from "../../src/redux/slices/configData";
 import { getCommonServerSideProps } from "utils/serverSidePropsHelper";
 import { processMetadata } from "utils/fetchPageMetaData";
@@ -17,20 +16,11 @@ const FlashSalesPage = ({configData,metaData}) => {
     image: `${metaData?.image || configData?.logo_full_url}`,
     robotsMeta: metaData?.robotsMeta || ''
   })
-  const { configData: storeConfigData } = useSelector(
-    (state) => state.configData
-  );
-  const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
   useEffect(() => {
-    if (!configData) {
-      configRefetch();
+    if (configData) {
+      dispatch(setConfigData(configData));
     }
   }, [configData]);
-  useEffect(() => {
-    if (dataConfig) {
-      dispatch(setConfigData(dataConfig));
-    }
-  }, [dataConfig]);
   return (
     <>
       <CssBaseline />

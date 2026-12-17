@@ -114,6 +114,15 @@ export interface CheckoutSummaryParams {
   receiverDetails?: string;
   weightId?: number | null;
   dimensionId?: number | null;
+  isBuyNow?: boolean;
+  cart?: Array<Record<string, unknown>>;
+  extraPackagingAmount?: number;
+  // Prescription offer-confirm checkout (checkoutCase 3) only — the offer's
+  // id and the currently-selected/alternative-resolved offer line ids
+  // (`available_items[].id` / `alternatives[].id` from the offer-details
+  // response, never the underlying item id). Omitted for every other flow.
+  prescriptionOfferId?: number | string;
+  prescriptionOfferItemIds?: Array<number | string>;
 }
 
 const isFilled = (value: unknown) =>
@@ -147,6 +156,13 @@ export const buildCheckoutSummaryPayload = (params: CheckoutSummaryParams) => {
     receiver_details: params?.receiverDetails,
     weight_id: params?.weightId,
     dimension_id: params?.dimensionId,
+    is_buy_now: params?.isBuyNow ? 1 : undefined,
+    cart: params?.isBuyNow ? params?.cart ?? [] : undefined,
+    extra_packaging_amount: params?.extraPackagingAmount,
+    prescription_offer_id: params?.prescriptionOfferId,
+    prescription_offer_item_ids: params?.prescriptionOfferItemIds?.length
+      ? params.prescriptionOfferItemIds
+      : undefined,
   };
   Object.entries(optional).forEach(([key, value]) => {
     if (isFilled(value)) payload[key] = value;
@@ -174,17 +190,8 @@ export const canQuoteCheckoutSummary = (params?: CheckoutSummaryParams) => {
 
 const getCheckoutSummary = async (params: CheckoutSummaryParams) => {
   const payload = buildCheckoutSummaryPayload(params);
-  // DIAGNOSTIC: confirms in the console that a re-quote actually fired and with
-  // which area/zip. Remove once the fee is confirmed to move on selection.
-  // eslint-disable-next-line no-console
-  try {
-    const { data } = await MainApi.post(checkout_summary_api, payload);
-    // eslint-disable-next-line no-console
-    return getApiContent<CheckoutSummaryContent>(data);
-  } catch (error: any) {
-    // eslint-disable-next-line no-console
-    throw error;
-  }
+  const { data } = await MainApi.post(checkout_summary_api, payload);
+  return getApiContent<CheckoutSummaryContent>(data);
 };
 
 /**

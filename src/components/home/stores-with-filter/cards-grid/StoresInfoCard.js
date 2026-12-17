@@ -138,7 +138,7 @@ const StoresInfoCard = (props) => {
         </>
       )}
       <Link
-        href={getStoreRedirectURL(data, moduleId)}
+        href={getStoreRedirectURL(data, moduleId) || "#"}
       >
         <CardWrapper>
           <CustomStackFullWidth

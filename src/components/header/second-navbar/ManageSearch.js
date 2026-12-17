@@ -10,6 +10,7 @@ import { saveRecentSearch } from "utils/recentSearchStorage";
 import { useTheme } from "@mui/material";
 import useGetItemOrStore from "../../../api-manage/hooks/react-query/search/useGetItemOrStore";
 import { removeSpecialCharacters } from "utils/CustomFunctions";
+import useDebounce from "hooks/useDebounce";
 
 const ManageSearch = ({
   zoneid,
@@ -108,26 +109,15 @@ const ManageSearch = ({
 
   //KEYPRESS WISE SEARCH
 
+  const debouncedSearchValue = useDebounce(searchValue, 500);
+
   const {
     data: itemOrStoreSuggestionData,
     refetch: refetchItemOrStoreSuggestion,
     isRefetching: isRefetchingItemOrStoreSuggestion,
-  } = useGetItemOrStore(removeSpecialCharacters(searchValue));
-
-  let searchTimeout;
-
-  const getSearchSuggestions = async () => {
-    if (searchTimeout) {
-      clearTimeout(searchTimeout); // Clear the previous timeout
-    }
-
-    searchTimeout = setTimeout(async () => {
-      await refetchItemOrStoreSuggestion(); // Execute the function after 500ms
-    }, 500);
-  };
+  } = useGetItemOrStore(removeSpecialCharacters(debouncedSearchValue));
 
   useEffect(() => {
-    getSearchSuggestions();
     if (isFocused.current && searchValue === "" && !isClearing.current) {
       setIsEmpty(true);
       setOpenSearchSuggestions(true);
@@ -136,6 +126,10 @@ const ManageSearch = ({
       isClearing.current = false;
     }
   }, [searchValue]);
+
+  useEffect(() => {
+    refetchItemOrStoreSuggestion();
+  }, [debouncedSearchValue, refetchItemOrStoreSuggestion]);
 
   useEffect(() => {
     if (!isFocused.current) return;

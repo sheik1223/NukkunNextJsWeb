@@ -1,8 +1,8 @@
 import { Box, Skeleton, Stack, styled, Typography } from "@mui/material";
 import NewProductCard from "components/cards/newCard/NewProductCard";
 import ProductCardSimmer from "components/Shimmer/ProductCardSimmer";
-import useGetMostReviewed from "api-manage/hooks/react-query/useGetMostReviewed";
-import { useEffect } from "react";
+import useGetBasicItems from "api-manage/hooks/react-query/useGetBasicItems";
+import { memo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import CustomSlider from "components/common/CustomSlider";
 import { CustomBoxFullWidth } from "styled-components/CustomStyles.style";
@@ -16,7 +16,7 @@ const SliderWrapper = muiStyled(CustomBoxFullWidth)(() => ({
 const SelfCareOTCSection = () => {
   const { t } = useTranslation();
 
-  const { data, refetch, isLoading } = useGetMostReviewed({ type: "all" });
+  const { data, refetch, isLoading } = useGetBasicItems({ offset: 1, limit: 50 });
 
   useEffect(() => {
     refetch();
@@ -77,4 +77,4 @@ const SelfCareOTCSection = () => {
   );
 };
 
-export default SelfCareOTCSection;
+export default memo(SelfCareOTCSection);

@@ -69,7 +69,7 @@ const UserDetails = ({
             )}
           </CustomTypographyEllipsis>
           <Typography variant="body" color={theme.palette.neutral[400]}>
-            {t("Join")} {CustomDateFormat(data?.created_at)}
+            {t("Joined")} {CustomDateFormat(data?.created_at)}
           </Typography>
         </Stack>
         {isSmall && (

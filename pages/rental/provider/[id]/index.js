@@ -10,51 +10,51 @@ import { setConfigData } from "redux/slices/configData";
 import { getApiContent } from "api-manage/getApiContent";
 import { useEffect } from "react";
 import RentalProviderDetailsPage from "../../../../src/components/home/module-wise-components/rental/components/rental-provider-details/RentalProviderDetailsPage";
-import SimpleMobileHeader from "components/common/SimpleMobileHeader";
 import { NoSsr } from "@mui/material";
+import { getOrCreateServerSessionUuid } from "helper-functions/sessionUuid";
+import fetchWithTimeoutRetry from "utils/fetchWithTimeoutRetry";
+import { loadServerConfig } from "utils/serverConfigLoader";
+import { appendServerTiming } from "utils/serverTiming";
 
-const Index = ({ providerMetaData, configData }) => {
+const Index = ({ providerMetaData, providerDetails, configData }) => {
   const dispatch = useDispatch();
 
-  const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
+  const { data: dataConfig } = useGetConfigData({ enabled: !configData });
 
-  // Hydrate redux from whichever source we have:
-  //  - SSR succeeded → push the prop into redux so navbar/TaxiView etc.
-  //    don't read `null` on first render.
-  //  - SSR missed → trigger the client-side fetch (the hook is
-  //    `enabled: false` by default, so we have to kick it manually).
-  // Dependencies are empty because `configData` is an SSR prop that
-  // doesn't change after mount.
   useEffect(() => {
-    if (configData) {
-      dispatch(setConfigData(configData));
-    } else {
-      configRefetch();
+    const source = configData || dataConfig;
+    if (source) {
+      dispatch(setConfigData(source));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // When the client-side fallback resolves, push it into redux too.
-  useEffect(() => {
-    if (dataConfig) {
-      dispatch(setConfigData(dataConfig));
-    }
-  }, [dataConfig, dispatch]);
+  }, [configData, dataConfig, dispatch]);
   return (
     <>
       <CssBaseline />
       <SEO
-        title={providerMetaData?.meta_title || (configData ? `Provider` : "")}
-        image={providerMetaData?.meta_image || configData?.logo_full_url}
+        // Empty provider meta falls back to its name / about / logo (QA HS-RW-107).
+        title={
+          providerMetaData?.meta_title ||
+          providerMetaData?.name ||
+          (configData ? `Provider` : "")
+        }
+        image={
+          providerMetaData?.meta_image ||
+          providerMetaData?.logo ||
+          configData?.logo_full_url
+        }
         businessName={configData?.business_name}
         configData={configData}
-        description={providerMetaData?.meta_description}
+        description={
+          providerMetaData?.meta_description || providerMetaData?.about || ""
+        }
         robotsMeta={providerMetaData?.meta_data}
       />
       <MainLayout configData={configData}>
-        <SimpleMobileHeader title="Provider Details" />
         <NoSsr>
-          <RentalProviderDetailsPage configData={configData} />
+          <RentalProviderDetailsPage
+            configData={configData}
+            initialProviderDetails={providerDetails}
+          />
         </NoSsr>
       </MainLayout>
     </>
@@ -64,75 +64,73 @@ const Index = ({ providerMetaData, configData }) => {
 export default Index;
 export const getServerSideProps = async (context) => {
   const { id, module, module_id: legacyModuleId } = context.query;
-  const { req } = context;
+  const { req, res } = context;
   const language = req.cookies.languageSetting || "en";
+  const uuid = getOrCreateServerSessionUuid(req, res);
   const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || "").replace(/\/+$/, "");
   const origin = process.env.NEXT_CLIENT_HOST_URL;
-  const moduleId = module || legacyModuleId;
+  const moduleId = module || legacyModuleId || "rental";
+  const startedAt = performance.now();
 
   let providerMetaData = null;
-  let config = null;
+  let providerDetails = null;
+  const headers = {
+    "X-software-id": 33571750,
+    "X-server": "server",
+    origin,
+    "X-localization": language,
+    uuid,
+    moduleId: String(moduleId),
+    module_id: String(moduleId),
+  };
 
-  try {
-    const headers = {
-      "X-software-id": 33571750,
-      "X-server": "server",
+  const [configResult, providerResult] = await Promise.allSettled([
+    loadServerConfig({
+      language,
       origin,
-      "X-localization": language,
-    };
+      moduleId: req.cookies?.selectedModuleId || moduleId,
+      zoneIds: req.cookies?.zoneid,
+      uuid,
+    }),
+    id
+      ? fetchWithTimeoutRetry(
+          `${baseUrl}/api/v1/rental/provider/get-provider-details/${id}`,
+          { method: "GET", headers, timeoutMs: 3500, retries: 0 },
+        )
+      : Promise.resolve(null),
+  ]);
 
-    if (moduleId) {
-      const moduleIdValue = String(moduleId);
-      headers.moduleId = moduleIdValue;
-      headers["module_id"] = moduleIdValue;
-    }
-
-    const configRes = await fetch(
-      `${(process.env.NEXT_PUBLIC_BASE_URL || "").replace(/\/+$/, "")}/api/v1/config`,
-      {
-        method: "GET",
-        headers: {
-          "X-software-id": 33571750,
-          "X-server": "server",
-          origin: process.env.NEXT_CLIENT_HOST_URL,
-        },
-      },
-    );
-
-    if (!configRes.ok) {
-      throw new Error(`Failed to fetch config: ${configRes.statusText}`);
-    }
-
-    config = getApiContent(await configRes.json());
-
-    if (id) {
-      const providerDetailsRes = await fetch(
-        `${baseUrl}/api/v1/rental/provider/get-provider-details/${id}`,
-        {
-          method: "GET",
-          headers,
-        },
-      );
-
-      if (providerDetailsRes.ok) {
-        const providerDetailsData = getApiContent(await providerDetailsRes.json());
-
-        providerMetaData = {
-          meta_title: providerDetailsData?.meta_title || null,
-          meta_image: providerDetailsData?.meta_image_full_url || null,
-          meta_description: providerDetailsData?.meta_description || null,
-          meta_data: providerDetailsData?.meta_data || null,
-        };
-      }
-    }
-  } catch (error) {
-    console.error("SSR vehicle details fetch failed:", error?.message || error);
+  if (configResult.status === "rejected" || !configResult.value.config) {
+    return { redirect: { destination: "/500", permanent: false } };
   }
+  const config = configResult.value.config;
+  appendServerTiming(res, "config", configResult.value.durationMs);
+
+  if (providerResult.status === "fulfilled" && providerResult.value) {
+    if (providerResult.value.status === 404) return { notFound: true };
+    if (providerResult.value.ok) {
+      const data = getApiContent(await providerResult.value.json());
+      providerDetails = data || null;
+      providerMetaData = {
+        meta_title: data?.meta_title || null,
+        meta_image: data?.meta_image_full_url || null,
+        meta_description: data?.meta_description || null,
+        meta_data: data?.meta_data || null,
+        name: data?.name || null,
+        logo: data?.logo_full_url || null,
+        about:
+          String(data?.description || data?.address || "").slice(0, 160) || null,
+      };
+    }
+  }
+
+  appendServerTiming(res, "ssr-data", performance.now() - startedAt);
 
   return {
     props: {
       providerMetaData,
-      configData: config || null,
+      providerDetails,
+      configData: config,
     },
   };
 };

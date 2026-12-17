@@ -20,25 +20,17 @@ const CustomServiceCheckout = () => {
     (state) => state.configData,
   );
 
-  const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
+  const { data: dataConfig } = useGetConfigData();
 
   const { data: requestedServiceDetails } = useGetCustomServiceRequestDetails({
     id: reqServiceId,
     enabled: !!reqServiceId,
   });
-
   useEffect(() => {
     if (slug && slug !== "custom-service") {
       router.replace("/");
     }
   }, [slug, router]);
-
-  useEffect(() => {
-    if (!configData) {
-      configRefetch();
-    }
-  }, [configData]);
-
   useEffect(() => {
     if (dataConfig) {
       dispatch(setConfigData(dataConfig));

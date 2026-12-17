@@ -49,8 +49,8 @@ const CustomVideoPlayer = ({ videoUrl }) => {
         onPlay={handlePlayVideo}
         volume={1}
         width="100%"
-      // height="100%"
-      // height={!videoUrl.includes("https://youtu.be") && "96%"}
+        height="100%"
+        playsinline
       />
       {!isSmall &&
         <PlayButtonWrapper

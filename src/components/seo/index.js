@@ -42,14 +42,21 @@ const SEO = ({
 
   const buildRobotsContent = () => {
     if (!robotsMeta) {
-      return "index,follow";
+      return "index, follow";
     }
 
     const robotsArray = [];
 
+    // The API doesn't always send this as a number (e.g. "0" as a string),
+    // so compare the coerced value instead of a strict ===.
+    const metaIndex = Number(robotsMeta.meta_index);
+
     // Handle indexing
-    if (robotsMeta.meta_index === 0) robotsArray.push("noindex");
-    else if (robotsMeta.meta_index === 1) robotsArray.push("index");
+    if (metaIndex === 0) robotsArray.push("noindex");
+    else {
+      robotsArray.push("index");
+      if (!robotsMeta.meta_no_follow) robotsArray.push("follow");
+    }
 
     // Handle other directives
     if (robotsMeta.meta_no_follow) robotsArray.push(robotsMeta.meta_no_follow);
@@ -60,15 +67,18 @@ const SEO = ({
     if (robotsMeta.meta_no_snippet)
       robotsArray.push(robotsMeta.meta_no_snippet);
 
+    // A value of 0 is valid ("max-snippet:0"); only a missing one is skipped.
+    const hasValue = (value) => value !== null && value !== undefined && value !== "";
+
     // Handle max-snippet
-    if (robotsMeta.meta_max_snippet && robotsMeta.meta_max_snippet_value) {
+    if (robotsMeta.meta_max_snippet && hasValue(robotsMeta.meta_max_snippet_value)) {
       robotsArray.push(`max-snippet:${robotsMeta.meta_max_snippet_value}`);
     }
 
     // Handle max-video-preview
     if (
       robotsMeta.meta_max_video_preview &&
-      robotsMeta.meta_max_video_preview_value
+      hasValue(robotsMeta.meta_max_video_preview_value)
     ) {
       robotsArray.push(
         `max-video-preview:${robotsMeta.meta_max_video_preview_value}`,
@@ -78,20 +88,23 @@ const SEO = ({
     // Handle max-image-preview
     if (
       robotsMeta.meta_max_image_preview &&
-      robotsMeta.meta_max_image_preview_value
+      hasValue(robotsMeta.meta_max_image_preview_value)
     ) {
       robotsArray.push(
         `max-image-preview:${robotsMeta.meta_max_image_preview_value}`,
       );
     }
 
-    return robotsArray.length > 0 ? robotsArray.join(", ") : "index,follow";
+    // No duplicates (e.g. a "No Index" checkbox next to the radio).
+    const unique = [...new Set(robotsArray)];
+    return unique.length > 0 ? unique.join(", ") : "index, follow";
   };
 
   const robotsContent = buildRobotsContent();
   const metaTitle = title || siteName;
   const metaDescription = description || "";
-  const metaImage = image || configData?.logo_full_url;
+  // Crawlers and link previews need an absolute https URL.
+  const metaImage = toAbsoluteUrl(image || configData?.logo_full_url, origin);
 
   return (
     <>
@@ -131,6 +144,8 @@ const SEO = ({
             {metaImage.startsWith("https://") && (
               <meta property="og:image:secure_url" content={metaImage} />
             )}
+            <meta property="og:image:width" content="1200" />
+            <meta property="og:image:height" content="600" />
           </>
         )}
 

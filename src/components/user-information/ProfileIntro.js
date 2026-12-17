@@ -98,6 +98,7 @@ const ProfileIntro = ({
     addresses: t("Addresses"),
     "my-orders": t("My Orders"),
     wallet: t("Wallet"),
+    "prescription-orders": t("Prescription Orders"),
     coupons: t("Coupons"),
     "loyalty-points": t("Loyalty Points"),
     "referral-code": t("Referral Code"),
@@ -298,7 +299,7 @@ const ProfileIntro = ({
                       letterSpacing: 0,
                     }}
                   >
-                    {t("Join")} {joinDate}
+                    {t("Joined")} {joinDate}
                   </Typography>
                 </Stack>
               )}
@@ -418,7 +419,7 @@ const ProfileIntro = ({
                         letterSpacing: "-0.42px",
                       }}
                     >
-                      {t("Join")} {joinDate}
+                      {t("Joined")} {joinDate}
                     </Typography>
                   </Stack>
                 )}

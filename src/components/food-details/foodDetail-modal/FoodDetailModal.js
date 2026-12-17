@@ -24,11 +24,7 @@ import VariationsManager from "./VariationsManager";
 import FoodDetailsManager from "./FoodDetailsManager";
 import { handleDiscountChip } from "./helper-functions/handleDiscountChip";
 import { handleInitialTotalPriceVarPriceQuantitySet } from "./helper-functions/handleDataOnFirstMount";
-import {
-  calculateItemBasePrice,
-  getIndexFromArrayByComparision,
-  isAvailable,
-} from "utils/CustomFunctions";
+import { calculateItemBasePrice, isAvailable } from "utils/CustomFunctions";
 import {
   getAmountWithSign,
   getDiscountedAmount,
@@ -36,9 +32,7 @@ import {
 import {
   setBuyNowItemList,
   setCampaignItemList,
-  setCart,
   setClearCart,
-  setUpdateVariationToCart,
 } from "redux/slices/cart";
 import { FoodDetailModalStyle } from "./foodDetailModal.style";
 import IconButton from "@mui/material/IconButton";
@@ -55,7 +49,6 @@ import useCartItemUpdate from "../../../api-manage/hooks/react-query/add-cart/us
 import { getGuestId } from "helper-functions/getToken";
 import { useGetItemDetails } from "api-manage/hooks/react-query/product-details/useGetItemDetails";
 import { handleStoreRedirect } from "helper-functions/handleStoreRedirect";
-import { getApiContent } from "api-manage/getApiContent";
 
 const FoodDetailModal = ({
   product: fromCard,
@@ -82,6 +75,7 @@ const FoodDetailModal = ({
   const [selectedAddons, setSelectedAddOns] = useState([]);
   const { cartList: allCartList } = useSelector((state) => state.cart);
   const { configData } = useSelector((state) => state.configData);
+  const taxIncluded = configData?.system_tax_include_status === 1;
   const [quantity, setQuantity] = useState(1);
   const [clearCartModal, setClearCartModal] = React.useState(false);
   const [otherSelectedOption, setOtherSelectedOption] = useState([]);
@@ -234,69 +228,11 @@ const FoodDetailModal = ({
       ),
     };
   };
-  // Unwrap the v4.2 `{ identical_code, content, ... }` envelope, then
-  // normalize to an array since the payload isn't always a bare array.
-  const normalizeCartResponse = (res) => {
-    const content = getApiContent(res) ?? res;
-    if (!content) return [];
-    if (Array.isArray(content)) return content;
-    if (Array.isArray(content?.cart_items)) return content.cart_items;
-    if (Array.isArray(content?.data)) return content.data;
-    return [content];
-  };
-
-  const handleSuccess = (res) => {
-    const items = normalizeCartResponse(res);
-    if (items.length === 0) return;
-    let product = {};
-    items.forEach((item) => {
-      product = {
-        ...item?.item,
-        cartItemId: item?.id,
-        totalPrice: item?.price,
-        quantity: item?.quantity,
-        food_variations: item?.item?.food_variations,
-        selectedAddons: selectedAddons,
-        selectedOption: selectedOptions,
-        itemBasePrice: item?.item?.price,
-      };
-    });
-    dispatch(setCart(product));
+  const handleSuccess = () => {
     toast.success(t("Item added to cart successfully"));
     handleClose();
   };
-  const updateCartSuccessHandler = (res) => {
-    const items = normalizeCartResponse(res);
-    if (items.length === 0) return;
-    const updatedProducts = items.map((item) => {
-      const indexNumber = getIndexFromArrayByComparision(
-        cartList,
-        item?.item
-      ); // use current item
-      return {
-        product: {
-          ...item?.item,
-          cartItemId: item?.id,
-          totalPrice: item?.price,
-          quantity: item?.quantity,
-          food_variations: item?.item?.food_variations,
-          selectedAddons: selectedAddons,
-          selectedOption: selectedOptions,
-          itemBasePrice: item?.item?.price,
-        },
-        indexNumber,
-      };
-    });
-
-    updatedProducts.forEach(({ product, indexNumber }) => {
-      dispatch(
-        setUpdateVariationToCart({
-          newObj: product,
-          indexNumber,
-        })
-      );
-    });
-
+  const updateCartSuccessHandler = () => {
     toast.success(t("Item updated successfully"));
     handleModalClose?.();
   };
@@ -1016,8 +952,10 @@ const FoodDetailModal = ({
       : Boolean(
           fromCard?.food_variations?.length > 0 ||
             fromCard?.add_ons?.length > 0 ||
+            fromCard?.has_variant ||
             data?.food_variations?.length > 0 ||
-            data?.add_ons?.length > 0
+            data?.add_ons?.length > 0 ||
+            data?.has_variant
         );
 
   const closeButton = (
@@ -1468,14 +1406,16 @@ const FoodDetailModal = ({
               >
                 {t("Total")}
               </Typography>
-              {/* <Typography
-                sx={{
-                  fontSize: { xs: "11px", md: "12px" },
-                  color: theme.palette.text.secondary,
-                }}
-              >
-                {t("(Inc. VAT/TAX)")}
-              </Typography> */}
+              {taxIncluded && (
+                <Typography
+                  sx={{
+                    fontSize: { xs: "11px", md: "12px" },
+                    color: theme.palette.text.secondary,
+                  }}
+                >
+                  {t("(Inc. VAT/TAX)")}
+                </Typography>
+              )}
             </Stack>
             <Stack direction="row" alignItems="baseline" spacing={1}>
               <Typography
@@ -1532,11 +1472,13 @@ const FoodDetailModal = ({
               >
                 {t("Total")}
               </Typography>
-              {/* <Typography
-                sx={{ fontSize: "11px", color: theme.palette.text.secondary }}
-              >
-                {t("(Inc. VAT/TAX)")}
-              </Typography> */}
+              {taxIncluded && (
+                <Typography
+                  sx={{ fontSize: "11px", color: theme.palette.text.secondary }}
+                >
+                  {t("(Inc. VAT/TAX)")}
+                </Typography>
+              )}
             </Stack>
             <Stack direction="row" alignItems="baseline" spacing={0.75}>
               {totalHasDiscount && (
@@ -1678,7 +1620,12 @@ const FoodDetailModal = ({
 
   return (
     <>
-      <Modal open={open} onClose={handleModalClose} disableAutoFocus={true}>
+      <Modal
+        open={open}
+        onClose={handleModalClose}
+        disableAutoFocus={true}
+        disableEnforceFocus={true}
+      >
         <FoodDetailModalStyle
           foodmodal={!guessedHasOptions ? "true" : undefined}
           sx={{

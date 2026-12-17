@@ -8,6 +8,8 @@ import { useRouter } from "next/router";
 import { setFeaturedCategories, setRecommendedStores } from "redux/slices/storedData";
 import { saveModuleParam, getModuleIdentifier } from "../../utils/moduleParamManager";
 import { filterOutRiderShareModules } from "helper-functions/moduleFilter";
+import { getToken } from "helper-functions/getToken";
+import { isInterestSelectionModule } from "helper-functions/moduleTypes";
 
 const Container = styled(Stack)(({ theme }) => ({
   position: "fixed",
@@ -94,6 +96,7 @@ const ModuleSelect = ({
     // Get module identifier (slug if available, otherwise id)
     const moduleIdentifier = getModuleIdentifier(item);
 
+    localStorage.setItem("module", JSON.stringify(item));
     // Save selected module to localStorage and cookie
     saveModuleParam(item?.id, item?.slug);
 
@@ -101,9 +104,9 @@ const ModuleSelect = ({
     const nextQuery = { ...restQuery, module: moduleIdentifier };
     const isModuleExist = existingModuleId?.includes(item?.id);
     if (
-      interestId?.length > 0 &&
+      getToken() &&
       !isModuleExist &&
-      item.module_type !== "parcel" && item?.module !== "rental"
+      isInterestSelectionModule(item?.module_type)
     ) {
       router.push({ pathname: "/interest", query: nextQuery }, undefined, {
         shallow: true,

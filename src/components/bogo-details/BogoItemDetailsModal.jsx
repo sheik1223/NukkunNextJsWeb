@@ -16,6 +16,8 @@ import { useRouter } from "next/router";
 import { useSelector } from "react-redux";
 import toast from "react-hot-toast";
 import NextImage from "components/NextImage";
+import CustomModal from "components/modal";
+import GetLocationAlert from "components/GetLocationAlert";
 import NewProductCardBogo from "components/cards/newCard/NewProductCardBogo";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import { getGuestId, getToken } from "helper-functions/getToken";
@@ -104,7 +106,9 @@ const BogoItemDetailsModal = ({ open, onClose, bundle, offer }) => {
   const guestId = getGuestId();
 
   const cartGroups = useSelector((state) => state.cart?.cartGroups) ?? [];
-  const taxIncluded = useSelector((state) => state.configData?.configData?.tax_included) === 1;
+  const taxIncluded = useSelector(
+    (state) => state.configData?.configData?.system_tax_include_status === 1
+  );
   const store = bundle?.store;
 
   // `cart/get-all` folds a bundle into one entry per group carrying
@@ -118,6 +122,17 @@ const BogoItemDetailsModal = ({ open, onClose, bundle, offer }) => {
   const existingQuantity = existingCartRow?.bogo_details?.quantity || 1;
 
   const [quantity, setQuantity] = useState(existingQuantity);
+  const [openLocationAlert, setOpenLocationAlert] = useState(false);
+
+  const ensureLocation = () => {
+    if (typeof window === "undefined") return true;
+    const hasLocation = Boolean(localStorage.getItem("location"));
+    if (!hasLocation) {
+      setOpenLocationAlert(true);
+      return false;
+    }
+    return true;
+  };
 
   const { mutate: addMutate, isLoading: addLoading } = useAddBogoToCart();
   const { mutate: updateMutate, isLoading: updateLoading } = useUpdateBogoCart();
@@ -139,6 +154,7 @@ const BogoItemDetailsModal = ({ open, onClose, bundle, offer }) => {
 
   const handleAddToCart = () => {
     if (!bundle?.bundle_id) return;
+    if (!ensureLocation()) return;
     addMutate(
       { ...guestParam, bundle_id: bundle.bundle_id, quantity },
       {
@@ -153,6 +169,7 @@ const BogoItemDetailsModal = ({ open, onClose, bundle, offer }) => {
 
   const handleUpdateCart = () => {
     if (!existingBogoGroupId) return;
+    if (!ensureLocation()) return;
     if (quantity === existingQuantity) {
       toast.error(t("Please change the quantity to update"), {
         id: "bogo-cart-no-change",
@@ -482,70 +499,85 @@ const BogoItemDetailsModal = ({ open, onClose, bundle, offer }) => {
     </IconButton>
   );
 
+  const locationAlertModal = (
+    <CustomModal
+      openModal={openLocationAlert}
+      handleClose={() => setOpenLocationAlert(false)}
+    >
+      <GetLocationAlert setOpenAlert={setOpenLocationAlert} />
+    </CustomModal>
+  );
+
   if (isMobile) {
     return (
-      <Drawer
-        anchor="bottom"
-        open={open}
-        onClose={onClose}
-        PaperProps={{
-          sx: {
-            borderTopLeftRadius: "20px",
-            borderTopRightRadius: "20px",
-            maxHeight: "90vh",
-            display: "flex",
-            flexDirection: "column",
-          },
-        }}
-      >
-        {closeButton}
-        <Box sx={{ overflowY: "auto", flex: 1 }}>
-          {LeftSideContent}
-          <Box sx={{ p: "16px" }}>{FoodSections}</Box>
-        </Box>
-        {Footer}
-      </Drawer>
+      <>
+        <Drawer
+          anchor="bottom"
+          open={open}
+          onClose={onClose}
+          PaperProps={{
+            sx: {
+              borderTopLeftRadius: "20px",
+              borderTopRightRadius: "20px",
+              maxHeight: "90vh",
+              display: "flex",
+              flexDirection: "column",
+            },
+          }}
+        >
+          {closeButton}
+          <Box sx={{ overflowY: "auto", flex: 1 }}>
+            {LeftSideContent}
+            <Box sx={{ p: "16px" }}>{FoodSections}</Box>
+          </Box>
+          {Footer}
+        </Drawer>
+        {locationAlertModal}
+      </>
     );
   }
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      maxWidth={false}
-      PaperProps={{
-        sx: {
-          width: "900px",
-          maxWidth: "92vw",
-          borderRadius: "20px",
-          position: "relative",
-          maxHeight: "90vh",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column",
-          boxSizing: "border-box",
-        },
-      }}
-    >
-      {closeButton}
-      <Box
-        sx={{
-          width: "100%",
-          minWidth: 0,
-          boxSizing: "border-box",
-          display: "flex",
-          gap: "32px",
-          p: "32px",
-          overflowY: "auto",
-          overflowX: "hidden",
-          flex: 1,
+    <>
+      <Dialog
+        open={open}
+        onClose={onClose}
+        maxWidth={false}
+        PaperProps={{
+          sx: {
+            width: "900px",
+            maxWidth: "92vw",
+            borderRadius: "20px",
+            position: "relative",
+            maxHeight: "90vh",
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+            boxSizing: "border-box",
+          },
         }}
       >
-        <Box sx={{ position: "sticky", top: 0, flexShrink: 0 }}>{LeftSideContent}</Box>
-        {FoodSections}
-      </Box>
-      {Footer}
-    </Dialog>
+        {closeButton}
+        <Box
+          sx={{
+            width: "100%",
+            minWidth: 0,
+            boxSizing: "border-box",
+            display: "flex",
+            gap: "32px",
+            p: "32px",
+            overflowY: "auto",
+            overflowX: "hidden",
+            flex: 1,
+          }}
+        >
+          <Box sx={{ position: "sticky", top: 0, flexShrink: 0 }}>{LeftSideContent}</Box>
+          {FoodSections}
+        </Box>
+        {Footer}
+      </Dialog>
+      {locationAlertModal}
+    </>
   );
 };
 

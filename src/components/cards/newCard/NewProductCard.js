@@ -29,7 +29,8 @@ import {
   handleProductRedirect,
   handleServiceRedirect,
 } from "helper-functions/handleProductRedirect";
-import { handleStoreRedirect } from "helper-functions/handleStoreRedirect";
+import { getStoreRedirectURL } from "helper-functions/handleStoreRedirect";
+import RouteLink from "components/common/RouteLink";
 import { ModuleTypes } from "helper-functions/moduleTypes";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/router";
@@ -39,13 +40,6 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useQueryClient } from "react-query";
-import {
-  setCart,
-  setCartList,
-  setDecrementToCartItem,
-  setIncrementToCartItem,
-  setRemoveItemFromCart,
-} from "redux/slices/cart";
 import {
   addWishList,
   removeWishListItem,
@@ -78,6 +72,7 @@ import ProductOrganicSvg from "../assets/ProductOrganicSvg";
 import ProductNonVegSvg from "../assets/ProductNonVegSvg";
 import StoreVerifiedSVG from "../assets/StoreVerifiedSVG";
 import useIsVerifiedStoreEnabled from "api-manage/hooks/custom-hooks/useIsVerifiedStoreEnabled";
+import { usePharmacyCartCount } from "../../../hooks/usePharmacyCartCount";
 import VariationModal from "components/home/module-wise-components/service/components/global/VariationModal";
 import { getServiceCardPricing } from "components/home/module-wise-components/service/components/common/ServiceCardPricing";
 
@@ -337,7 +332,9 @@ export const StoreRow = ({
   const handleStoreClick = (e) => {
     e.stopPropagation();
     if (!canRedirect) return;
-    handleStoreRedirect(storeRedirectData, router);
+    // Real anchor (RouteLink) already navigates on a plain click; only
+    // handle the no-href fallback / modifier-click (new tab) is native.
+    if (e?.metaKey || e?.ctrlKey || e?.shiftKey) return;
   };
 
   if (isStore && !rating > 0) return null;
@@ -371,24 +368,29 @@ export const StoreRow = ({
             verifiedLabel={verifiedLabel}
             theme={theme}
           />
-          <Typography
-            onClick={canRedirect ? handleStoreClick : undefined}
-            dir="auto"
-            sx={{
-              fontSize: "12px",
-              color: "neutral.500",
-              lineHeight: 1.3,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              unicodeBidi: "plaintext",
-              minWidth: 0,
-              cursor: canRedirect ? "pointer" : "inherit",
-              "&:hover": canRedirect ? { opacity: 0.7 } : undefined,
-            }}
+          <RouteLink
+            href={canRedirect ? getStoreRedirectURL(storeRedirectData) : undefined}
+            onClick={handleStoreClick}
           >
-            {storeName}
-          </Typography>
+            <Typography
+              component="span"
+              dir="auto"
+              sx={{
+                fontSize: "12px",
+                color: "neutral.500",
+                lineHeight: 1.3,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                unicodeBidi: "plaintext",
+                minWidth: 0,
+                cursor: canRedirect ? "pointer" : "inherit",
+                "&:hover": canRedirect ? { opacity: 0.7 } : undefined,
+              }}
+            >
+              {storeName}
+            </Typography>
+          </RouteLink>
         </Stack>
       )}
 
@@ -740,6 +742,7 @@ export const InfoSection = ({
   t,
 }) => {
   const { i18n } = useTranslation();
+  const theme = useTheme();
   const lanDirection = haveRtlLanguages.includes(i18n.language) ? "rtl" : "ltr";
   const { ref: nameRef, isEllipsed } = useTextEllipsis(item?.name);
   const nameTypography = (
@@ -893,7 +896,7 @@ export const InfoSection = ({
                   fontSize: "11px",
                   lineHeight: 1,
                   display: "flex",
-                  color: "error.dangerText",
+                  color: theme.palette.error.dangerText,
                 }}
               />
               <Typography
@@ -925,8 +928,13 @@ const PharmacyInfoSection = ({
   companyName,
   displayPrice,
   originalPrice,
+  onOpenModal,
+  isAlternativeMedicine = false,
 }) => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const router = useRouter();
+  const isStoreDetailsPage = router.pathname === "/store/[id]";
   const lanDirection = haveRtlLanguages.includes(i18n.language) ? "rtl" : "ltr";
   const { ref: nameRef, isEllipsed } = useTextEllipsis(item?.name);
   const nameTypography = (
@@ -973,7 +981,7 @@ const PharmacyInfoSection = ({
           item?.store_details?.logo_full_url
         }
         rating={item?.avg_rating}
-        isStore={isStore}
+        isStore
         verifiedSeller={
           item?.verified_seller ??
           item?.store?.verified_seller ??
@@ -995,6 +1003,44 @@ const PharmacyInfoSection = ({
           ) : (
             nameTypography
           )}
+          {(isHorizontal || isStoreDetailsPage) &&
+            (() => {
+              const metaLine = isAlternativeMedicine
+                ? [
+                    item?.unit_type && `${t("Unit")}: ${item.unit_type}`,
+                    item?.strength && `${t("Strength")}: ${item.strength}`,
+                    item?.medicine_form &&
+                      `${t("Medicine Form")}: ${item.medicine_form}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : [
+                    item?.strength,
+                    item?.medicine_form,
+                    item?.unit_type,
+                    item?.variations?.[0]?.type,
+                  ]
+                    .filter(Boolean)
+                    .join(" • ");
+              return (
+                !!metaLine && (
+                  <Typography
+                    sx={{
+                      fontSize: "13px",
+                      fontWeight: 400,
+                      color: "neutral.500",
+                      lineHeight: 1.2,
+                      letterSpacing: "-0.39px",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {metaLine}
+                  </Typography>
+                )
+              );
+            })()}
           {!!subName && (
             <Typography
               sx={{
@@ -1028,7 +1074,7 @@ const PharmacyInfoSection = ({
             </Typography>
           )}
         </Stack>
-        <Stack sx={{ flexDirection: "column" }}>
+        <Stack sx={{ flexDirection: "column", gap: "4px" }}>
           <Stack
             direction="row"
             alignItems="center"
@@ -1064,38 +1110,37 @@ const PharmacyInfoSection = ({
               </Typography>
             )}
           </Stack>
-          {(item?.unit_type || item?.total_stock_quantity) && (
+          {!isHorizontal && !isStoreDetailsPage && (
             <Stack
               direction="row"
               alignItems="center"
               gap="2px"
-              flexWrap="wrap"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenModal?.();
+              }}
+              sx={{ cursor: "pointer" }}
             >
-              {!!item?.unit_type && (
-                <Typography
-                  sx={{
-                    fontSize: "12px",
-                    fontWeight: 400,
-                    color: "neutral.1050",
-                    lineHeight: 1.3,
-                  }}
-                >
-                  {item.unit_type}
-                </Typography>
-              )}
-              {!!item?.unit_value && (
-                <Typography
-                  sx={{
-                    fontSize: "12px",
-                    fontWeight: 400,
-                    color: "neutral.400",
-                    lineHeight: 1.3,
-                    fontVariantNumeric: "tabular-nums",
-                  }}
-                >
-                  ({item.unit_value})
-                </Typography>
-              )}
+              <Typography
+                sx={{
+                  fontSize: "14px",
+                  fontWeight: 500,
+                  color: "text.info",
+                  lineHeight: 1.1,
+                  letterSpacing: "-0.42px",
+                }}
+              >
+                {t("From {{count}} Pharmacies", { count: item?.store_count })}
+              </Typography>
+              <i
+                className="fi fi-rr-angle-small-right"
+                style={{
+                  display: "flex",
+                  lineHeight: 1,
+                  fontSize: "14px",
+                  color: theme.palette.text.info,
+                }}
+              />
             </Stack>
           )}
         </Stack>
@@ -1439,12 +1484,17 @@ const NewProductCard = ({
   item,
   variant = "vertical", // "vertical" | "horizontal" | "bogo"
   onCardClick,
+  openModalOnClick = false,
+  onViewDetails,
+  modalZIndex,
   max_width,
   cardWidth,
   isStore,
-  isPharmacy = false,
+  isPharmacy = getCurrentModuleType() === ModuleTypes.PHARMACY || false,
   isRental = false,
   horizontalStyle,
+  storeId,
+  isAlternativeMedicine = false,
 }) => {
   // "bogo" is a read-only row card (no cart controls of its own — the BOGO
   // item-details modal owns one shared stepper/button for the whole
@@ -1482,6 +1532,8 @@ const NewProductCard = ({
           ?.filter((c) => c.id === item?.id)
           .reduce((sum, c) => sum + (c.quantity ?? 0), 0)
       : isInCart?.quantity ?? 0;
+  const { count: pharmacyCount, isProductExist: pharmacyIsProductExist } =
+    usePharmacyCartCount(item);
   const token =
     typeof window !== "undefined" ? localStorage.getItem("token") : null;
   const isWishlisted =
@@ -1506,62 +1558,14 @@ const NewProductCard = ({
   const wishlistPending = useRef(false);
 
   // ── Cart add success handler ──
-  const handleAddSuccess = (res) => {
-    if (!res) return;
-    let product = {};
-    res.forEach((i) => {
-      product = {
-        ...(i?.item ?? i?.service ?? {}),
-        cartItemId: i?.id,
-        quantity: i?.quantity,
-        totalPrice: i?.price,
-        selectedOption: i?.variation ?? null,
-      };
-    });
-    reduxDispatch(setCart(product));
+  const handleAddSuccess = () => {
     toast.success(t("Item added to cart"));
     dispatch({ type: ACTION.setClearCartModal, payload: false });
   };
 
-  // ── Cart increment success — exact copy from ProductCard ──
-  const cartUpdateHandleSuccess = (res) => {
-    if (!res) return;
-    res.forEach((i) => {
-      if (isInCart?.cartItemId === i?.id) {
-        reduxDispatch(
-          setIncrementToCartItem({
-            ...i?.item,
-            cartItemId: i?.id,
-            totalPrice: i?.price,
-            quantity: i?.quantity,
-            food_variations: i?.item?.food_variations,
-            selectedAddons: i?.item?.addons,
-            itemBasePrice: i?.item?.price,
-            selectedOption: i?.variation,
-          }),
-        );
-      }
-    });
-  };
-
-  // ── Cart decrement success — exact copy from ProductCard ──
-  const cartUpdateHandleSuccessDecrement = (res) => {
-    if (!res) return;
-    res.forEach((i) => {
-      reduxDispatch(
-        setDecrementToCartItem({
-          ...i?.item,
-          cartItemId: i?.id,
-          totalPrice: i?.price,
-          quantity: i?.quantity,
-          food_variations: i?.item?.food_variations,
-          selectedAddons: i?.item?.addons,
-          itemBasePrice: i?.item?.price,
-          selectedOption: i?.variation,
-        }),
-      );
-    });
-  };
+  // ── Cart increment/decrement success ──
+  const cartUpdateHandleSuccess = () => {};
+  const cartUpdateHandleSuccessDecrement = () => {};
 
   // ── Direct add to cart (no variation) ──
   const addToCartHandler = () => {
@@ -1701,7 +1705,6 @@ const NewProductCard = ({
         },
         {
           onSuccess: () => {
-            reduxDispatch(setRemoveItemFromCart(isInCart));
             toast.success(t("Removed from cart."));
           },
           onError: onErrorResponse,
@@ -1774,9 +1777,16 @@ const NewProductCard = ({
       onCardClick(item);
       return;
     }
+    if (openModalOnClick) {
+      dispatch({ type: ACTION.setOpenModal, payload: true });
+      return;
+    }
     if (item?.module_type === "service") {
       handleServiceRedirect(item, router);
-    } else if (item?.module_type === "ecommerce") {
+    } else if (
+      item?.module_type === "ecommerce" ||
+      item?.module_type === ModuleTypes.PHARMACY
+    ) {
       handleProductRedirect(item, router);
     } else {
       dispatch({ type: ACTION.setOpenModal, payload: true });
@@ -1867,7 +1877,7 @@ const NewProductCard = ({
             cart_id: prevItem.cartItemId,
             store_id: prevItem.store_id ?? prevItem.store?.id,
             guestId: getGuestId(),
-          }).then(() => reduxDispatch(setRemoveItemFromCart(prevItem))),
+          }),
         ),
       );
       deleteResults
@@ -1898,14 +1908,6 @@ const NewProductCard = ({
             store_id: item?.store_id,
           });
           if (res) {
-            const updatedItems = res.map((i) => ({
-              ...(i?.item ?? i?.service ?? {}),
-              cartItemId: i?.id,
-              quantity: i?.quantity,
-              totalPrice: i?.price,
-              selectedOption: i?.variation ?? null,
-            }));
-            reduxDispatch(setCartList(updatedItems));
             toast.success(t("Cart updated"));
           }
         } catch (err) {
@@ -1921,6 +1923,10 @@ const NewProductCard = ({
   // ── Add button click — exact addToCart from ProductCard ──
   const handleAddClick = (e) => {
     e.stopPropagation();
+    if (isPharmacy) {
+      dispatch({ type: ACTION.setOpenModal, payload: true });
+      return;
+    }
     if (item?.module_type === "service") {
       if (item?.variations?.length > 0) {
         // If already in cart → open variation modal for update
@@ -1989,8 +1995,8 @@ const NewProductCard = ({
     item?.variations?.length > 0;
 
   const cartControlProps = {
-    isProductExist,
-    count,
+    isProductExist: isPharmacy ? pharmacyIsProductExist : isProductExist,
+    count: isPharmacy ? pharmacyCount : count,
     updateLoading,
     isLoading,
     onDecrement: (e) => {
@@ -2002,7 +2008,12 @@ const NewProductCard = ({
       handleIncrement();
     },
     onAdd: handleAddClick,
-    onContainerClick: isServiceWithVariations
+    onContainerClick: isPharmacy
+      ? (e) => {
+          e.stopPropagation();
+          dispatch({ type: ACTION.setOpenModal, payload: true });
+        }
+      : isServiceWithVariations
       ? (e) => {
           e.stopPropagation();
           setOpenVariationModal(true);
@@ -2040,6 +2051,9 @@ const NewProductCard = ({
           addToWishlistHandler={toggleWishlist}
           removeFromWishlistHandler={toggleWishlist}
           isWishlisted={isWishlisted}
+          onViewDetails={onViewDetails}
+          zIndex={modalZIndex}
+          storeId={isPharmacy ? storeId : undefined}
         />
       )}
 
@@ -2178,6 +2192,9 @@ const NewProductCard = ({
             companyName={companyName}
             displayPrice={displayPrice}
             originalPrice={originalPrice}
+            onOpenModal={() =>
+              dispatch({ type: ACTION.setOpenModal, payload: true })
+            }
           />
         </Box>
       )}
@@ -2219,6 +2236,7 @@ const NewProductCard = ({
             companyName={companyName}
             displayPrice={displayPrice}
             originalPrice={originalPrice}
+            isAlternativeMedicine={isAlternativeMedicine}
           />
           <ImageContainer
             variant="horizontal"
@@ -2447,4 +2465,4 @@ const NewProductCard = ({
   );
 };
 
-export default NewProductCard;
+export default React.memo(NewProductCard);

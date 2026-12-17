@@ -9,8 +9,10 @@ import Wallet from "../wallet";
 import Profile from "../profile";
 import OrderDetails from "../my-orders/order-details";
 import BookingDetails from "../home/module-wise-components/service/components/my-bookings/booking-details";
+import RentalTripDetails from "../home/module-wise-components/rental/components/trip-status/RentalTripDetails";
 import ProfileOrdersPage, { ORDER_TAB_MODULE_KEY } from "./ProfileOrdersPage";
 import { ModuleTypes } from "helper-functions/moduleTypes";
+import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import LoyaltyPoints from "../loyalty-points";
 import ReferralCode from "../referral-code";
 import CouponsTabbedPage from "./CouponsTabbedPage";
@@ -19,6 +21,7 @@ import Settings from "../settings";
 import MyTrips from "components/home/module-wise-components/rental/components/my-trips/MyTrips";
 import SubscriptionPlanPage from "./subscription/SubscriptionPlanPage";
 import MonthlyCartListPage from "./MonthlyCartListPage";
+import PrescriptionOrdersPage from "../prescription-order";
 import TrackOrderInput from "../track-order/TrackOrderInput";
 import CustomService from "../home/module-wise-components/service/components/custom-service";
 import ServiceRequest from "components/home/module-wise-components/service/components/service-request";
@@ -69,12 +72,17 @@ const ProfileBody = ({
     (m) => String(m.id) === String(urlModuleId),
   );
   const isServiceBooking = activeModule?.module_type === ModuleTypes.SERVICE;
+  // Links without the module (payment returns, notifications) are read in the
+  // module the customer is in: in rental that always means get-trip-details.
+  const isRentalBooking =
+    (activeModule?.module_type ?? getCurrentModuleType()) ===
+    ModuleTypes.RENTAL;
   const isModuleLookupPending = !!urlModuleId && !modulesLoaded;
 
   const { data: fetchedModules, refetch: refetchModules } = useGetModule();
   useEffect(() => {
-    if (isModuleLookupPending) refetchModules();
-  }, [isModuleLookupPending, refetchModules]);
+    if (!modulesLoaded) refetchModules();
+  }, [modulesLoaded, refetchModules]);
   useEffect(() => {
     if (fetchedModules?.length) dispatch(setModules(fetchedModules));
   }, [fetchedModules, dispatch]);
@@ -96,6 +104,10 @@ const ProfileBody = ({
     }
     if (page === "monthly-cart-list") {
       return <MonthlyCartListPage configData={configData} />;
+    }
+
+    if (page === "prescription-orders") {
+      return <PrescriptionOrdersPage />;
     }
 
     if (page === "track-order") {
@@ -124,11 +136,13 @@ const ProfileBody = ({
           </Stack>
         );
       }
-      return isServiceBooking ? (
-        <BookingDetails configData={configData} id={orderId} />
-      ) : (
-        <OrderDetails configData={configData} id={orderId} page={page} />
-      );
+      if (isServiceBooking) {
+        return <BookingDetails configData={configData} id={orderId} />;
+      }
+      if (isRentalBooking) {
+        return <RentalTripDetails id={orderId} configData={configData} />;
+      }
+      return <OrderDetails configData={configData} id={orderId} page={page} />;
     }
 
     if (page === "my-trips") {

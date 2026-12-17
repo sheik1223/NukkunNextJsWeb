@@ -18,20 +18,12 @@ const CustomServiceDetailsPage = () => {
   const { landingPageData, configData } = useSelector(
     (state) => state.configData
   );
-  const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
-
+  const { data: dataConfig } = useGetConfigData();
   useEffect(() => {
     if (!getToken()) {
       router.replace("/auth/sign-in");
     }
   }, []);
-
-  useEffect(() => {
-    if (!configData) {
-      configRefetch();
-    }
-  }, [configData]);
-
   useEffect(() => {
     if (dataConfig) {
       dispatch(setConfigData(dataConfig));

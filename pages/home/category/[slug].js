@@ -57,7 +57,7 @@ const CategoryPage = ({ configData, metaData }) => {
       />
       <MainLayout configData={configData}>
         <NoSsr>
-          <Box sx={{ mt: { xs: "16px", md: "34px" } }}>
+          <Box sx={{ mt: { xs: 0, md: "34px" } }}>
             <ModuleHomeSidebarLayout
               overviewContent={<CategoryPageContent configData={configData} />}
               sections={sections}

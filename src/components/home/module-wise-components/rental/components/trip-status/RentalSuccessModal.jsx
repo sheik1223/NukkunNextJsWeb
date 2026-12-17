@@ -6,21 +6,26 @@ import Box from "@mui/material/Box";
 import { t } from "i18next";
 import successImg from "../../asset/success.png";
 import { useRouter } from "next/router";
-import {getToken} from "helper-functions/getToken";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 import toast from "react-hot-toast";
+import { useDispatch } from "react-redux";
+import { setOpenSignInModal } from "redux/slices/utils";
 
 const RentalSuccessModal = ({ handleCloseSuccessModal, tripDetails }) => {
   const theme = useTheme();
   const router = useRouter();
+  const dispatch = useDispatch();
+  const isLoggedIn = useIsLoggedIn();
   const handleClick = () => {
-    if(getToken()){
+    if(isLoggedIn){
       router.push({
         pathname: "/profile",
         query: {
           page: "inbox",
           type: "vendor",
           id: tripDetails?.provider?.id,
-          routeName: "vendor_id",
+          routeName: "store_id",
+          storeId: tripDetails?.provider?.id,
           chatFrom: "true",
           deliveryman_name: tripDetails?.provider?.name,
           deliveryManData_image: tripDetails?.provider?.logo_full_url,
@@ -28,6 +33,7 @@ const RentalSuccessModal = ({ handleCloseSuccessModal, tripDetails }) => {
       });
     }else{
       toast.error(t("Please login to continue"))
+      dispatch(setOpenSignInModal(true));
     }
   };
 
@@ -64,7 +70,7 @@ const RentalSuccessModal = ({ handleCloseSuccessModal, tripDetails }) => {
             "Your request has been submitted successfully. your preferable vehicles will be arrived on time after confirmation."
           )}
         </Typography>
-        {getToken() && <Typography fontSize="12px" textAlign="center">
+        {isLoggedIn && <Typography fontSize="12px" textAlign="center">
           {t("To know others information you may")}{" "}
           <span
             style={{ textDecoration: "underline", color: "blue",cursor:"pointer" }}

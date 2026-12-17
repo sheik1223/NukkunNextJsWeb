@@ -4,6 +4,7 @@ import { onErrorResponse } from '../../api-error-response/ErrorResponses';
 import MainApi from '../../MainApi';
 import { flash_sales, flash_sales_items } from '../../ApiRoutes';
 import { getApiContent } from "../../getApiContent";
+import { getModuleId } from "helper-functions/getModuleId";
 
 const getFlashSales = async(pageParams) => {
     const { limit, offset } = pageParams;
@@ -11,7 +12,7 @@ const getFlashSales = async(pageParams) => {
     return getApiContent(data);
 }
 export function useGetFlashSales(pageParams) {
-  return useQuery("flash-sales", () => getFlashSales(pageParams), {
+  return useQuery(["flash-sales", getModuleId()], () => getFlashSales(pageParams), {
     enabled: false,
     onError: onErrorResponse,
   });
@@ -26,7 +27,7 @@ const getFlashSalesInfinity = async(pageParams) => {
 
 export function useGetFlashSalesInfinityScroll(pageParams) {
   return useInfiniteQuery(
-    "flash-sales-items",
+    ["flash-sales-items", pageParams?.id, getModuleId()],
     ({ pageParam = 1 }) => getFlashSalesInfinity({ ...pageParams, pageParam }),
     {
       getNextPageParam: (lastPage, allPages) => {

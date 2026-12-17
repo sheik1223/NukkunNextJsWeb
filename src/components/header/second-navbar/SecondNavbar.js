@@ -28,6 +28,7 @@ import AccountPopover from "./account-popover";
 import CardView from "../../added-cart-view";
 import CustomContainer from "../../container";
 import { getCartListModuleWise } from "helper-functions/getCartListModuleWise";
+import { isManualLoginEnabled } from "helper-functions/loginOptions";
 import ModuleWiseNav from "./ModuleWiseNav";
 import WishListCardView from "../../wishlist";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
@@ -298,6 +299,7 @@ const SecondNavBar = ({ configData }) => {
     data: bookingLists,
     isLoading: bookingListsIsLoading,
     refetch: bookingRefetch,
+    isFetchedAfterMount: bookingFetchedAfterMount,
   } = useGetBookingList(guestId);
 
   useEffect(() => {
@@ -335,6 +337,10 @@ const SecondNavBar = ({ configData }) => {
 
   useEffect(() => {
     if (moduleType === "rental") {
+      if (!bookingFetchedAfterMount) return;
+      // Only a cart fetched since this navbar mounted: every page remounts the
+      // navbar, and the cached copy can predate the car just added — writing
+      // it back emptied the fresh cart and checkout sent the user home.
       dispatch(setCartList(bookingLists));
       if (bookingLists?.carts?.length > 0) {
         cookie.set("cart-list", bookingLists?.carts?.length);
@@ -342,7 +348,7 @@ const SecondNavBar = ({ configData }) => {
     } else {
       dispatch(setCartList(setItemIntoCart()));
     }
-  }, [data, moduleType, bookingLists, location]);
+  }, [data, moduleType, bookingLists, location, bookingFetchedAfterMount]);
 
   useEffect(() => {
     if (offlineInfoStep !== 0) {
@@ -391,10 +397,10 @@ const SecondNavBar = ({ configData }) => {
   useEffect(() => {
     if (openSignInModal) {
       setModalFor("sign-in");
-      setAuthInitialView("password");
+      setAuthInitialView(isManualLoginEnabled(configData) ? "password" : "landing");
       setOpenSignIn(true);
     }
-  }, [openSignInModal]);
+  }, [openSignInModal, configData]);
   const getMobileScreenComponents = () => (
     <ModuleWiseNav
       router={router}
@@ -507,9 +513,7 @@ const SecondNavBar = ({ configData }) => {
             (location || cartList?.length !== 0) &&
             zoneId && <Cart isLoading={isLoading} refetch={cartListRefetch} />}
 
-          {moduleType === "rental" && (
-            <Taxi isLoading={isLoading} configData={configData} />
-          )}
+          {/* Rental has no navbar trip cart: "Rent This Car" goes straight to checkout. */}
 
           {token ? (
             <IconButton

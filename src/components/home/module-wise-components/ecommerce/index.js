@@ -13,7 +13,6 @@ import { useRouter } from "next/router";
 import React, { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import Banners from "../../banners";
-import { IsSmallScreen } from "utils/CommonValues";
 import useGetOtherBanners from "../../../../api-manage/hooks/react-query/useGetOtherBanners";
 import CustomContainer from "../../../container";
 import OrderDetailsModal from "../../../order-details-modal/OrderDetailsModal";
@@ -36,6 +35,8 @@ import EcommerceSearchBanner from "./EcommerceSearchBanner";
 import { getEcommerceSections } from "./ecommerceSectionsConfig";
 import SinglePoster from "./SinglePoster";
 import TrendingItemsSection from "./TrendingItemsSection";
+import LazySection from "../../LazySection";
+import SliderShimmer from "../../SliderShimmer";
 const FlashSalesSection = dynamic(() => import("./FlashSalesSection"), {
   ssr: false,
 });
@@ -67,7 +68,7 @@ const Shop = ({ configData, routeSection }) => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        await refetch();
+        if (data === undefined) await refetch();
         if (token) {
           await refetchVisitAgain();
         }
@@ -78,6 +79,7 @@ const Shop = ({ configData, routeSection }) => {
     };
 
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   useEffect(() => {
@@ -108,164 +110,204 @@ const Shop = ({ configData, routeSection }) => {
       <CustomContainer>{/* <Banners /> */}</CustomContainer>
 
       <S>
-        <CustomContainer noMobilePadding>
+        <CustomContainer
+          sx={{
+            paddingLeft: "16px !important",
+            paddingRight: "0 !important",
+          }}
+        >
           <FeaturedCategories configData={configData} />
         </CustomContainer>
       </S>
 
       <S>
-        <CustomContainer>
-          <TopOfferNHappyHourSection />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer>
+            <TopOfferNHappyHourSection />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer>
-          <FlashSalesSection key="eCommerce" />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="product" />}>
+          <CustomContainer>
+            <FlashSalesSection key="eCommerce" />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer>
-          <TodaysDeals />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="product" />}>
+          <CustomContainer>
+            <TodaysDeals />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <VisitAgain
-            configData={configData}
-            isVisited={isVisited}
-            visitedStores={storeData}
-            isFetching={isFetching || newIsFetching}
-          />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="store" />}>
+          <CustomContainer
+            sx={{
+              paddingLeft: "16px !important",
+              paddingRight: "0 !important",
+            }}
+          >
+            <VisitAgain
+              configData={configData}
+              isVisited={isVisited}
+              visitedStores={storeData}
+              isFetching={isFetching || newIsFetching}
+            />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer>
-          <BasicCampaign />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer>
+            <BasicCampaign />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <TrendingBites
-            title="Trending Now"
-            subtitle="Watch trending items and shop instantly"
-          />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="product" />}>
+          <CustomContainer
+            sx={{
+              paddingLeft: "16px !important",
+              paddingRight: "0 !important",
+            }}
+          >
+            <TrendingBites
+              title="Trending Now"
+              subtitle="Watch trending items and shop instantly"
+            />
+          </CustomContainer>
+        </LazySection>
       </S>
       <S>
-        <CustomContainer>
-          <BogoBanner />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer>
+            <BogoBanner />
+          </CustomContainer>
+        </LazySection>
       </S>
       {token ? (
         <S>
-          <CustomContainer noMobilePadding={true}>
-            <LastOrdersSection />
-          </CustomContainer>
+          <LazySection skeleton={<SliderShimmer variant="store" />}>
+            <CustomContainer noMobilePadding={true}>
+              <LastOrdersSection />
+            </CustomContainer>
+          </LazySection>
         </S>
       ) : null}
 
       <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <Brands />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="brand" />}>
+          <CustomContainer
+            sx={{
+              paddingLeft: "16px !important",
+              paddingRight: "0 !important",
+            }}
+          >
+            <Brands />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer>
-          <PaidAds />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="store" />}>
+          <CustomContainer>
+            <PaidAds />
+          </CustomContainer>
+        </LazySection>
       </S>
       <S>
-        <CustomContainer>
-          <CampaignBanners />
-        </CustomContainer>
-      </S>
-
-      <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <RecommendedStore />
-        </CustomContainer>
-      </S>
-      <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <SpecialFoodOffers />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer>
+            <CampaignBanners />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer>
-          <BundleItemsSection />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="store" />}>
+          <CustomContainer
+            sx={{
+              paddingLeft: "16px !important",
+              paddingRight: "0 !important",
+            }}
+          >
+            <RecommendedStore />
+          </CustomContainer>
+        </LazySection>
+      </S>
+      <S>
+        <LazySection skeleton={<SliderShimmer variant="product" />}>
+          <CustomContainer>
+            <SpecialFoodOffers />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer noMobilePadding>
-          <MobileAppBanner />
-        </CustomContainer>
-      </S>
-      <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <TrendingItemsSection />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="product" />}>
+          <CustomContainer>
+            <BundleItemsSection />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer noMobilePadding={true}>
-          <LoveItem />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer noMobilePadding>
+            <MobileAppBanner />
+          </CustomContainer>
+        </LazySection>
+      </S>
+      <S>
+        <LazySection skeleton={<SliderShimmer variant="product" />}>
+          <CustomContainer
+            sx={{
+              paddingLeft: "16px !important",
+              paddingRight: "0 !important",
+            }}
+          >
+            <TrendingItemsSection />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer>
-          <RunningCampaigns />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="product" />}>
+          <CustomContainer noMobilePadding={true}>
+            <LoveItem />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer noMobilePadding>
-          <SinglePoster bannerData={data} />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer>
+            <RunningCampaigns />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer>
-          <Stores />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer noMobilePadding>
+            <SinglePoster bannerData={data} />
+          </CustomContainer>
+        </LazySection>
+      </S>
+
+      <S>
+        <LazySection skeleton={<SliderShimmer variant="store" />}>
+          <CustomContainer>
+            <Stores />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       {orderDetailsModalOpen && !token && (

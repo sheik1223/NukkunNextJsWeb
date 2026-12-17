@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { FoodDetailModalStyle } from "../food-details/foodDetail-modal/foodDetailModal.style";
 import {
   Box,
@@ -11,15 +11,25 @@ import {
   useTheme,
 } from "@mui/material";
 import ProductDetailsSection from "../product-details/product-details-section/ProductDetailsSection";
+import { PharmacyStoreSelectionProvider } from "../product-details/pharmacy/PharmacyStoreSelection";
 import { Scrollbar } from "../srollbar";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
 import { alpha, Stack } from "@mui/system";
 import { useTranslation } from "react-i18next";
 import { useGetItemDetails } from "api-manage/hooks/react-query/product-details/useGetItemDetails";
+import { ModuleTypes } from "helper-functions/moduleTypes";
 
 const ModuleModalShimmer = () => (
-  <Box sx={{ p: { xs: 1.5, md: 2 }, width: "100%" }}>
+  <Box
+    sx={{
+      p: { xs: 1.5 },
+      py: { md: "12px" },
+      paddingInlineStart: { md: 0 },
+      paddingInlineEnd: { md: "44px" },
+      width: "100%",
+    }}
+  >
     <Grid container spacing={{ xs: 2, md: 3 }}>
       <Grid item xs={12} sm={5} md={5}>
         <Stack spacing={1.25}>
@@ -113,6 +123,9 @@ const ModuleModal = (props) => {
     removeFromWishlistHandler,
     isWishlisted,
     productUpdate,
+    onViewDetails,
+    zIndex,
+    storeId,
   } = props;
 
   const handleSuccess = () => {};
@@ -125,6 +138,61 @@ const ModuleModal = (props) => {
     error: itemDetailsError,
     isError: itemDetailsIsError,
   } = useGetItemDetails(params, handleSuccess, productUpdate);
+
+  const singleStoreData = storeId
+    ? data?.stores?.find(
+        (s) =>
+          String(s?.store_id ?? s?.id) === String(storeId) ||
+          Number(s?.store_id ?? s?.id) === Number(storeId)
+      )
+    : null;
+  const isPharmacyModule =
+    (data?.module_type ?? data?.module?.module_type) ===
+    ModuleTypes.PHARMACY;
+  const resolvedItemData = useMemo(
+    () =>
+      singleStoreData
+        ? isPharmacyModule
+          ? {
+              ...data,
+              module_type: data?.module_type ?? data?.module?.module_type,
+              store_id: singleStoreData.store_id ?? storeId,
+              store_name: singleStoreData.store_name ?? data?.store_name,
+              store_logo_full_url:
+                singleStoreData.store_logo_full_url ??
+                data?.store_logo_full_url,
+              price: singleStoreData.price ?? data?.price,
+              discount: singleStoreData.discount ?? data?.discount,
+              discount_type:
+                singleStoreData.discount_type ?? data?.discount_type,
+              stock: singleStoreData.stock ?? 0,
+              maximum_cart_quantity:
+                singleStoreData.maximum_cart_quantity ??
+                data?.maximum_cart_quantity,
+              variations: singleStoreData.variations ?? data?.variations,
+              stores: [singleStoreData],
+            }
+          : {
+              ...data,
+              module_type:
+                singleStoreData.module_type ??
+                data?.module_type ??
+                data?.module?.module_type,
+              store_id: singleStoreData.store_id,
+              store_name: singleStoreData.store_name,
+              store_logo_full_url: singleStoreData.store_logo_full_url,
+              price: singleStoreData.price,
+              discount: singleStoreData.discount,
+              discount_type: singleStoreData.discount_type,
+              stock: singleStoreData.stock ?? 0,
+              maximum_cart_quantity: singleStoreData.maximum_cart_quantity,
+              variations: singleStoreData.variations,
+              stores: [singleStoreData],
+            }
+        : data,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, storeId, singleStoreData, isPharmacyModule]
+  );
   const { t } = useTranslation();
   // Treat a 404 / 410 from the item-details endpoint as "not found" so the
   // modal can show an empty-state UI instead of a half-broken layout.
@@ -136,21 +204,22 @@ const ModuleModal = (props) => {
   const closeButton = (
     <IconButton
       onClick={handleModalClose}
+      aria-label={t("Close")}
       sx={{
         zIndex: 99,
         position: "absolute",
-        top: { xs: 10, md: 12 },
-        right: { xs: 10, md: 12 },
+        top: "12px",
+        insetInlineEnd: "12px",
         width: 32,
         height: 32,
-        backgroundColor: theme.palette.neutral?.[200] || "rgba(0,0,0,0.06)",
-        borderRadius: "50%",
-        "&:hover": {
-          backgroundColor: theme.palette.neutral?.[300] || "rgba(0,0,0,0.12)",
-        },
+        color: "customColor.textDefaultSecondary",
       }}
     >
-      <CloseIcon sx={{ fontSize: "18px", fontWeight: 700 }} />
+      <Box
+        component="i"
+        className="fi fi-rr-cross-circle"
+        sx={{ display: "flex", fontSize: "20px", lineHeight: 1 }}
+      />
     </IconButton>
   );
 
@@ -203,6 +272,8 @@ const ModuleModal = (props) => {
         overflowY: { xs: "auto", md: "hidden" },
         overflowX: "hidden",
         WebkitOverflowScrolling: "touch",
+        paddingInlineStart: { md: "44px" },
+        paddingInlineEnd: 0,
       }}
     >
       {isLoading ? (
@@ -212,15 +283,18 @@ const ModuleModal = (props) => {
       ) : itemNotFound ? (
         notFoundContent
       ) : (
-        <ProductDetailsSection
-          productDetailsData={productUpdate ? productDetailsData : data}
-          configData={configData}
-          modalmanage="true"
-          handleModalClose={handleModalClose}
-          addToWishlistHandler={addToWishlistHandler}
-          removeFromWishlistHandler={removeFromWishlistHandler}
-          isWishlisted={isWishlisted}
-        />
+        <PharmacyStoreSelectionProvider>
+          <ProductDetailsSection
+            productDetailsData={productUpdate ? productDetailsData : resolvedItemData}
+            configData={configData}
+            modalmanage="true"
+            handleModalClose={handleModalClose}
+            onViewDetails={onViewDetails}
+            addToWishlistHandler={addToWishlistHandler}
+            removeFromWishlistHandler={removeFromWishlistHandler}
+            isWishlisted={isWishlisted}
+          />
+        </PharmacyStoreSelectionProvider>
       )}
     </Box>
   );
@@ -238,14 +312,15 @@ const ModuleModal = (props) => {
         anchor="bottom"
         open={open}
         onClose={handleModalClose}
-        sx={{ zIndex: (t) => t.zIndex.modal + 10 }}
+        sx={{ zIndex: zIndex ?? ((t) => t.zIndex.modal + 10) }}
         PaperProps={{
           sx: {
             borderTopLeftRadius: "20px",
             borderTopRightRadius: "20px",
-            height: "85vh",
-            maxHeight: "700px",
-            minHeight: "60vh",
+            // dvh follows the visible viewport as the mobile browser bar
+            // shows/hides; vh is the fallback for browsers without it.
+            height: "95vh",
+            "@supports (height: 100dvh)": { height: "95dvh" },
             overflow: "hidden",
             display: "flex",
             flexDirection: "column",
@@ -280,10 +355,17 @@ const ModuleModal = (props) => {
   }
 
   return (
-    <Modal open={open} onClose={handleModalClose} disableAutoFocus={true}>
+    <Modal
+      open={open}
+      onClose={handleModalClose}
+      disableAutoFocus={true}
+      disableEnforceFocus={true}
+      sx={{ zIndex }}
+    >
       <FoodDetailModalStyle
         sx={{
           bgcolor: "background.paper",
+          px: { md: 0 },
           borderRadius: "16px",
           overflow: "hidden",
           display: "flex",

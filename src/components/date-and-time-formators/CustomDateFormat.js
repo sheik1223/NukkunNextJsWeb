@@ -1,6 +1,9 @@
 import React from "react";
-import moment from "moment";
+import dayjs from "dayjs";
+import localizedFormat from "dayjs/plugin/localizedFormat";
+
+dayjs.extend(localizedFormat);
 
 export const CustomDateFormat = (date) => {
-  return moment(date).format("ll");
+  return dayjs(date).format("ll");
 };

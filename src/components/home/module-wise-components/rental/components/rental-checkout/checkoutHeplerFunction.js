@@ -1,9 +1,35 @@
+import dayjs from "dayjs";
 import { store } from "redux/store";
 import {
   getCouponDiscount,
   getProductDiscount,
   handlePurchasedAmount,
 } from "utils/CustomFunctions";
+
+const KM_PER_MILE = 1.60934;
+
+// Trips store their distance in km, but distance rates are per platform unit
+// (`config.distance_unit`), and the backend converts before pricing.
+export const chargedDistance = (distanceInKm) => {
+  const km = Number(distanceInKm) || 0;
+  const unit = store?.getState?.()?.configData?.configData?.distance_unit;
+  return unit === "mi" ? km / KM_PER_MILE : km;
+};
+
+// Round way: the vehicle's stay charge per day, for each calendar day from
+// the start to the return (same day = 0), per vehicle (RENTAL_API_CHANGES §3).
+export const roundWayStayDays = (userData) => {
+  if (userData?.rental_type !== "round_way") return 0;
+  const from = dayjs(userData?.pickup_time);
+  const to = dayjs(userData?.return_at);
+  if (!from.isValid() || !to.isValid()) return 0;
+  return Math.max(0, to.startOf("day").diff(from.startOf("day"), "day"));
+};
+
+export const roundWayStayCharge = (item, userData) =>
+  (Number(item?.vehicle?.round_way_stay_charge) || 0) *
+  roundWayStayDays(userData) *
+  (item?.quantity || 1);
 
 export const calculateTotalDiscount = (cartList, tripCost) => {
   if (!cartList?.carts?.length) return 0;
@@ -23,7 +49,7 @@ export const calculateTotalDiscount = (cartList, tripCost) => {
         ? cartList?.user_data?.estimated_hours || 0
         : rentalType === "day_wise"
         ? cartList?.user_data?.estimated_hours / 24 || 0
-        : cartList?.user_data?.distance || 0;
+        : chargedDistance(cartList?.user_data?.distance);
 
     const { vehicle, provider, quantity } = item || {};
     const { discount_type, discount_price } = vehicle || {};
@@ -39,6 +65,13 @@ export const calculateTotalDiscount = (cartList, tripCost) => {
     }
 
     discount *= quantity || 1;
+
+    // Round way: a percent discount also covers the stay charge, as the
+    // backend's bill does (৳2.00/mi × 20.71 mi + ৳50 stay at 10% → ৳9.14 off).
+    if (discount_price > 0 && discount_type === "percent") {
+      discount +=
+        (roundWayStayCharge(item, cartList?.user_data) * discount_price) / 100;
+    }
 
     return totalDiscount + discount;
   }, 0);
@@ -57,7 +90,7 @@ export const calculateProviderWiseDiscount = (cartList, tripCost) => {
     const itemType =
       rentalType === "hourly"
         ? cartList?.user_data?.estimated_hours || 0
-        : cartList?.user_data?.distance || 0;
+        : chargedDistance(cartList?.user_data?.distance);
 
     const { vehicle, provider, quantity } = item || {};
     const providerDiscount = provider?.discount || {};
@@ -101,11 +134,15 @@ export const getTotalAmount = (cartList) => {
     } else {
       // default: distance-based
       vehicleCost = item?.vehicle?.distance_price || 0;
-      multiplier = distance || 0;
+      multiplier = chargedDistance(distance);
     }
 
     const quantity = item?.quantity || 0;
-    return totalCost + vehicleCost * quantity * multiplier;
+    return (
+      totalCost +
+      vehicleCost * quantity * multiplier +
+      roundWayStayCharge(item, cartList?.user_data)
+    );
   }, 0);
 
   return tripCost;
@@ -250,7 +287,7 @@ export const cartItemPrice = (item, rental_type, estimated_hours, distance) => {
       ? estimated_hours || 1
       : rental_type === "day_wise"
       ? estimated_hours / 24 || 1
-      : distance || 0;
+      : chargedDistance(distance);
 
   return vehicleCost * quantity * multiplier;
 };
@@ -274,7 +311,7 @@ export const cartItemDiscount = (
       ? estimated_hours
       : rental_type === "day_wise"
       ? estimated_hours / 24
-      : distance;
+      : chargedDistance(distance);
 
   const { vehicle } = item;
   const { discount_type, discount_price } = vehicle;
@@ -297,4 +334,36 @@ export const isCurrentTime = (cartList) => {
     const currentTime = new Date().getTime();
     return pickupTime > currentTime;
   }
+};
+
+// Trip cost and discount read off the cart's own line prices, for when the
+// backend won't price the cart (its driving option was turned off). Each line
+// `price` was priced for the cart's driving option when it was added: a
+// percent discount is already taken off it, a fixed amount is off the whole
+// trip. The vehicle's flat fares are driver fares, so they are not used here.
+export const cartBillFromLinePrices = (cartList) => {
+  const carts = Array.isArray(cartList?.carts) ? cartList.carts : [];
+  const drivenBy = cartList?.user_data?.driven_by === "self" ? "self" : "driver";
+  return carts.reduce(
+    (bill, line) => {
+      const linePrice = Number(line?.price) || 0;
+      const vehicle = line?.vehicle ?? {};
+      const type = vehicle[`${drivenBy}_discount_type`];
+      const discount = Number(vehicle[`${drivenBy}_discount`]) || 0;
+      if (type === "percent" && discount > 0 && discount < 100) {
+        const full = linePrice / (1 - discount / 100);
+        return {
+          tripCost: bill.tripCost + full,
+          tripDiscount: bill.tripDiscount + (full - linePrice),
+        };
+      }
+      return {
+        tripCost: bill.tripCost + linePrice,
+        tripDiscount:
+          bill.tripDiscount +
+          (type === "amount" && discount > 0 ? Math.min(discount, linePrice) : 0),
+      };
+    },
+    { tripCost: 0, tripDiscount: 0 }
+  );
 };

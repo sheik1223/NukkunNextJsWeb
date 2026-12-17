@@ -239,6 +239,7 @@ const AuthLanding = ({
             </Stack>
 
             {/* Sign Up prompt */}
+            {showManualLogin && (
             <Stack
               direction="row"
               alignItems="center"
@@ -272,6 +273,7 @@ const AuthLanding = ({
                 {t("Sign Up")}
               </Typography>
             </Stack>
+            )}
           </Stack>
         </Stack>
 

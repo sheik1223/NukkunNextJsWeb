@@ -3,6 +3,7 @@ import { latest_store_api } from "../../../ApiRoutes";
 import { useInfiniteQuery, useQuery } from "react-query";
 import MainApi from "../../../MainApi";
 import {getCurrentModuleType} from "helper-functions/getCurrentModuleType";
+import { getModuleId } from "helper-functions/getModuleId";
 import { getApiCollection } from "../../../getApiContent";
 
 const getLatestStore = async () => {
@@ -19,7 +20,7 @@ const getLatestStoreWithParams = async (pageParams) => {
 };
 
 export default function useGetLatestStore() {
-  return useQuery("latest-store", getLatestStore, {
+  return useQuery(["latest-store", getModuleId()], getLatestStore, {
     enabled: false,
     onError: onSingleErrorResponse,
   });
@@ -27,7 +28,7 @@ export default function useGetLatestStore() {
 
 export function useGetLatestStoreByInfiniteStore(pageParams) {
   return useInfiniteQuery(
-    ["latest-store", pageParams.type],
+    ["latest-store", pageParams.type, getModuleId()],
     ({ pageParam = 1 }) =>
       getLatestStoreWithParams({ ...pageParams, pageParam }),
     {

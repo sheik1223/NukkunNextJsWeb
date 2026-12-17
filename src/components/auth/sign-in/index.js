@@ -20,6 +20,7 @@ import { getGuestId } from "helper-functions/getToken";
 import { useRouter } from "next/router";
 import toast from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
+import { useQueryClient } from "react-query";
 import { setCartList } from "redux/slices/cart";
 import { setUser } from "redux/slices/profileInfo";
 import { setWishList } from "redux/slices/wishList";
@@ -59,6 +60,8 @@ import useGetBookingList from "api-manage/hooks/react-query/useGetBookingList";
 import { useGetWishList } from "api-manage/hooks/react-query/rental-wishlist/useGetWishlist";
 import ForgotPassword from "../ForgotPassword/ForgotPassword";
 import { setOpenForgotPasswordModal } from "redux/slices/utils";
+import { regenerateSessionUuid } from "helper-functions/sessionUuid";
+import { resetCheckoutKey } from "helper-functions/checkoutKey";
 
 const SignIn = ({
   modalFor,
@@ -80,9 +83,12 @@ const SignIn = ({
 }) => {
   const router = useRouter();
   const previousRouteName = router.query.from;
-  const { openForgotPasswordModal } = useSelector((state) => state.utilsData);
+  const { openForgotPasswordModal, selectedModule } = useSelector(
+    (state) => state.utilsData
+  );
   const guestId = getGuestId();
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
   const [openModuleSelection, setOpenModuleSelection] = useState(false);
   const [openOtpModal, setOpenOtpModal] = useState(false);
   const [loginValue, setLoginValue] = useState(null);
@@ -193,7 +199,6 @@ const SignIn = ({
   }, [otpData]);
   const onSuccessHandler = (response) => {
     dispatch(setWishList(response));
-    setIsApiCalling(false);
   };
 
   const { refetch: profileRefetch } = useGetProfile(userOnSuccessHandler);
@@ -206,20 +211,35 @@ const SignIn = ({
 
   const handleTokenAfterSignIn = async (response) => {
     if (response) {
+      setIsApiCalling(true);
       localStorage.setItem("token", response?.token);
-      if (moduleType === "rental") {
-        await bookingRefetch();
-        await rentalWishlistRefetch();
-      } else {
-        await cartListRefetch();
-        await wishlistRefetch();
+      regenerateSessionUuid();
+      resetCheckoutKey();
+      queryClient.clear();
+      try {
+        if (moduleType === "rental") {
+          await bookingRefetch();
+          await rentalWishlistRefetch();
+        } else {
+          await cartListRefetch();
+          await wishlistRefetch();
+        }
+        const profileResult = await profileRefetch();
+        if (profileResult?.data) {
+          dispatch(setUser(profileResult.data));
+        }
+      } finally {
+        setIsApiCalling(false);
       }
-      await profileRefetch();
 
       toast.success(t(loginSuccessFull));
 
       if (router.pathname === "/forgot-password") {
         router.push("/home");
+      } else if (router.pathname === "/track-order") {
+        const currentModuleType =
+          selectedModule?.module_type ?? getCurrentModuleType();
+        router.push(`/profile?page=my-orders&module=${currentModuleType}`);
       }
       handleClose();
     }
@@ -440,7 +460,7 @@ const SignIn = ({
       loginFormik,
       lanDirection: lanDirection?.direction,
       rememberMeHandleChange,
-      isLoading: loginIsLoading,
+      isLoading: loginIsLoading || isApiCalling,
       handleClick,
       handleClose,
       isRemember,
@@ -772,7 +792,7 @@ const SignIn = ({
                   loginFormik={loginFormik}
                   lanDirection={lanDirection?.direction}
                   rememberMeHandleChange={rememberMeHandleChange}
-                  isLoading={loginIsLoading}
+                  isLoading={loginIsLoading || isApiCalling}
                   handleClick={handleClick}
                   handleClose={handleClose}
                   isRemember={isRemember}

@@ -3,14 +3,20 @@ import { store_message_api } from "../../../ApiRoutes";
 import MainApi from "../../../MainApi";
 
 const storeData = async (cData) => {
-  const { id, text, receiver_type, receiverId, file, order_id } = cData;
+  const { id, text, receiver_type, receiverId, storeId, file, order_id } =
+    cData;
 
   let formData = new FormData();
 
-  formData.append(
-    receiverId ? "receiver_id" : "conversation_id",
-    id === "admin" ? 0 : id
-  );
+  if (storeId && receiver_type === "vendor") {
+    // store chats are started with the store id, never receiver_id
+    formData.append("store_id", storeId);
+  } else {
+    formData.append(
+      receiverId ? "receiver_id" : "conversation_id",
+      id === "admin" ? 0 : id
+    );
+  }
   if (text === "") {
     file.forEach((file) => {
       formData.append("image[]", file);

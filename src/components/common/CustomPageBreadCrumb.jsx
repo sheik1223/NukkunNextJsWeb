@@ -1,6 +1,6 @@
-import React from "react";
 import { useMediaQuery, useTheme } from "@mui/material";
-import { useRouter } from "next/router";
+import React from "react";
+import RouteLink from "./RouteLink";
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
@@ -12,27 +12,40 @@ const parseHref = (href = "") => {
 
 // ─── Component ─────────────────────────────────────────────────────────────
 
-const CustomPageBreadCrumb = ({ items = [], color }) => {
-  const router = useRouter();
+const CustomPageBreadCrumb = ({
+  items = [],
+  color,
+  fontSize: fontSizeProp,
+  mobileFontSize,
+  fontWeight = 500,
+  linkLast = false,
+  underline = true,
+  gap = "4px",
+  lineHeight = 1.1,
+}) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
-  const fontSize = isMobile ? "12px" : "14px";
-  const iconSize = isMobile ? "12px" : "14px";
+  const fontSize =
+    (isMobile && mobileFontSize) ||
+    fontSizeProp ||
+    (isMobile ? "12px" : "14px");
+  const iconSize = fontSize;
 
   if (!items.length) return null;
 
-  const navigate = (href) => router.push(parseHref(href));
-
-  const resolvedColor = color || theme.palette.neutral?.[600] || "#757575";
+  const resolvedColor = color || theme.palette.customColor.textDefaultSecondary;
+  const resolvedIconColor = color || theme.palette.customColor.deliveryText;
+  const resolvedSeparatorColor = color || theme.palette.neutral[1050];
 
   const baseStyle = {
     display: "flex",
     alignItems: "center",
-    gap: "10px",
+    gap: isMobile ? "10px" : "4px",
     fontSize,
-    fontWeight: 500,
-    lineHeight: 1.1,
-    letterSpacing: "-0.48px",
+    fontWeight,
+    lineHeight,
+    letterSpacing: "-0.03em",
+    textTransform: "capitalize",
     color: resolvedColor,
     whiteSpace: "nowrap",
   };
@@ -49,6 +62,14 @@ const CustomPageBreadCrumb = ({ items = [], color }) => {
     alignItems: "center",
     lineHeight: 1,
     flexShrink: 0,
+    color: resolvedIconColor,
+    ...(isMobile
+      ? {}
+      : {
+          width: iconSize,
+          height: iconSize,
+          justifyContent: "center",
+        }),
   };
 
   return (
@@ -57,16 +78,19 @@ const CustomPageBreadCrumb = ({ items = [], color }) => {
       style={{
         display: "flex",
         alignItems: "center",
-        gap: "4px",
+        gap,
         flexWrap: "nowrap",
         minWidth: 0,
       }}
     >
       {items.map((item, index) => {
         const isLast = index === items.length - 1;
+        const isStaticLast = isLast && !(linkLast && item.onRedirect);
 
         const iconEl = item.icon ? (
-          <span style={iconStyle}>{item.icon}</span>
+          <span className="bcl-icon" style={iconStyle}>
+            {item.icon}
+          </span>
         ) : null;
 
         const sep =
@@ -76,17 +100,22 @@ const CustomPageBreadCrumb = ({ items = [], color }) => {
                 display: "flex",
                 alignItems: "center",
                 flexShrink: 0,
-                color: color || theme.palette.neutral?.[500] || "#9CA3AF",
+                color: resolvedSeparatorColor,
               }}
             >
               <i
                 className="fi fi-rs-angle-small-right"
-                style={{ fontSize: iconSize, display: "flex", lineHeight: 1 }}
+                style={{
+                  fontSize: iconSize,
+                  display: "flex",
+                  lineHeight: 1,
+                  transform: theme.direction === "rtl" ? "scaleX(-1)" : "none",
+                }}
               />
             </span>
           ) : null;
 
-        if (isLast) {
+        if (isStaticLast) {
           return (
             <React.Fragment key={item.key}>
               {sep}
@@ -113,9 +142,10 @@ const CustomPageBreadCrumb = ({ items = [], color }) => {
           );
         }
 
-        const handleClick = item.onRedirect
-          ? () => navigate(item.onRedirect)
-          : typeof item.onClick === "function"
+        // onRedirect items become real links (Cmd/Ctrl/middle-click opens a
+        // new tab); plain onClick-only items (no href to point at) stay as
+        // a non-link clickable span.
+        const handleClick = !item.onRedirect && typeof item.onClick === "function"
           ? item.onClick
           : undefined;
 
@@ -128,46 +158,60 @@ const CustomPageBreadCrumb = ({ items = [], color }) => {
             }
           : undefined;
 
-        return (
-          <React.Fragment key={item.key}>
-            {sep}
-            <span
-              role={item.onRedirect ? "link" : "button"}
-              tabIndex={0}
-              onClick={handleClick}
-              onKeyDown={handleKeyDown}
-              style={linkStyle}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = theme.palette.primary.main;
-                const underline =
-                  e.currentTarget.querySelector(".bcl-underline");
-                if (underline)
-                  underline.style.backgroundColor = theme.palette.primary.main;
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = baseStyle.color;
-                const underline =
-                  e.currentTarget.querySelector(".bcl-underline");
-                if (underline)
-                  underline.style.backgroundColor = baseStyle.color;
-              }}
-            >
-              {iconEl}
-              <span style={{ position: "relative" }}>
-                {item.label}
+        const itemEl = (
+          <span
+            role={item.onRedirect ? "link" : "button"}
+            tabIndex={0}
+            onClick={handleClick}
+            onKeyDown={handleKeyDown}
+            style={linkStyle}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.color = theme.palette.primary.main;
+              const icon = e.currentTarget.querySelector(".bcl-icon");
+              if (icon) icon.style.color = theme.palette.primary.main;
+              const underline =
+                e.currentTarget.querySelector(".bcl-underline");
+              if (underline)
+                underline.style.backgroundColor = theme.palette.primary.main;
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.color = baseStyle.color;
+              const icon = e.currentTarget.querySelector(".bcl-icon");
+              if (icon) icon.style.color = resolvedIconColor;
+              const underline =
+                e.currentTarget.querySelector(".bcl-underline");
+              if (underline)
+                underline.style.backgroundColor = baseStyle.color;
+            }}
+          >
+            {iconEl}
+            <span style={{ position: "relative" }}>
+              {item.label}
+              {underline && (
                 <span
                   className="bcl-underline"
                   style={{
                     position: "absolute",
                     left: 0,
                     right: 0,
-                    bottom: "-2px",
+                    bottom: isMobile ? "-2px" : 0,
                     height: "1px",
                     backgroundColor: resolvedColor,
                   }}
                 />
-              </span>
+              )}
             </span>
+          </span>
+        );
+
+        return (
+          <React.Fragment key={item.key}>
+            {sep}
+            {item.onRedirect ? (
+              <RouteLink href={parseHref(item.onRedirect)}>{itemEl}</RouteLink>
+            ) : (
+              itemEl
+            )}
           </React.Fragment>
         );
       })}

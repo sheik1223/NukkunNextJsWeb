@@ -22,11 +22,16 @@ const buildUrl = (params) => {
 
 const fetchPage = async (params) => {
   const { data } = await MainApi.get(buildUrl(params));
+  const content = getApiContent(data);
   // Normalize: the endpoint now returns items pre-grouped under
   // `category_wise_items: { "<categoryId>": [...] }`. Flatten into a single
   // `products` array (dedup by id) so downstream consumers that expect the
   // older `products` shape keep working.
-  if (data && !Array.isArray(data?.products) && data?.category_wise_items) {
+  if (
+    content &&
+    !Array.isArray(content?.products) &&
+    content?.category_wise_items
+  ) {
     const seen = new Set();
     const flat = [];
     // Preserve which bucket key (categories[].id — a store_category id when
@@ -35,22 +40,24 @@ const fetchPage = async (params) => {
     // grouping from the item's own admin category_id/category_ids, since
     // those don't match the store_category ids the chips are keyed by.
     const categoryWiseItemIds = {};
-    Object.entries(data.category_wise_items).forEach(([bucketId, bucket]) => {
-      if (!Array.isArray(bucket)) return;
-      categoryWiseItemIds[bucketId] = bucket
-        .map((item) => item?.id)
-        .filter((id) => id != null);
-      bucket.forEach((item) => {
-        if (item?.id != null && !seen.has(item.id)) {
-          seen.add(item.id);
-          flat.push(item);
-        }
-      });
-    });
-    data.products = flat;
-    data.categoryWiseItemIds = categoryWiseItemIds;
+    Object.entries(content.category_wise_items).forEach(
+      ([bucketId, bucket]) => {
+        if (!Array.isArray(bucket)) return;
+        categoryWiseItemIds[bucketId] = bucket
+          .map((item) => item?.id)
+          .filter((id) => id != null);
+        bucket.forEach((item) => {
+          if (item?.id != null && !seen.has(item.id)) {
+            seen.add(item.id);
+            flat.push(item);
+          }
+        });
+      }
+    );
+    content.products = flat;
+    content.categoryWiseItemIds = categoryWiseItemIds;
   }
-  return getApiContent(data);
+  return content;
 };
 
 export default function useGetStoreCategoriesItems(pageParams) {

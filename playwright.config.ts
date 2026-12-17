@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * Point the run at a deployed environment with
- *   PLAYWRIGHT_BASE_URL=https://6ammart-react.6amtech.com yarn test:e2e
+ *   PLAYWRIGHT_BASE_URL=https://stg.multi.nukkun.in yarn test:e2e
  * When the base URL is local, Playwright boots `yarn dev` itself and reuses an
  * already-running dev server if one is up.
  */
@@ -12,7 +12,14 @@ const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)/.test(baseURL);
 export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
-  expect: { timeout: 10_000 },
+  expect: {
+    timeout: 10_000,
+    // Visual regression: tolerate sub-pixel noise, freeze animations.
+    toHaveScreenshot: {
+      maxDiffPixelRatio: 0.01,
+      animations: "disabled",
+    },
+  },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

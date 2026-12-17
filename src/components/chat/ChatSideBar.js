@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useRef } from "react";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { ChatSidebarDesktop } from "./Chat.style";
 import ChatContent from "./ChatContent";
 import { CustomPaperBigCard } from "styled-components/CustomStyles.style";
+import { useAvailableHeight } from "api-manage/hooks/custom-hooks/useAvailableHeight";
 
 import "simplebar-react/dist/simplebar.min.css";
 
@@ -29,13 +30,20 @@ const ChatSideBar = ({
 	setResetState,
 }) => {
 	const mdUp = useMediaQuery((theme) => theme.breakpoints.up("md"));
+	const rootRef = useRef(null);
+	const availableHeight = useAvailableHeight(rootRef, { bottomGap: 24 });
 
 	if (mdUp) {
 		return (
 			<ChatSidebarDesktop
+				ref={rootRef}
 				variant="persistent"
 				anchor="left"
 				open={Boolean("true")}
+				sx={{
+					height: availableHeight,
+					"& .MuiDrawer-paper": { height: availableHeight },
+				}}
 			>
 				<ChatContent
 					setIsSidebarOpen={setIsSidebarOpen}
@@ -63,7 +71,11 @@ const ChatSideBar = ({
 	return (
 		<>
 			{open && (
-				<CustomPaperBigCard padding="0px" sx={{ minHeight: "70vh" }}>
+				<CustomPaperBigCard
+					ref={rootRef}
+					padding="0px"
+					sx={{ height: availableHeight, overflow: "hidden" }}
+				>
 					{" "}
 					<ChatContent
 						setIsSidebarOpen={setIsSidebarOpen}

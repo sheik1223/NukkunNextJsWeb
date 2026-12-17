@@ -18,7 +18,9 @@ import {
   cartItemPrice,
 } from "components/home/module-wise-components/rental/components/rental-checkout/checkoutHeplerFunction";
 import { mainPrice } from "../utils/bookingHepler";
+import { distanceUnitText } from "../utils/distanceUnit";
 import VerifiedStoreBadge from "components/cards/VerifiedStoreBadge";
+import { vehicleSpecLabel } from "../utils/vehicleSpecLabel";
 
 const Price = ({ price, item }) => {
   const { cartList } = useSelector((state) => state.cart);
@@ -115,6 +117,7 @@ const CardDetailsSection = ({
   showPrice
 }) => {
   const { cartList } = useSelector((state) => state.cart);
+  const { configData } = useSelector((state) => state.configData);
   return (
     <Box>
       <Stack direction="row" alignItems="center">
@@ -186,7 +189,7 @@ const CardDetailsSection = ({
             <Stack direction="row" spacing={1} alignItems="center">
               <ManageHistoryIcon />
               <Typography variant="body2" component="div" mt={1} sx={{textTransform:"capitalize"}}>
-                {item?.vehicle?.transmission_type.replace("_"," ")}
+                {vehicleSpecLabel(item?.vehicle?.transmission_type, t)}
               </Typography>
             </Stack>
           )}
@@ -195,7 +198,7 @@ const CardDetailsSection = ({
             <Stack direction="row" spacing={1} alignItems="center">
               <EvStationIcon />
               <Typography variant="body2" component="div" mt={1} sx={{textTransform:"capitalize"}}>
-                {item?.vehicle?.fuel_type.replace("_"," ")}
+                {vehicleSpecLabel(item?.vehicle?.fuel_type, t)}
               </Typography>
             </Stack>
           )}
@@ -270,7 +273,7 @@ const CardDetailsSection = ({
           ) : cartList?.user_data?.rental_type === "day_wise" ? (
             <Typography>{t("/day")}</Typography>
           ) : (
-            <Typography>{t("/km")}</Typography>
+            <Typography>{t(distanceUnitText(configData).rate)}</Typography>
           )}
 
         </Stack>

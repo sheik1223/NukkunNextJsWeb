@@ -8,6 +8,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { setClearCart } from "redux/slices/cart";
 import GuestCheckoutModal from "../cards/GuestCheckoutModal";
 import dynamic from "next/dynamic";
+import { scrollPageToTop } from "hooks/useScrollDirection";
 const AuthModal = dynamic(() => import("components/auth/AuthModal"));
 const CartActions = (props) => {
   const { setSideDrawerOpen, cartList, text } = props;
@@ -35,7 +36,7 @@ const CartActions = (props) => {
         shallow: true,
       })
       .then(() => {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        scrollPageToTop();
       });
   };
   const handleCheckout = () => {
@@ -51,14 +52,14 @@ const CartActions = (props) => {
           shallow: true,
         })
         .then(() => {
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          scrollPageToTop();
         });
       setSideDrawerOpen(false);
     } else {
       if (cartList?.length === 0) {
         setSideDrawerOpen(false);
         router.push("/home", undefined, { shallow: true }).then(() => {
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          scrollPageToTop();
         });
       } else {
         setOpenAuth(true);

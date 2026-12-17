@@ -12,23 +12,18 @@ export const CustomColorBox = styled(Stack)(
       cursor: "pointer",
       backgroundColor: theme.palette.background.paper,
       border: `${isSelected ? "2px" : "1px"} solid ${
-        isSelected
-          ? theme.palette.neutral?.[1050] ?? theme.palette.text.primary
-          : theme.palette.divider
+        isSelected ? theme.palette.customColor.textNeutral : theme.palette.customColor.tagBg
       }`,
       boxSizing: "border-box",
       justifyContent: "center",
       alignItems: "center",
-      transition: "border-color 0.15s ease, transform 0.15s ease",
-      "&:hover": {
-        transform: "translateY(-1px)",
-      },
+      transition: "border-color 0.15s ease",
       "&::before": {
         content: '""',
         display: "block",
         width: "100%",
         height: "100%",
-        borderRadius: "4px",
+        borderRadius: "5px",
         backgroundColor: color,
       },
     };
@@ -47,11 +42,9 @@ export const CustomSizeBox = styled(Stack)(({ theme, productsize, size }) => {
     cursor: "pointer",
     backgroundColor: theme.palette.background.paper,
     border: `${isSelected ? "2px" : "1px"} solid ${
-      isSelected
-        ? theme.palette.neutral?.[1050] ?? theme.palette.text.primary
-        : theme.palette.divider
+      isSelected ? theme.palette.customColor.textNeutral : theme.palette.customColor.tagBg
     }`,
-    color: theme.palette.text.primary,
+    color: theme.palette.neutral[1050],
     transition: "border-color 0.15s ease",
   };
 });

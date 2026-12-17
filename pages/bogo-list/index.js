@@ -1,11 +1,10 @@
 import { CssBaseline } from "@mui/material";
 import React, { useEffect } from "react";
 import { useRouter } from "next/router";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import SEO from "../../src/components/seo";
 import MainLayout from "../../src/components/layout/MainLayout";
 import BogoListPage from "../../src/components/bogo-list";
-import { useGetConfigData } from "../../src/api-manage/hooks/useGetConfigData";
 import { setConfigData } from "../../src/redux/slices/configData";
 import { getCommonServerSideProps } from "utils/serverSidePropsHelper";
 import { processMetadata } from "utils/fetchPageMetaData";
@@ -22,28 +21,17 @@ const BogoListPageWrapper = ({ configData, metaData }) => {
     image: `${metaData?.image || configData?.logo_full_url}`,
     robotsMeta: metaData?.robotsMeta || "",
   });
-  const { configData: storeConfigData } = useSelector(
-    (state) => state.configData,
-  );
-  const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
-
   useEffect(() => {
     const moduleType = getCurrentModuleType();
     if (moduleType && !BOGO_ALLOWED_MODULES.includes(moduleType)) {
       router.replace("/home");
     }
   }, []);
-
   useEffect(() => {
-    if (!configData) {
-      configRefetch();
+    if (configData) {
+      dispatch(setConfigData(configData));
     }
   }, [configData]);
-  useEffect(() => {
-    if (dataConfig) {
-      dispatch(setConfigData(dataConfig));
-    }
-  }, [dataConfig]);
 
   return (
     <>

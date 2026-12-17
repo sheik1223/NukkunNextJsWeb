@@ -1,6 +1,7 @@
 import { Skeleton, styled, Tooltip, Typography } from "@mui/material";
 import { Box } from "@mui/system";
 import { getModuleId } from "helper-functions/getModuleId";
+import { getCategoryUrlParam } from "helper-functions/getCategoryUrlParam";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState } from "react";
@@ -75,16 +76,21 @@ const PharmacyCategoryCard = ({ image, title, id, slug, onlyshimmer }) => {
   const moduleValue = Array.isArray(queryModule)
     ? queryModule[0]
     : queryModule || getModuleId();
+  const categoryParam = getCategoryUrlParam(slug, id);
 
   return (
     <Link
-      href={{
-        pathname: `/home/category/${slug || id}`,
-        query: {
-          id,
-          ...(moduleValue ? { module: String(moduleValue) } : {}),
-        },
-      }}
+      href={
+        categoryParam
+          ? {
+              pathname: `/home/category/${categoryParam}`,
+              query: {
+                id,
+                ...(moduleValue ? { module: String(moduleValue) } : {}),
+              },
+            }
+          : "#"
+      }
       passHref
       legacyBehavior
     >

@@ -27,6 +27,7 @@ import { getGrocerySections } from "../home/module-wise-components/grocery/groce
 import { getPharmacySections } from "../home/module-wise-components/pharmacy/pharmacySectionsConfig";
 import { getEcommerceSections } from "../home/module-wise-components/ecommerce/ecommerceSectionsConfig";
 import { getServiceSections } from "components/home/module-wise-components/service/serviceSectionsConfig";
+import { scrollPageToTop } from "hooks/useScrollDirection";
 
 const SECTIONS_MAP = {
   [ModuleTypes.FOOD]: getFoodSections,
@@ -88,7 +89,7 @@ const AllStores = () => {
   const handlePageChange = (_, value) => {
     setPage(value);
     if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollPageToTop();
     }
   };
 

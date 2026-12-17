@@ -1,5 +1,5 @@
 import { Box, Typography, useMediaQuery } from "@mui/material";
-import useScrollDirection from "hooks/useScrollDirection";
+import useScrollDirection, { scrollPageToTop } from "hooks/useScrollDirection";
 import { useTranslation } from "react-i18next";
 
 const SCROLL_THRESHOLD = 300;
@@ -14,7 +14,8 @@ const ScrollUpButton = () => {
   const visible = isMobile && isPastThreshold;
 
   const handleClick = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    // Brings the navbar back with the scroll, not after it reaches the top.
+    scrollPageToTop();
   };
 
   return (

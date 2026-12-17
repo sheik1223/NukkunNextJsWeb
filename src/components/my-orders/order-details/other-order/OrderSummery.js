@@ -17,7 +17,8 @@ import { useGetOrderCancelReason } from "api-manage/hooks/react-query/order/useG
 import BookingInfo from "components/home/module-wise-components/service/components/my-bookings/booking-details/BookingInfo";
 import useCancelServiceBooking from "components/home/module-wise-components/service/service-api-manage/hooks/react-query/booking/useCancelServiceBooking";
 import ChatWithAdmin from "components/my-orders/order-details/other-order/ChatWithAdmin";
-import { getToken } from "helper-functions/getToken";
+import { getGuestId } from "helper-functions/getToken";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 import { memo, useState } from "react";
 import toast from "react-hot-toast";
 import "simplebar-react/dist/simplebar.min.css";
@@ -27,11 +28,16 @@ import CustomModal from "../../../modal";
 import ParcelOrderSummery from "../ParcelOrderSummery";
 import PrescriptionOrderCalculation from "../prescription-order/PerscriptionOrderCalculation";
 import InstructionBox from "./InstructionBox";
+import PrescriptionAttachmentCard from "../shared/PrescriptionAttachmentCard";
 import OrderActionActions from "./OrderActionActions";
 import OrderCalculation from "./OrderCalculation";
 import OrderInfo from "./OrderInfo";
 import PaymentSummaryCard from "./PaymentSummaryCard";
 import BookingCalculation from "components/home/module-wise-components/service/components/my-bookings/booking-details/BookingCalculation";
+import OrderSidebarStoreCard from "./OrderSidebarStoreCard";
+import OrderSidebarDeliveryManCard from "./OrderSidebarDeliveryManCard";
+import OrderDeliveryInfoCard from "./OrderDeliveryInfoCard";
+import MultipleOrdersSection from "./multiple-orders/MultipleOrdersSection";
 
 const mapBookingOfflinePayment = (offlinePayment) => {
   if (!offlinePayment) return null;
@@ -81,9 +87,18 @@ const OrderSummery = (props) => {
     refetchOrderDetails,
     setOpenModal,
     isBooking,
+    onTrackOrder,
+    onSeeCustomSchedule,
+    hasCustomSchedule,
+    multipleOrders,
+    rootBookingId,
+    onSeeAllOrders,
+    providerAddress,
+    providerStoreData,
   } = props;
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("md"));
+  const isLoggedIn = useIsLoggedIn();
   const { isParentRepeatBooking, isSubBooking } = useBookingRelation({
     isBooking,
     data,
@@ -113,12 +128,12 @@ const OrderSummery = (props) => {
       {
         booking_id: data?.id,
         guest_id: getGuestId(),
-        reason: cancelReason.trim(),
+        cancellation_reason: cancelReason.trim(),
       },
       {
         onSuccess: (response) => {
           toast.success(
-            response?.message ?? t("Booking cancelled successfully"),
+            response?.content?.message ?? t("Booking cancelled successfully"),
           );
           closeCancelBookingModal();
           refetchTrackOrder?.();
@@ -230,10 +245,35 @@ const OrderSummery = (props) => {
           id={id}
           refetchOrderDetails={refetchOrderDetails}
           setOpenModal={setOpenModal}
+          onTrackOrder={onTrackOrder}
         />
       ) : (
         <Grid container pr={{ xs: "0px", sm: "0px", md: "40px" }}>
-          <Grid container item md={8} xs={12}>
+          <Grid container item md={8} xs={12} alignContent="flex-start">
+            <Grid
+              item
+              xs={12}
+              pl={{ xs: "0px", sm: "20px", md: "25px" }}
+            >
+              <OrderDeliveryInfoCard
+                t={t}
+                summaryData={summaryData}
+                configData={configData}
+                onTrackOrder={onTrackOrder}
+                isBooking={isBooking}
+                data={data}
+                onSeeCustomSchedule={onSeeCustomSchedule}
+                hasCustomSchedule={hasCustomSchedule}
+                providerAddress={providerAddress}
+                multipleOrders={multipleOrders}
+              />
+              {multipleOrders && (
+                <MultipleOrdersSection
+                  {...{ multipleOrders, rootBookingId, configData, isBooking }}
+                  onSeeAll={onSeeAllOrders}
+                />
+              )}
+            </Grid>
             {isBooking ? (
               <BookingInfo
                 data={data}
@@ -259,147 +299,34 @@ const OrderSummery = (props) => {
               sm={12}
               md={12}
               pl={{ xs: "0px", sm: "20px", md: "25px" }}
-              mt="8px"
+              mt="0px"
             >
-              {/* Address + Payment + Cutlery — 2-column grid on sm+ */}
-              <Box
-                sx={{
-                  border: (t) =>
-                    `1px solid ${alpha(t.palette.neutral[400], 0.2)}`,
-                  borderRadius: "14px",
-                  padding: { xs: "14px", md: "16px" },
-                }}
-              >
-                {/* Left column: Address + Cutlery stacked */}
-                <Stack gap="20px">
-                  <Stack>
-                    {/* Address card */}
-                    <Stack
-                      direction="row"
-                      alignItems="center"
-                      flexWrap="wrap"
-                      gap="8px"
-                      mb={1}
-                    >
-                      <Typography
-                        sx={{
-                          fontSize: "16px",
-                          fontWeight: 700,
-                          letterSpacing: "0.5px",
-                          textTransform: "capitalize",
-                          color: theme.palette.text.primary,
-                        }}
-                      >
-                        {t("Address")}
-                      </Typography>
-                      {isBooking && data?.service_location?.get_service_at && (
-                        <Typography
-                          component="span"
-                          sx={{
-                            fontSize: "11px",
-                            fontWeight: 600,
-                            px: 1,
-                            py: 0.4,
-                            borderRadius: "8px",
-                            backgroundColor: alpha(
-                              theme.palette.primary.main,
-                              0.12,
-                            ),
-                            color: theme.palette.primary.main,
-                            whiteSpace: "normal",
-                            lineHeight: 1.3,
-                          }}
-                        >
-                          {data.service_location.get_service_at === "provider"
-                            ? t("Please visit provider location")
-                            : t("Provider will come to your location")}
-                        </Typography>
-                      )}
-                    </Stack>
-                    {summaryData?.delivery_address?.contact_person_name && (
-                      <Typography
-                        sx={{
-                          fontSize: "14px",
-                          fontWeight: 700,
-                          color: theme.palette.text.primary,
-                          textTransform: "capitalize",
-                        }}
-                      >
-                        {summaryData.delivery_address.contact_person_name}
-                      </Typography>
-                    )}
-                    <Typography
-                      sx={{
-                        fontSize: "14px",
-                        fontWeight: 500,
-                        color: theme.palette.text.primary,
-                        lineHeight: 1.55,
-                        wordBreak: "break-word",
-                      }}
-                    >
-                      {summaryData?.delivery_address?.address || "—"}
-                    </Typography>
-                  </Stack>
-                  {/* Cutlery card (inside left column) — food orders only */}
-                  {summaryData?.module_type === "food" &&
-                    summaryData?.cutlery && (
-                      <Stack>
-                        <Typography
-                          sx={{
-                            fontSize: "16px",
-                            fontWeight: 700,
-                            letterSpacing: "0.5px",
-                            textTransform: "capitalize",
-                            color: theme.palette.text.primary,
-                            mb: 1,
-                          }}
-                        >
-                          {t("Cutlery")}
-                        </Typography>
-                        <Box
-                          sx={{
-                            display: "inline-flex",
-                            alignSelf: "flex-start",
-                            px: 1.25,
-                            py: 0.5,
-                            borderRadius: "999px",
-                            backgroundColor: alpha(
-                              theme.palette.success.main,
-                              0.12,
-                            ),
-                            color: theme.palette.success.main,
-                            border: `1px solid ${alpha(
-                              theme.palette.success.main,
-                              0.25,
-                            )}`,
-                            fontSize: "14px",
-                            fontWeight: 700,
-                            textTransform: "capitalize",
-                            lineHeight: 1.4,
-                          }}
-                        >
-                          {t("Included")}
-                        </Box>
-                      </Stack>
-                    )}
-                  {!isParentRepeatBooking && (
-                    <PaymentSummaryCard
-                      {...{
-                        t,
-                        summaryData,
-                        data,
-                        isBooking,
-                        isPaymentFailed,
-                        setOpenPaymentMethod,
-                        handlePayment,
-                        repayOrderLoading,
-                        refetchTrackOrder,
-                        configData,
-                      }}
-                    />
-                  )}
-                </Stack>
-              </Box>
+              {!isParentRepeatBooking && (
+                <Box
+                  sx={{
+                    border: (theme) => `1px solid ${theme.palette.divider}`,
+                    borderRadius: "8px",
+                    p: "15px",
+                    mb: { xs: 2, md: 2.5 },
+                    backgroundColor: (theme) => theme.palette.background.paper,
+                  }}
+                >
+                  <PaymentSummaryCard
+                    {...{
+                      t,
+                      summaryData,
+                      data,
+                      isBooking,
+                      isPaymentFailed,
+                      setOpenPaymentMethod,
+                      handlePayment,
+                      repayOrderLoading,
+                      refetchTrackOrder,
+                      configData,
+                    }}
+                  />
+                </Box>
+              )}
             </Grid>
             <Grid
               item
@@ -408,43 +335,204 @@ const OrderSummery = (props) => {
               md={12}
               pl={{ xs: "0px", sm: "20px", md: "25px" }}
             >
-              {summaryData?.unavailable_item_note && (
-                <InstructionBox
-                  title="Unavailable item Note"
-                  note={summaryData?.unavailable_item_note}
-                />
-              )}
-              {summaryData?.delivery_instruction && (
-                <InstructionBox
-                  title="delivery instruction"
-                  note={summaryData?.delivery_instruction}
-                />
-              )}
-              {summaryData?.order_status === "refund_requested" && (
-                <InstructionBox
-                  title="refund reason"
-                  cxxx
-                  note={summaryData?.refund?.customer_reason}
-                />
-              )}
-              {summaryData?.order_status === "refund_request_canceled" && (
-                <InstructionBox
-                  title="refund cancellation note"
-                  note={summaryData?.refund_cancellation_note}
-                />
-              )}
+              {["refund_requested", "refunded", "refund_request_canceled"].includes(
+                summaryData?.order_status,
+              ) &&
+                (() => {
+                  const refund = summaryData?.refund;
+                  const isRejectedCancellation =
+                    summaryData?.order_status === "refund_request_canceled" &&
+                    Boolean(refund?.admin_note);
+                  const statusLabel =
+                    summaryData?.order_status === "refund_requested"
+                      ? t("Refund Requested")
+                      : summaryData?.order_status === "refunded"
+                        ? t("Refunded")
+                        : isRejectedCancellation
+                          ? t("Refund Rejected")
+                          : null;
+
+                  if (
+                    summaryData?.order_status === "refund_request_canceled" &&
+                    !isRejectedCancellation
+                  ) {
+                    return (
+                      <InstructionBox
+                        title="Refund Cancellation Note"
+                        note={summaryData?.refund?.admin_note}
+                      />
+                    );
+                  }
+
+                  return (
+                    <Box
+                      sx={{
+                        border: (theme) => `1px solid ${theme.palette.divider}`,
+                        borderRadius: "8px",
+                        p: "15px",
+                        mb: { xs: 2, md: 2.5 },
+                        backgroundColor: (theme) =>
+                          theme.palette.background.paper,
+                      }}
+                    >
+                      <Stack spacing={2}>
+                        {statusLabel && (
+                          <Typography
+                            sx={{
+                              fontSize: { xs: "16px", md: "18px" },
+                              fontWeight: 700,
+                              lineHeight: 1.1,
+                              letterSpacing: "-0.54px",
+                              color: theme.palette.neutral[1050],
+                            }}
+                          >
+                            {statusLabel}
+                          </Typography>
+                        )}
+                        {refund?.customer_reason && (
+                          <Box>
+                            <Typography
+                              sx={{
+                                fontSize: "13px",
+                                fontWeight: 600,
+                                color: theme.palette.text.secondary,
+                              }}
+                            >
+                              {t("Reason")}
+                            </Typography>
+                            <Typography
+                              sx={{
+                                fontSize: "14px",
+                                color: theme.palette.text.primary,
+                                wordBreak: "break-word",
+                              }}
+                            >
+                              {refund.customer_reason}
+                            </Typography>
+                          </Box>
+                        )}
+                        {refund?.customer_note && (
+                          <Box>
+                            <Typography
+                              sx={{
+                                fontSize: "13px",
+                                fontWeight: 600,
+                                color: theme.palette.text.secondary,
+                              }}
+                            >
+                              {t("Customer Note")}
+                            </Typography>
+                            <Typography
+                              sx={{
+                                fontSize: "14px",
+                                color: theme.palette.text.primary,
+                                wordBreak: "break-word",
+                              }}
+                            >
+                              {refund.customer_note}
+                            </Typography>
+                          </Box>
+                        )}
+                        {refund?.admin_note && (
+                          <Stack
+                            spacing={0.5}
+                            sx={{
+                              backgroundColor: theme.palette.background.default,
+                              borderRadius: "8px",
+                              px: "16px",
+                              py: "12px",
+                            }}
+                          >
+                            <Typography
+                              sx={{
+                                fontSize: "13px",
+                                fontWeight: 600,
+                                color: theme.palette.text.secondary,
+                              }}
+                            >
+                              {t("Admin Note")}
+                            </Typography>
+                            <Typography
+                              sx={{
+                                fontSize: "14px",
+                                color: theme.palette.text.primary,
+                                wordBreak: "break-word",
+                              }}
+                            >
+                              {refund.admin_note}
+                            </Typography>
+                          </Stack>
+                        )}
+                        {refund?.image_full_url?.length > 0 && (
+                          <PrescriptionAttachmentCard
+                            mode="view"
+                            images={refund.image_full_url}
+                            titleLabel={t("Refund Attachment")}
+                            iconClass="fi fi-rr-images"
+                            titleSx={{
+                              fontSize: "13px",
+                              fontWeight: 600,
+                              lineHeight: 1.4,
+                              letterSpacing: "normal",
+                              color: theme.palette.text.secondary,
+                            }}
+                            uploadedLabel={t(
+                              "Refund attachment has been uploaded",
+                            )}
+                            drawerTitle={t("Refund Attachment")}
+                            drawerSubtitle={t(
+                              "View your refund attachment here.",
+                            )}
+                            drawerEmptyText={t(
+                              "No refund attachment found",
+                            )}
+                            sx={{ border: "none", p: 0 }}
+                          />
+                        )}
+                      </Stack>
+                    </Box>
+                  );
+                })()}
               {summaryData?.order_status === "canceled" &&
                 summaryData?.cancellation_note && (
                   <InstructionBox
-                    title="cancellation note"
+                    title="Cancellation Note"
                     note={summaryData?.cancellation_note}
+                    variant="card"
                   />
                 )}
             </Grid>
           </Grid>
 
-          <Grid item xs={12} md={4} pl={{ xs: "0px", sm: "15px", md: "20px" }}>
-            {data?.prescription_order ? (
+          <Grid item xs={12} md={4} pl={{ xs: "0px", sm: "15px", md: "24px" }}>
+            {isBooking ? (
+              <>
+                <OrderSidebarStoreCard
+                  storeData={providerStoreData}
+                  title={t("Provider")}
+                  t={t}
+                />
+                {!isParentRepeatBooking &&
+                  data?.servicemen?.map((serviceman) => (
+                    <OrderSidebarDeliveryManCard
+                      key={serviceman?.id}
+                      deliveryManData={serviceman}
+                      title={t("Serviceman")}
+                      t={t}
+                    />
+                  ))}
+              </>
+            ) : (
+              <>
+                <OrderSidebarStoreCard storeData={summaryData?.store} t={t} />
+                <OrderSidebarDeliveryManCard
+                  deliveryManData={summaryData?.delivery_man}
+                  storeData={summaryData?.store}
+                  t={t}
+                />
+              </>
+            )}
+            {summaryData?.prescription_order ? (
               <PrescriptionOrderCalculation
                 data={data}
                 t={t}
@@ -465,8 +553,8 @@ const OrderSummery = (props) => {
                 configData={configData}
               />
             )}
-            {!data?.prescription_order && (
-              <Box mt="14px">
+            {!summaryData?.prescription_order && (
+              <Box mt={{ xs: 2, md: 2.5 }}>
                 <OrderActionActions
                   trackData={summaryData}
                   data={data}
@@ -480,8 +568,9 @@ const OrderSummery = (props) => {
               </Box>
             )}
             {isBooking &&
+              isLoggedIn &&
               (data?.booking_status ?? "").toLowerCase() === "pending" && (
-                <Box mt="14px">
+                <Box mt={{ xs: 2, md: 2.5 }}>
                   <Box
                     onClick={() => setCancelBookingModalOpen(true)}
                     sx={{
@@ -503,12 +592,12 @@ const OrderSummery = (props) => {
                   </Box>
                 </Box>
               )}
-            {getToken() && !data?.prescription_order && (
+            {isLoggedIn && !summaryData?.prescription_order && (
               <Stack
                 direction="row"
                 spacing={1}
                 justifyContent="center"
-                mt="1.4rem"
+                mt={{ xs: 2, md: 2.5 }}
                 alignItems="center"
               >
                 <CustomImageContainer

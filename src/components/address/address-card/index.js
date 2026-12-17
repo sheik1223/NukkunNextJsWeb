@@ -1,126 +1,143 @@
 import React, { useState } from "react";
-import { alpha, Paper, styled, Typography } from "@mui/material";
-import {
-  CustomPaperBigCard,
-  CustomStackFullWidth,
-} from "../../../styled-components/CustomStyles.style";
-import LocationOnIcon from "@mui/icons-material/LocationOn";
-import { Stack } from "@mui/system";
-import CustomDivider from "../../CustomDivider";
-import IconButton from "@mui/material/IconButton";
-import deleteIcon from "../../../../public/static/delete-icon.png";
+import { Box, IconButton, Menu, MenuItem, Stack, Typography, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
-import CustomModal from "../../modal";
 import DeleteAddress from "../DeleteAddress";
-import AddressEditSvg from "../svg/AddressEditSvg";
-import { setOpenAddressModal } from "../../../redux/slices/addAddress";
-import AddNewAddress from "../add-new-address";
-import { t } from "i18next";
-import { useSelector } from "react-redux";
 
-export const AddressTypography = styled(Typography)(
-  ({ theme, fontWeight }) => ({
-    fontWeight: fontWeight ? fontWeight : "500",
-    fontSize: "12px",
-  }),
-);
+const ADDRESS_TYPE_ICON = {
+  home: "fi-rr-home",
+  office: "fi-rs-building",
+  other: "fi-rr-marker",
+};
 
 const AddressCard = (props) => {
-  const {
-    item,
-    refetch,
-    dispatch,
-    configData,
-    edit,
-    setEditAddress,
-    setAddAddress,
-  } = props;
-  const {
-    address_type,
-    contact_person_number,
-    address,
-    road,
-    floor,
-    house,
-    latitude,
-    longitude,
-    user_id,
-    contact_person_name,
-    zone_id,
-    id,
-  } = item;
+  const { item, refetch, setEditAddress, setAddAddress } = props;
+  const { address_type, address, contact_person_name, id } = item;
   const { t } = useTranslation();
+  const theme = useTheme();
   const [openDelete, setOpenDelete] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState(null);
 
-  const { openAddressModal } = useSelector((state) => state.addressModel);
-  const handleClick = () => {
+  const handleEditClick = () => {
+    setMenuAnchor(null);
     setEditAddress(item);
     setAddAddress((prevState) => !prevState);
   };
 
+  const handleDeleteClick = () => {
+    setMenuAnchor(null);
+    setOpenDelete(true);
+  };
+
   return (
-    <CustomPaperBigCard
-      padding="0px"
+    <Stack
+      direction="row"
+      alignItems="center"
+      gap="12px"
       sx={{
-        borderRadius: "8px",
-        boxShadow:
-          "0px 9.075414657592773px 18.150829315185547px -2.7226247787475586px rgba(145, 158, 171, 0.05), 0px 0px 1.8150832653045654px 0px rgba(145, 158, 171, 0.20)",
+        width: "100%",
+        backgroundColor: theme.palette.background.default,
+        borderRadius: "12px",
+        p: "16px",
       }}
     >
-      <CustomStackFullWidth spacing={2}>
-        <CustomStackFullWidth
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          padding={{ xs: "4px 20px", md: "8px 20px" }}
+      <Box
+        sx={{
+          width: "44px",
+          height: "44px",
+          borderRadius: "50%",
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: theme.palette.background.paper,
+        }}
+      >
+        <i
+          className={`fi ${ADDRESS_TYPE_ICON[address_type] || "fi-rr-marker"}`}
+          style={{
+            fontSize: "16px",
+            display: "flex",
+            lineHeight: 1,
+            color: theme.palette.primary.main,
+          }}
+        />
+      </Box>
+
+      <Stack flex={1} minWidth={0} gap="8px">
+        <Typography
           sx={{
-            background: (theme) => alpha(theme.palette.info.contrastText1, 0.3),
-            borderRadius: "5px 5px 0px 0px",
+            fontSize: "14px",
+            fontWeight: 600,
+            lineHeight: 1.2,
+            letterSpacing: "-0.42px",
+            textTransform: "capitalize",
+            color: theme.palette.customColor.textNeutral,
           }}
         >
-          <Typography fontWeight="500" textTransform="capitalize">
-            {t(address_type)}
-          </Typography>
-          <Stack direction="row" alignItems="center">
-            <IconButton onClick={handleClick}>
-              <i
-                className="fi fi-rr-map-marker-edit"
-                style={{ fontSize: "18px", lineHeight: 1, display: "flex" }}
-              />
-            </IconButton>
-            <IconButton onClick={() => setOpenDelete(true)}>
-              <i
-                className="fi fi-rr-trash"
-                style={{
-                  fontSize: "18px",
-                  lineHeight: 1,
-                  display: "flex",
-                  color: "#f44336",
-                }}
-              />
-            </IconButton>
-          </Stack>
-        </CustomStackFullWidth>
+          {t(address_type)}
+        </Typography>
+        <Typography
+          sx={{
+            fontSize: "14px",
+            lineHeight: 1.2,
+            letterSpacing: "-0.42px",
+            color: theme.palette.neutral[500],
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {address}
+        </Typography>
+      </Stack>
 
-        <Stack padding="0px 20px 23px 20px" spacing={1}>
-          <Stack direction="row" gap="30px">
-            <AddressTypography>{t("Name")}</AddressTypography>
-            <AddressTypography fontWeight="400">
-              {contact_person_name}
-            </AddressTypography>
-          </Stack>
-          <Stack direction="row" gap="25px">
-            <AddressTypography>{t("Phone")}</AddressTypography>
-            <AddressTypography fontWeight="400">
-              {contact_person_number}
-            </AddressTypography>
-          </Stack>
-          <Stack direction="row" gap="15px">
-            <AddressTypography>{t("Address")}</AddressTypography>
-            <AddressTypography fontWeight="400"> {address}</AddressTypography>
-          </Stack>
-        </Stack>
-      </CustomStackFullWidth>
+      <IconButton
+        onClick={(e) => setMenuAnchor(e.currentTarget)}
+        sx={{
+          width: "32px",
+          height: "32px",
+          p: 0,
+          borderRadius: "8px",
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <i
+          className="fi fi-br-menu-dots-vertical"
+          style={{
+            fontSize: "18px",
+            display: "flex",
+            lineHeight: 1,
+            color: theme.palette.neutral[500],
+          }}
+        />
+      </IconButton>
+
+      <Menu
+        anchorEl={menuAnchor}
+        open={!!menuAnchor}
+        onClose={() => setMenuAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+      >
+        <MenuItem onClick={handleEditClick} sx={{ gap: "8px", fontSize: "14px" }}>
+          <i className="fi fi-rr-pencil" style={{ fontSize: "16px", display: "flex", lineHeight: 1 }} />
+          {t("Edit")}
+        </MenuItem>
+        <MenuItem
+          onClick={handleDeleteClick}
+          sx={{ gap: "8px", fontSize: "14px", color: theme.palette.error.main }}
+        >
+          <i
+            className="fi fi-rr-trash"
+            style={{ fontSize: "16px", display: "flex", lineHeight: 1, color: theme.palette.error.main }}
+          />
+          {t("Delete")}
+        </MenuItem>
+      </Menu>
+
       {openDelete && (
         <DeleteAddress
           open={openDelete}
@@ -129,7 +146,7 @@ const AddressCard = (props) => {
           refetch={refetch}
         />
       )}
-    </CustomPaperBigCard>
+    </Stack>
   );
 };
 

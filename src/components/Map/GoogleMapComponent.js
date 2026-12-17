@@ -31,6 +31,7 @@ const GoogleMapComponent = ({
   placeDetailsEnabled,
   setPlaceDescription,
   height,
+  maxHeight,
   isModalExpand,
   setIsModalExpand,
   t = (text) => text,
@@ -52,8 +53,8 @@ const GoogleMapComponent = ({
       : setLocalExpanded;
   const containerStyle = {
     width: expanded ? "100vw" : "100%",
-    maxHeight: expanded ? "100dvh" : "50dvh",
-    height: expanded ? "100dvh" : height ? height : isSmall ? "350px" : "350px",
+    maxHeight: expanded ? "100dvh" : maxHeight ? maxHeight : "50dvh",
+    height: expanded ? "100dvh" : height ? height : "350px",
     paddingBottom: "0px",
   };
   const mapRef = useRef(GoogleMap);
@@ -72,9 +73,12 @@ const GoogleMapComponent = ({
       mapTypeControl: false,
       fullscreenControl: false,
       disableDefaultUI: true,
+      // In the picker modal nothing behind the map can scroll, so one finger
+      // moves the pin. Google's default asks phones for two fingers instead.
+      ...(mapmodal ? { gestureHandling: "greedy" } : {}),
       styles: theme.palette.mode === "dark" ? darkStyles : grayMapStyle,
     }),
-    [theme.palette.mode],
+    [theme.palette.mode, mapmodal],
   );
 
   const { isLoaded } = useJsApiLoader({
@@ -132,11 +136,11 @@ const GoogleMapComponent = ({
     if (polygonPaths?.length > 0 && map) {
       const newPolygon = new window.google.maps.Polygon({
         paths: polygonPaths,
-        fillColor: "blue",
-        fillOpacity: 0.3,
-        strokeColor: theme.palette.error.main,
-        strokeOpacity: 0.8,
-        strokeWeight: 2,
+        fillColor: theme.palette.primary.main,
+        fillOpacity: 0.08,
+        strokeColor: theme.palette.primary.main,
+        strokeOpacity: 1,
+        strokeWeight: 1,
         map,
       });
       setPolygonInstance(newPolygon);
@@ -371,21 +375,43 @@ const GoogleMapComponent = ({
         options={options}
       >
         {!locationLoading ? (
-          <img
-            src={pickMarker.src}
-            style={{
-              zIndex: 3,
-              position: "absolute",
-              marginTop: -63,
-              marginLeft: -32,
-              left: "50%",
-              top: "50%",
-              height: "60px",
-              width: "45px",
-              pointerEvents: "none",
-            }}
-            alt="map"
-          />
+          fromVendor ? (
+            <svg
+              width="46"
+              height="46"
+              viewBox="0 0 46.1084 46.1084"
+              fill="none"
+              style={{
+                zIndex: 3,
+                position: "absolute",
+                left: "50%",
+                top: "50%",
+                transform: "translate(-50%, -100%)",
+                pointerEvents: "none",
+              }}
+            >
+              <path
+                d="M34.5829 11.5271C34.5829 5.16988 29.413 0 23.0558 0C16.6986 0 11.5287 5.16988 11.5287 11.5271C11.5287 17.2291 15.69 21.9764 21.1346 22.8928V44.1872C21.1346 45.2477 21.9953 46.1084 23.0558 46.1084C24.1163 46.1084 24.977 45.2477 24.977 44.1872V22.8928C30.4216 21.9764 34.5829 17.2291 34.5829 11.5271Z"
+                fill={theme.palette.customColor.mapPin}
+              />
+            </svg>
+          ) : (
+            <img
+              src={pickMarker.src}
+              style={{
+                zIndex: 3,
+                position: "absolute",
+                marginTop: -63,
+                marginLeft: -32,
+                left: "50%",
+                top: "50%",
+                height: "60px",
+                width: "45px",
+                pointerEvents: "none",
+              }}
+              alt="map"
+            />
+          )
         ) : (
           <Stack
             alignItems="center"

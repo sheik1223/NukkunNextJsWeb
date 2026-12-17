@@ -1,4 +1,5 @@
 import {
+  Box,
   FormHelperText,
   MenuItem,
   Select,
@@ -41,9 +42,11 @@ interface AreaZipCodeSelectProps {
     setValue: (id: number | null) => void;
     error?: boolean;
   };
+  labelColor?: string;
+  cardSx?: object;
 }
 
-const AreaZipCodeSelect: React.FC<AreaZipCodeSelectProps> = ({ areaZip }) => {
+const AreaZipCodeSelect: React.FC<AreaZipCodeSelectProps> = ({ areaZip, labelColor, cardSx }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const {
@@ -78,12 +81,12 @@ const AreaZipCodeSelect: React.FC<AreaZipCodeSelectProps> = ({ areaZip }) => {
     ? t("Select area")
     : t("Select area/zip code");
 
-  return (
+  const content = (
     <Stack gap="8px" width="100%">
       <Typography
-        fontSize="14px"
+        fontSize="16px"
         fontWeight="500"
-        color={theme.palette.neutral[1000]}
+        color={labelColor ?? theme.palette.neutral[1050]}
       >
         {label}
         <Typography component="span" color={theme.palette.error.main} ml="2px">
@@ -100,15 +103,15 @@ const AreaZipCodeSelect: React.FC<AreaZipCodeSelectProps> = ({ areaZip }) => {
         error={error}
         fullWidth
         sx={{
-          height: "48px",
-          borderRadius: "10px",
+          height: "44px",
+          borderRadius: "8px",
           backgroundColor: theme.palette.background.paper,
           "& .MuiSelect-select": { display: "flex", alignItems: "center" },
         }}
         renderValue={(selected) => {
           if (selected === null || selected === undefined || `${selected}` === "") {
             return (
-              <Typography color={theme.palette.neutral[400]} fontSize="15px">
+              <Typography color={theme.palette.neutral[400]} fontSize="16px">
                 {placeholder}
               </Typography>
             );
@@ -117,7 +120,7 @@ const AreaZipCodeSelect: React.FC<AreaZipCodeSelectProps> = ({ areaZip }) => {
             (item) => item?.id === Number(selected)
           );
           return (
-            <Typography fontSize="15px" color={theme.palette.neutral[1000]}>
+            <Typography fontSize="16px" color={theme.palette.neutral[1050]}>
               {match?.name ?? placeholder}
             </Typography>
           );
@@ -138,6 +141,8 @@ const AreaZipCodeSelect: React.FC<AreaZipCodeSelectProps> = ({ areaZip }) => {
       ) : null}
     </Stack>
   );
+
+  return cardSx ? <Box sx={cardSx}>{content}</Box> : content;
 };
 
 export default AreaZipCodeSelect;

@@ -23,13 +23,7 @@ const index = () => {
     (state) => state.configData
   );
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  useEffect(() => {
-    if (!configData) {
-      configRefetch();
-    }
-  }, [configData]);
+  const { data: dataConfig } = useGetConfigData();
   // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
     if (dataConfig) {

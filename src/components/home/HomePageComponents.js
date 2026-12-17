@@ -26,11 +26,29 @@ import PushNotificationLayout from "../PushNotificationLayout";
 import CustomModal from "../modal";
 import LastOrderReview from "./LastOrderReview";
 import SearchWithTitle from "./SearchWithTitle";
-import Grocery from "./module-wise-components/Grocery";
-import Shop from "./module-wise-components/ecommerce";
-import FoodModule from "./module-wise-components/food";
-import Parcel from "./module-wise-components/parcel/Index";
-import Pharmacy from "./module-wise-components/pharmacy/Pharmacy";
+import dynamic from "next/dynamic";
+import ModuleHomeSkeleton from "./module-wise-components/shared/ModuleHomeSkeleton";
+import ParcelHomeSkeleton from "./module-wise-components/shared/ParcelHomeSkeleton";
+import RentalHomeSkeleton from "./module-wise-components/shared/RentalHomeSkeleton";
+import RideShareHomeSkeleton from "./module-wise-components/shared/RideShareHomeSkeleton";
+
+const Grocery = dynamic(() => import("./module-wise-components/Grocery"), {
+  loading: () => <ModuleHomeSkeleton />,
+});
+const FoodModule = dynamic(() => import("./module-wise-components/food"), {
+  loading: () => <ModuleHomeSkeleton />,
+});
+const Pharmacy = dynamic(
+  () => import("./module-wise-components/pharmacy/Pharmacy"),
+  { loading: () => <ModuleHomeSkeleton /> }
+);
+const Parcel = dynamic(
+  () => import("./module-wise-components/parcel/Index"),
+  { loading: () => <ParcelHomeSkeleton /> }
+);
+const Shop = dynamic(() => import("./module-wise-components/ecommerce"), {
+  loading: () => <ModuleHomeSkeleton />,
+});
 
 import { onErrorResponse } from "api-manage/api-error-response/ErrorResponses";
 import useGetZoneId from "api-manage/hooks/react-query/google-api/useGetZone";
@@ -48,8 +66,6 @@ import {
   getRedirectLink,
 } from "helper-functions/paymentRedirect";
 import useMakePayment from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/details/useMakePayment";
-import Rental from "components/home/module-wise-components/rental/Rental";
-import ServiceModule from "components/home/module-wise-components/service/Service";
 import TaxiSearchPanel from "components/home/module-wise-components/rental/components/global/search/TaxiSearchPanel";
 import {
   getDigitalMethodFromZone,
@@ -57,7 +73,19 @@ import {
 } from "utils/CustomFunctions";
 import TopBanner from "./top-banner";
 import ModuleSearchBanner from "./module-wise-components/shared/ModuleSearchBanner";
-import RideShareModuleLandingPage from "./module-wise-components/rideShare";
+
+const Rental = dynamic(
+  () => import("components/home/module-wise-components/rental/Rental"),
+  { loading: () => <RentalHomeSkeleton /> }
+);
+const ServiceModule = dynamic(
+  () => import("components/home/module-wise-components/service/Service"),
+  { loading: () => <ModuleHomeSkeleton /> }
+);
+const RideShareModuleLandingPage = dynamic(
+  () => import("./module-wise-components/rideShare"),
+  { loading: () => <RideShareHomeSkeleton /> }
+);
 
 export const HomeComponentsWrapper = styled(Box)(({ theme }) => ({
   width: "100%",
@@ -85,18 +113,22 @@ const HomePageComponents = ({
   const { welcomeModal } = useSelector((state) => state.utilsData);
   const moduleType = getCurrentModuleType();
   const { refetch: refetchFailedPayment, data: failPayment } =
-    useGetFailedPayment("", (res) => {
-      if (res) {
-        // Rental answers with `trip_id`, mart/parcel with `order_id`.
-        const orderId = resolveFailedPayment(res)?.id;
-        const isHidden = localStorage.getItem(
-          `incomplete_order_hidden_${orderId}`
-        );
-        if (!isHidden) {
-          setOpenIncompleteOrder?.(true);
+    useGetFailedPayment(
+      "",
+      (res) => {
+        if (res) {
+          // Rental answers with `trip_id`, mart/parcel with `order_id`.
+          const orderId = resolveFailedPayment(res)?.id;
+          const isHidden = localStorage.getItem(
+            `incomplete_order_hidden_${orderId}`
+          );
+          if (!isHidden) {
+            setOpenIncompleteOrder?.(true);
+          }
         }
-      }
-    });
+      },
+      { enabled: true }
+    );
   const [currentLatLng, setCurrentLatLng] = useState(null);
 
   useEffect(() => {
@@ -117,21 +149,14 @@ const HomePageComponents = ({
   const { mutate: paymentMethodUpdateMutation, isLoading: repayOrderLoading } =
     useUpdatePaymentMethod();
   const { mutate: walletPaymentMutation } = useUpdatePaymentByWallet();
-  const {
-    data: offlinePaymentOptions,
-    refetch: refetchOfflinePaymentOptions,
-    isLoading: offlineIsLoading,
-  } = useGetOfflinePaymentOptions();
+  const { data: offlinePaymentOptions, isLoading: offlineIsLoading } =
+    useGetOfflinePaymentOptions({ enabled: true });
   const failedPayment = resolveFailedPayment(failPayment);
   const { mutate: rentalPayMutate } = useMakePayment();
   const isZoneDigital = getDigitalMethodFromZone(
     failedPayment?.zoneId,
     zoneData?.data
   );
-  useEffect(() => {
-    refetchFailedPayment();
-    refetchOfflinePaymentOptions();
-  }, []);
 
   const zoneid =
     typeof window !== "undefined" ? localStorage.getItem("zoneid") : undefined;
@@ -144,20 +169,13 @@ const HomePageComponents = ({
     setWishListsData(response);
     dispatch(setWishList(response));
   };
-  const { refetch } = useWishListGet({}, false, onSuccessHandler);
-  const { refetch: rentalWishlistRefetch } = useGetWishList(onSuccessHandler);
+  const isRentalModule = moduleType === "rental";
+  useWishListGet({}, Boolean(token) && !isRentalModule, onSuccessHandler);
+  useGetWishList(onSuccessHandler, {
+    enabled: Boolean(token) && isRentalModule,
+  });
 
-  useEffect(() => {
-    if (token) {
-      if (moduleType === "rental") {
-        rentalWishlistRefetch();
-      } else {
-        refetch();
-      }
-    }
-  }, [token]);
-
-  const { refetch: lastReviewRefetch, data } = useGetLastOrderWithoutReview(
+  const { data } = useGetLastOrderWithoutReview(
     (res) => {
       if (
         res?.order_id &&
@@ -166,12 +184,9 @@ const HomePageComponents = ({
         setOrderId(res.order_id);
         setOpen(true);
       }
-    }
+    },
+    { enabled: Boolean(token) }
   );
-
-  useEffect(() => {
-    if (token) lastReviewRefetch();
-  }, [token]);
 
   const { refetch: cancelReviewRefetch } = useReviewReminderCancel(
     () => setOpen(false),
@@ -322,7 +337,9 @@ const HomePageComponents = ({
             width="100%"
             sx={{
               mt:
-                moduleType === "rental" || moduleType === "parcel"
+                moduleType === "rental" ||
+                moduleType === "parcel" ||
+                routeSection
                   ? { xs: 0, md: "34px" }
                   : { xs: "34px", md: "34px" },
             }}
@@ -447,7 +464,7 @@ const HomePageComponents = ({
             failedOrderPlace={failedOrderPlace}
           />
         </CustomModal>
-        <ScrollUpButton />
+        {router.pathname === "/home" && <ScrollUpButton />}
       </NoSsr>
     </PushNotificationLayout>
   );

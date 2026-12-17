@@ -27,6 +27,18 @@ const HeroTitleSection = ({ landingPageData }) => {
       setCurrentLocation(window.localStorage.getItem("location"));
     }
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleLocationUpdated = (event) => {
+      setCurrentLocation(
+        event?.detail || window.localStorage.getItem("location")
+      );
+    };
+    window.addEventListener("locationUpdated", handleLocationUpdated);
+    return () =>
+      window.removeEventListener("locationUpdated", handleLocationUpdated);
+  }, []);
   const getSearchOrModulesBySelectedModules = () => {
     if (currentLocation) {
       return <ModuleSelectionRaw />;

@@ -26,6 +26,7 @@ import StatusBadge from "components/common/StatusBadge";
 import useServiceBookingPayment from "components/home/module-wise-components/service/service-api-manage/hooks/react-query/booking/useServiceBookingPayment";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import { getGuestId, getToken } from "helper-functions/getToken";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
@@ -52,6 +53,7 @@ const PaymentSummaryCard = ({
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const isLoggedIn = useIsLoggedIn();
   const router = useRouter();
   const [openOfflineDetails, setOpenOfflineDetails] = useState(false);
   const [openOfflineModal, setOpenOfflineModal] = useState(false);
@@ -112,8 +114,10 @@ const PaymentSummaryCard = ({
   const { mutate: bookingPaymentMutation, isLoading: isSwitchingToCash } =
     useServiceBookingPayment();
 
-  const handleRetrySuccess = (response) => {
-    toast.success(response?.message ?? response?.data?.message);
+  const handleRetrySuccess = (response, fallbackMessage) => {
+    toast.success(
+      response?.message ?? response?.data?.message ?? fallbackMessage
+    );
     refetchTrackOrder?.();
   };
 
@@ -130,7 +134,14 @@ const PaymentSummaryCard = ({
         payment_method: "cash_after_service",
         ...(!token && guestId ? { guest_id: guestId } : {}),
       },
-      { onSuccess: handleRetrySuccess, onError: onErrorResponse },
+      {
+        onSuccess: (response) =>
+          handleRetrySuccess(
+            response,
+            t("Payment method switched to cash after service")
+          ),
+        onError: onErrorResponse,
+      },
     );
   };
 
@@ -153,7 +164,14 @@ const PaymentSummaryCard = ({
             payment_method: resolvedMethod,
             ...(!token && guestId ? { guest_id: guestId } : {}),
           },
-          { onSuccess: handleRetrySuccess, onError: onErrorResponse }
+          {
+            onSuccess: (response) =>
+              handleRetrySuccess(
+                response,
+                t("Payment method updated successfully")
+              ),
+            onError: onErrorResponse,
+          }
         );
       } else if (paymentMethod === "offline_payment") {
         // Collect the transaction proof via the same OfflineForm used at
@@ -188,7 +206,7 @@ const PaymentSummaryCard = ({
               if (redirectLink) {
                 router.push(redirectLink);
               } else {
-                handleRetrySuccess(payRes);
+                handleRetrySuccess(payRes, t("Payment successful"));
               }
             },
             onError: onErrorResponse,
@@ -203,7 +221,11 @@ const PaymentSummaryCard = ({
     } else if (paymentMethod === "wallet") {
       walletPaymentMutation(
         { order_id: summaryData?.id, _method: "POST" },
-        { onSuccess: handleRetrySuccess, onError: onErrorResponse }
+        {
+          onSuccess: (response) =>
+            handleRetrySuccess(response, t("Payment successful")),
+          onError: onErrorResponse,
+        }
       );
     } else if (paymentMethod === "offline_payment") {
       router.push(
@@ -273,7 +295,7 @@ const PaymentSummaryCard = ({
       orderType={isBooking ? "delivery" : summaryData?.order_type}
       usePartialPayment={false}
       setOpenModel={setOpenPaymentModal}
-      forprescription={data?.prescription_order}
+      forprescription={summaryData?.prescription_order}
       offlinePaymentOptions={offlinePaymentOptions}
       paymentMethodImage={paymentMethodImage}
       setPaymentMethodImage={setPaymentMethodImage}
@@ -297,15 +319,15 @@ const PaymentSummaryCard = ({
       <Stack direction="row" alignItems="center" justifyContent="start" gap={1}>
         <Typography
           sx={{
-            fontSize: "16px",
+            fontSize: { xs: "16px", md: "18px" },
             fontWeight: 700,
-            letterSpacing: "0.5px",
-            textTransform: "capitalize",
-            color: theme.palette.text.primary,
+            lineHeight: 1.1,
+            letterSpacing: "-0.54px",
+            color: theme.palette.neutral[1050],
             mb: 1,
           }}
         >
-          {t("Payment")}
+          {t("Payment Info")}
         </Typography>
         <Stack direction="row" alignItems="center" gap="6px">
           <StatusBadge
@@ -360,15 +382,16 @@ const PaymentSummaryCard = ({
           justifyContent="space-between"
           gap="12px"
         >
-          <Stack direction="row" alignItems="center" gap="8px">
+          <Stack direction="row" alignItems="center" gap="12px">
             <CashSvg />
             <Typography
               sx={{
-                fontSize: "14px",
-                fontWeight: 700,
-                color: theme.palette.text.primary,
+                fontSize: { xs: "14px", md: "16px" },
+                fontWeight: 500,
+                lineHeight: 1.1,
+                letterSpacing: "-0.48px",
+                color: theme.palette.neutral[1050],
                 textTransform: "capitalize",
-                lineHeight: 1.4,
               }}
             >
               {t(summaryData?.payment_method.replaceAll("_", " "))}
@@ -376,9 +399,11 @@ const PaymentSummaryCard = ({
           </Stack>
           <Typography
             sx={{
-              fontSize: "16px",
-              fontWeight: 500,
-              color: theme.palette.text.primary,
+              fontSize: { xs: "16px", md: "18px" },
+              fontWeight: 400,
+              letterSpacing: "-0.54px",
+              fontVariantNumeric: "tabular-nums",
+              color: theme.palette.neutral[1050],
             }}
           >
             {getAmountWithSign(summaryData?.order_amount)}
@@ -469,7 +494,7 @@ const PaymentSummaryCard = ({
       )}
       {isPaymentFailed() && (
         <Stack direction="row" spacing={1} width="100%" sx={{ marginTop: "12px" }}>
-          {getToken() && (
+          {isLoggedIn && (
             <Button
               variant="contained"
               fullWidth
@@ -478,7 +503,7 @@ const PaymentSummaryCard = ({
               {t("Pay Now")}
             </Button>
           )}
-          {!isBooking && (
+          {!isBooking && isLoggedIn && (
             <LoadingButton
               variant="outlined"
               loading={repayOrderLoading}
@@ -508,7 +533,7 @@ const PaymentSummaryCard = ({
         )}
       {summaryData?.offline_payment?.data?.status === "denied" &&
         summaryData?.payment_method === "offline_payment" &&
-        getToken() && (
+        isLoggedIn && (
           <Stack direction="row" spacing={1} width="100%" marginTop="8px">
             {!isBooking && (
               <LoadingButton

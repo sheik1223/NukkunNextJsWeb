@@ -33,6 +33,7 @@ const AddPaymentMethod = (props) => {
     configData,
     orderType,
     usePartialPayment,
+    setUsePartialPayment,
     forprescription,
     offlinePaymentOptions,
     setSwitchToWallet,
@@ -65,21 +66,49 @@ const AddPaymentMethod = (props) => {
 
   // The modal mutates these DRAFT copies while the user is still browsing
   // radios — the summary row below keeps showing the last CONFIRMED choice
-  // (`paymentMethod`/`paymentMethodImage`, the real lifted state) until
-  // "Proceed" is pressed, which commits draft → real via `handleProceed`.
+  // (`paymentMethod`/`paymentMethodImage`/`switchToWallet`/`usePartialPayment`,
+  // the real lifted state) until "Proceed" is pressed, which commits draft →
+  // real via `handleProceed`.
   const [draftPaymentMethod, setDraftPaymentMethod] = useState(paymentMethod);
   const [draftPaymentMethodImage, setDraftPaymentMethodImage] =
     useState(paymentMethodImage);
+  const [draftSwitchToWallet, setDraftSwitchToWallet] =
+    useState(switchToWallet);
+  const [draftUsePartialPayment, setDraftUsePartialPayment] =
+    useState(usePartialPayment);
 
   const handleClick = () => {
     setDraftPaymentMethod(paymentMethod);
     setDraftPaymentMethodImage(paymentMethodImage);
+    setDraftSwitchToWallet(switchToWallet);
+    setDraftUsePartialPayment(usePartialPayment);
     setOpenModel(true);
   };
 
   const handleProceed = () => {
     setPaymentMethod(draftPaymentMethod);
     setPaymentMethodImage(draftPaymentMethodImage);
+    setSwitchToWallet?.(draftSwitchToWallet);
+    setUsePartialPayment?.(draftUsePartialPayment);
+  };
+
+  // Wrap the parent's business-logic handlers so they mutate only the DRAFT
+  // copies while the modal is open — the parent functions accept an optional
+  // setter-overrides object for exactly this, defaulting to their own real
+  // setters when called from anywhere else.
+  const handlePartialPaymentDraft = () => {
+    handlePartialPayment?.({
+      setUsePartialPayment: setDraftUsePartialPayment,
+      setPaymentMethod: setDraftPaymentMethod,
+      setSwitchToWallet: setDraftSwitchToWallet,
+    });
+  };
+  const removePartialPaymentDraft = () => {
+    removePartialPayment?.({
+      setUsePartialPayment: setDraftUsePartialPayment,
+      setPaymentMethod: setDraftPaymentMethod,
+      setSwitchToWallet: setDraftSwitchToWallet,
+    });
   };
 
   useEffect(() => {
@@ -93,6 +122,16 @@ const AddPaymentMethod = (props) => {
       setDraftPaymentMethodImage(money.src);
     } else if (draftPaymentMethod === "wallet") {
       setDraftPaymentMethodImage(wallet.src);
+    }
+    // Mirrors the parent's own real-state effect (`paymentMethod !== "wallet"
+    // -> setSwitchToWallet(false)`) so the draft wallet card deselects as soon
+    // as a gateway/COD radio is picked in the modal, instead of showing the
+    // stale committed `switchToWallet` from before the modal was reopened.
+    // `draftUsePartialPayment` is left alone here — it stays true while the
+    // user picks a gateway/COD to cover the remaining due amount of an
+    // active partial payment.
+    if (draftPaymentMethod !== "wallet") {
+      setDraftSwitchToWallet(false);
     }
   }, [draftPaymentMethod]);
 
@@ -138,18 +177,18 @@ const AddPaymentMethod = (props) => {
       zoneData={zoneData}
       configData={configData}
       orderType={orderType}
-      usePartialPayment={usePartialPayment}
+      usePartialPayment={draftUsePartialPayment}
       setOpenModel={setOpenModel}
       forprescription={forprescription}
       offlinePaymentOptions={offlinePaymentOptions}
       paymentMethodImage={draftPaymentMethodImage}
       setPaymentMethodImage={setDraftPaymentMethodImage}
-      setSwitchToWallet={setSwitchToWallet}
+      setSwitchToWallet={setDraftSwitchToWallet}
       isZoneDigital={isZoneDigital}
-      handlePartialPayment={handlePartialPayment}
+      handlePartialPayment={handlePartialPaymentDraft}
       walletBalance={walletBalance}
-      removePartialPayment={removePartialPayment}
-      switchToWallet={switchToWallet}
+      removePartialPayment={removePartialPaymentDraft}
+      switchToWallet={draftSwitchToWallet}
       customerData={customerData}
       payableAmount={payableAmount}
       changeAmount={changeAmount}

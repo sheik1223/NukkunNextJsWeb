@@ -1,13 +1,15 @@
 import { useTheme } from "@emotion/react";
 import { Typography, useMediaQuery } from "@mui/material";
-import { Router, useRouter } from "next/router";
-import React from "react";
+import { useRouter } from "next/router";
+import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
 import { RouteLinksData } from "../demoLinks";
 import { setAllData } from "redux/slices/storeRegistrationData";
+import { setOpenSignInModal } from "redux/slices/utils";
 import { useDispatch, useSelector } from "react-redux";
+import RouteLink from "components/common/RouteLink";
 
 const RouteLinks = (props) => {
   const dispatch = useDispatch();
@@ -16,37 +18,42 @@ const RouteLinks = (props) => {
   const { token, configData, centered } = props;
   const { t } = useTranslation();
   const router = useRouter();
-  const handleClick = (href, value) => {
-    if (value === "loyalty_points" || value === "my_wallet") {
-      if (token) {
-        Router.push(href, undefined, { shallow: true });
-      } else {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [zoneId, setZoneId] = useState(null);
+
+  useEffect(() => {
+    setIsLoggedIn(!!localStorage.getItem("token"));
+    setZoneId(localStorage.getItem("zoneid"));
+  }, []);
+
+  const getItemHref = (item) => {
+    if (item?.value === "loyalty_points" || item?.value === "my_wallet") {
+      return token ? item.link : undefined;
+    }
+    if (item?.value === "campaigns") {
+      return zoneId ? item.link : undefined;
+    }
+    if (item?.value === "restaurant_owner") {
+      return { pathname: item.link, query: { active: "active" } };
+    }
+    return item.link;
+  };
+
+  const handleItemClick = (item) => {
+    if (item?.value === "loyalty_points" || item?.value === "my_wallet") {
+      if (!token) {
         toast.error(t("You must be login to access this page."));
+        dispatch(setOpenSignInModal(true));
       }
-    } else if (value === "campaigns") {
-      const zoneId = localStorage.getItem("zoneid");
-      if (zoneId) {
-        Router.push(href, undefined, { shallow: true });
-      } else {
+    } else if (item?.value === "campaigns") {
+      if (!zoneId) {
         toast.error(t("You must pick a zone to access this page."));
       }
-    } else if (value === "restaurant_owner") {
+    } else if (item?.value === "restaurant_owner") {
       dispatch(setAllData(null));
-      router.push(
-        {
-          pathname: href,
-          query: { active: "active" }, // Add your query parameter here
-        },
-        undefined,
-        { shallow: true }
-      );
-    } else {
-      router.push(href, undefined, { shallow: true });
     }
   };
-  const handleClickToRoute = (href) => {
-    router.push(href, undefined, { shallow: true });
-  };
+
   const theme = useTheme();
   const isXsmall = useMediaQuery(theme.breakpoints.down("sm"));
 
@@ -73,17 +80,29 @@ const RouteLinks = (props) => {
           return null;
         }
         return (
-          <Typography key={index} onClick={() => handleClick(item.link, item.value)} sx={linkSx}>
-            {t(item.name)}
-          </Typography>
+          <RouteLink
+            key={index}
+            href={getItemHref(item)}
+            onClick={() => handleItemClick(item)}
+          >
+            <Typography component="span" sx={linkSx}>
+              {t(item.name)}
+            </Typography>
+          </RouteLink>
         );
       })}
-      <Typography onClick={() => handleClickToRoute("/about-us")} sx={linkSx}>
-        {t("About Us")}
-      </Typography>
-      <Typography onClick={() => handleClickToRoute("/track-order")} sx={linkSx}>
-        {selectedModule?.module_type === "rental" ? t("Track Trip") : t("Track Order")}
-      </Typography>
+      <RouteLink href="/about-us">
+        <Typography component="span" sx={linkSx}>
+          {t("About Us")}
+        </Typography>
+      </RouteLink>
+      {!isLoggedIn && (
+        <RouteLink href="/track-order">
+          <Typography component="span" sx={linkSx}>
+            {selectedModule?.module_type === "rental" ? t("Track Trip") : t("Track Order")}
+          </Typography>
+        </RouteLink>
+      )}
     </CustomStackFullWidth>
   );
 };

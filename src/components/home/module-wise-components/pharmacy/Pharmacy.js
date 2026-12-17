@@ -9,7 +9,7 @@ import { getModuleId } from "helper-functions/getModuleId";
 import { getToken } from "helper-functions/getToken";
 import { t } from "i18next";
 import { useRouter } from "next/router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import useGetOtherBanners from "../../../../api-manage/hooks/react-query/useGetOtherBanners";
 import CustomContainer from "../../../container";
@@ -25,6 +25,7 @@ import VisitAgain from "../../visit-again";
 import LastOrdersSection from "../food/LastOrdersSection";
 import QuickDeliverySection from "../food/QuickDeliverySection";
 import CommonConditions from "./common-conditions";
+import PrescriptionOrderSection from "./PrescriptionOrderSection";
 import PharmacySearchBanner from "./PharmacySearchBanner";
 import { getPharmacySections } from "./pharmacySectionsConfig";
 import SelfCareOTCSection from "./SelfCareOTCSection";
@@ -34,11 +35,16 @@ import HappyHourSection from "components/happy-hour/HappyHourSection";
 import BogoBanner from "components/bogo/BogoBanner";
 import useGetBogoHome from "api-manage/hooks/react-query/bogo/useGetBogoHome";
 import BundleItemsSection from "../shared/BundleItemsSection";
+import LazySection from "../../LazySection";
+import SliderShimmer from "../../SliderShimmer";
 
 const S = ({ children }) => children ?? null;
 
 const Pharmacy = ({ configData, routeSection }) => {
   const router = useRouter();
+  const handlePrescriptionReviewClick = useCallback(() => {
+    router.push("/profile?page=prescription-orders&module=pharmacy");
+  }, [router]);
   const token = getToken();
   const [isVisited, setIsVisited] = useState(false);
   const { orderDetailsModalOpen } = useSelector((state) => state.utilsData);
@@ -47,7 +53,7 @@ const Pharmacy = ({ configData, routeSection }) => {
   // The other-banners query is enabled:false — fetch it here so the
   // promotional banner doesn't depend on another page priming the cache.
   useEffect(() => {
-    refetch();
+    if (data === undefined) refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const {
@@ -89,6 +95,16 @@ const Pharmacy = ({ configData, routeSection }) => {
         />
       </S>
 
+      {configData?.prescription_order_status ? (
+        <S>
+          <CustomContainer noMobilePadding>
+            <PrescriptionOrderSection
+              onReviewClick={handlePrescriptionReviewClick}
+            />
+          </CustomContainer>
+        </S>
+      ) : null}
+
       <S>
         <CustomContainer
           sx={{
@@ -101,155 +117,194 @@ const Pharmacy = ({ configData, routeSection }) => {
       </S>
 
       <S>
-        <CustomContainer noMobilePadding>
+        <CustomContainer
+          sx={{
+            paddingLeft: "16px !important",
+            paddingRight: "0 !important",
+          }}
+        >
           <FeaturedCategories configData={configData} />
         </CustomContainer>
       </S>
 
       {token ? (
         <S>
-          <CustomContainer noMobilePadding={true}>
-            <LastOrdersSection title={t("Refill Your Medicine")} />
-          </CustomContainer>
+          <LazySection skeleton={<SliderShimmer variant="store" />}>
+            <CustomContainer noMobilePadding={true}>
+              <LastOrdersSection title={t("Refill Your Medicine")} />
+            </CustomContainer>
+          </LazySection>
         </S>
       ) : null}
       <S>
-        <CustomContainer>
-          <Banners />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer>
+            <Banners />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer>
-          <HappyHourSection />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer>
+            <HappyHourSection />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <QuickDeliverySection
-            title={t("Quick & Emergency Delivery")}
-            subtitle={t("Get fastest order from your nearby pharmacies.")}
-            cardVariant="withItems"
-          />
-        </CustomContainer>
-      </S>
-
-      <S>
-        <CustomContainer>
-          <PaidAds />
-        </CustomContainer>
-      </S>
-
-      <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <TrendingBites
-            title={t("Health Highlights")}
-            subtitle={t("Essential medicines & health products")}
-          />
-        </CustomContainer>
-      </S>
-      <S>
-        <CustomContainer>
-          <BogoBanner />
-        </CustomContainer>
-      </S>
-      <S>
-        <CustomContainer>
-          <RecommendedStore title={t("Recommended Pharmacies")} />
-        </CustomContainer>
-      </S>
-
-      <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <VisitAgain
-            configData={configData}
-            isVisited={isVisited}
-            visitedStores={storeData}
-            isFetching={visitIsFetching || isFetching}
-          />
-        </CustomContainer>
-      </S>
-
-      <S>
-        <CustomContainer>
-          <BasicCampaign />
-        </CustomContainer>
-      </S>
-
-      {isVerifiedStoreEnabled(configData) && (
-        <S>
-          {/* new feature */}
+        <LazySection skeleton={<SliderShimmer variant="store" />}>
           <CustomContainer
             sx={{
               paddingLeft: "16px !important",
               paddingRight: "0 !important",
             }}
           >
-            <VerifiedPharmacies />
+            <QuickDeliverySection
+              title={t("Quick & Emergency Delivery")}
+              subtitle={t("Get fastest order from your nearby pharmacies.")}
+              cardVariant="withItems"
+            />
           </CustomContainer>
+        </LazySection>
+      </S>
+
+      <S>
+        <LazySection skeleton={<SliderShimmer variant="store" />}>
+          <CustomContainer>
+            <PaidAds />
+          </CustomContainer>
+        </LazySection>
+      </S>
+
+      <S>
+        <LazySection skeleton={<SliderShimmer variant="product" />}>
+          <CustomContainer
+            sx={{
+              paddingLeft: "16px !important",
+              paddingRight: "0 !important",
+            }}
+          >
+            <TrendingBites
+              title={t("Health Highlights")}
+              subtitle={t("Essential medicines & health products")}
+            />
+          </CustomContainer>
+        </LazySection>
+      </S>
+      <S>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer>
+            <BogoBanner />
+          </CustomContainer>
+        </LazySection>
+      </S>
+      <S>
+        <LazySection skeleton={<SliderShimmer variant="store" />}>
+          <CustomContainer>
+            <RecommendedStore title={t("Recommended Pharmacies")} />
+          </CustomContainer>
+        </LazySection>
+      </S>
+
+      <S>
+        <LazySection skeleton={<SliderShimmer variant="store" />}>
+          <CustomContainer
+            sx={{
+              paddingLeft: "16px !important",
+              paddingRight: "0 !important",
+            }}
+          >
+            <VisitAgain
+              configData={configData}
+              isVisited={isVisited}
+              visitedStores={storeData}
+              isFetching={visitIsFetching || isFetching}
+            />
+          </CustomContainer>
+        </LazySection>
+      </S>
+
+      <S>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer>
+            <BasicCampaign />
+          </CustomContainer>
+        </LazySection>
+      </S>
+
+      {isVerifiedStoreEnabled(configData) && (
+        <S>
+          <LazySection skeleton={<SliderShimmer variant="store" />}>
+            {/* new feature */}
+            <CustomContainer
+              sx={{
+                paddingLeft: "16px !important",
+                paddingRight: "0 !important",
+              }}
+            >
+              <VerifiedPharmacies />
+            </CustomContainer>
+          </LazySection>
         </S>
       )}
 
       <S>
-        <CustomContainer>
-          <BundleItemsSection />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="product" />}>
+          <CustomContainer>
+            <BundleItemsSection />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer noMobilePadding>
-          <MobileAppBanner />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer noMobilePadding>
+            <MobileAppBanner />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <SelfCareOTCSection />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="product" />}>
+          <CustomContainer
+            sx={{
+              paddingLeft: "16px !important",
+              paddingRight: "0 !important",
+            }}
+          >
+            <SelfCareOTCSection />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer
-          sx={{
-            paddingLeft: "16px !important",
-            paddingRight: "0 !important",
-          }}
-        >
-          <RunningCampaigns />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer
+            sx={{
+              paddingLeft: "16px !important",
+              paddingRight: "0 !important",
+            }}
+          >
+            <RunningCampaigns />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer>
-          <PromotionalBanner bannerData={data} />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="banner" />}>
+          <CustomContainer>
+            <PromotionalBanner bannerData={data} />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       <S>
-        <CustomContainer>
-          <Stores title={t("Explore Pharmacy")} />
-        </CustomContainer>
+        <LazySection skeleton={<SliderShimmer variant="store" />}>
+          <CustomContainer>
+            <Stores title={t("Explore Pharmacy")} />
+          </CustomContainer>
+        </LazySection>
       </S>
 
       {orderDetailsModalOpen && !token && (

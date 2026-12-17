@@ -1,18 +1,36 @@
 import React from "react";
 import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
-import { alpha, styled, Tooltip, Typography, useTheme } from "@mui/material";
+import { Box, alpha, styled, Tooltip, Typography, useTheme } from "@mui/material";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import { Stack } from "@mui/system";
 import { useSelector } from "react-redux";
 
 export const OrderSummaryCalculationCard = styled(CustomStackFullWidth)(
   ({ theme }) => ({
-    paddingInline: "20px",
-    paddingBlock: "25px",
-    backgroundColor: theme.palette.background.custom6,
-    borderRadius: "10px",
+    padding: "16px 20px",
+    backgroundColor: theme.palette.background.default,
+    borderRadius: "8px",
   }),
 );
+
+export const rowLabelSx = (theme, isTotal) => ({
+  fontSize: isTotal ? "16px" : "14px",
+  fontWeight: isTotal ? 700 : 400,
+  lineHeight: 1.3,
+  letterSpacing: isTotal ? "-0.48px" : 0,
+  color: isTotal
+    ? theme.palette.customColor.deliveryText
+    : theme.palette.customColor.textSecondary,
+});
+
+export const rowValueSx = (theme, isTotal) => ({
+  fontSize: isTotal ? "16px" : "14px",
+  fontWeight: isTotal ? 700 : 400,
+  lineHeight: 1.3,
+  fontVariantNumeric: "tabular-nums",
+  color: theme.palette.neutral[1050],
+});
+
 const getItemsPrice = (items) => {
   const productPrice = items?.reduce(
     (total, product) => product?.price * product?.quantity + total,
@@ -44,6 +62,11 @@ function getRestaurantValue(data, key) {
 const OrderCalculation = ({ data, t, trackOrderData }) => {
   const { configData } = useSelector((state) => state.configData);
   const theme = useTheme();
+  const isRepeatParent =
+    !trackOrderData?.parent_order_id && Boolean(trackOrderData?.repeat_type);
+  const repeatOrderCount = isRepeatParent
+    ? Number(trackOrderData?.repeat_log?.total_orders) || 1
+    : 1;
   const handleExcludedVatTotalAmount = () => {
     return getAmountWithSign(
       trackOrderData?.order_amount - trackOrderData?.total_tax_amount,
@@ -84,7 +107,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
           alignItems="center"
           justifyContent="space-between"
           spacing={2}
-          backgroundColor="background.default"
+          backgroundColor="background.paper"
           padding="10px 15px"
           borderRadius="8px"
         >
@@ -100,9 +123,12 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
 
       <Typography
         sx={{
-          fontSize: "18px",
+          fontSize: { xs: "16px", md: "18px" },
           fontWeight: 700,
-          color: theme.palette.text.primary,
+          lineHeight: 1.1,
+          letterSpacing: "-0.54px",
+          color: theme.palette.neutral[1050],
+          mb: 0.5,
         }}
       >
         {t("Billing Summary")}
@@ -113,9 +139,11 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
         justifyContent="space-between"
         spacing={2}
       >
-        <Typography fontSize="14px">{t("Items Price")}</Typography>
-        <Typography fontSize="14px">
-          {data && data?.length > 0 && getAmountWithSign(getItemsPrice(data))}
+        <Typography sx={rowLabelSx(theme)}>{t("Items Price")}</Typography>
+        <Typography sx={rowValueSx(theme)}>
+          {data &&
+            data?.length > 0 &&
+            getAmountWithSign(getItemsPrice(data) * repeatOrderCount)}
         </Typography>
       </CustomStackFullWidth>
       {trackOrderData?.module?.module_type === "food" && (
@@ -125,11 +153,11 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
           justifyContent="space-between"
           spacing={2}
         >
-          <Typography fontSize="14px"> {t("Addons Price")}</Typography>
-          <Typography fontSize="14px">
+          <Typography sx={rowLabelSx(theme)}> {t("Addons Price")}</Typography>
+          <Typography sx={rowValueSx(theme)}>
             {data &&
               data?.length > 0 &&
-              getAmountWithSign(getAddOnsPrice(data))}
+              getAmountWithSign(getAddOnsPrice(data) * repeatOrderCount)}
           </Typography>
         </CustomStackFullWidth>
       )}
@@ -140,11 +168,11 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
         justifyContent="space-between"
         spacing={2}
       >
-        <Typography fontSize="14px"> {t("Subtotal")}</Typography>
-        <Typography fontSize="14px">
+        <Typography sx={rowLabelSx(theme)}> {t("Subtotal")}</Typography>
+        <Typography sx={rowValueSx(theme)}>
           {data &&
             data?.length > 0 &&
-            getAmountWithSign(getSubTotalPrice(data))}
+            getAmountWithSign(getSubTotalPrice(data) * repeatOrderCount)}
         </Typography>
       </CustomStackFullWidth>
       <CustomStackFullWidth
@@ -154,7 +182,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
         spacing={2}
       >
         <Stack direction="row" alignItems="center" spacing={0.75}>
-          <Typography fontSize="14px">{t("Discount")}</Typography>
+          <Typography sx={rowLabelSx(theme)}>{t("Discount")}</Typography>
           {discountTooltipText ? (
             <Tooltip title={discountTooltipText} placement="top" arrow>
               <i
@@ -164,12 +192,13 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
                   display: "flex",
                   lineHeight: 1,
                   cursor: "pointer",
+                  color: theme.palette.customColor.textSecondary,
                 }}
               />
             </Tooltip>
           ) : null}
         </Stack>
-        <Typography fontSize="14px">
+        <Typography sx={rowValueSx(theme)}>
           -
           {trackOrderData &&
           getAmountWithSign(trackOrderData?.store_discount_amount)
@@ -194,7 +223,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
             spacing={0.75}
             sx={{ minWidth: 0, flex: 1 }}
           >
-            <Typography fontSize="14px">{t("Pro Discount")}</Typography>
+            <Typography sx={rowLabelSx(theme)}>{t("Pro Discount")}</Typography>
             <Typography
               component="span"
               sx={{
@@ -211,7 +240,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
               {t("Pro")}
             </Typography>
           </Stack>
-          <Typography fontSize="14px" sx={{ flexShrink: 0 }}>
+          <Typography sx={{ ...rowValueSx(theme), flexShrink: 0 }}>
             -{getAmountWithSign(proOrderSavings)}
           </Typography>
         </CustomStackFullWidth>
@@ -230,7 +259,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
             spacing={0.75}
             sx={{ minWidth: 0, flex: 1 }}
           >
-            <Typography fontSize="14px">{t("Coupon Discount")}</Typography>
+            <Typography sx={rowLabelSx(theme)}>{t("Coupon Discount")}</Typography>
             {trackOrderData?.benefit_type === "coupon" && (
               <Typography
                 component="span"
@@ -249,7 +278,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
               </Typography>
             )}
           </Stack>
-          <Typography fontSize="14px" sx={{ flexShrink: 0 }}>
+          <Typography sx={{ ...rowValueSx(theme), flexShrink: 0 }}>
             -
             {trackOrderData &&
               getAmountWithSign(trackOrderData?.coupon_discount_amount)}
@@ -263,8 +292,8 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
           justifyContent="space-between"
           spacing={2}
         >
-          <Typography fontSize="14px"> {t("Referral Discount")}</Typography>
-          <Typography fontSize="14px">
+          <Typography sx={rowLabelSx(theme)}> {t("Referral Discount")}</Typography>
+          <Typography sx={rowValueSx(theme)}>
             -
             {trackOrderData &&
               getAmountWithSign(trackOrderData?.ref_bonus_amount)}
@@ -278,8 +307,8 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
           justifyContent="space-between"
           spacing={2}
         >
-          <Typography fontSize="14px"> {t("Extra Packaging")}</Typography>
-          <Typography fontSize="14px">
+          <Typography sx={rowLabelSx(theme)}> {t("Extra Packaging")}</Typography>
+          <Typography sx={rowValueSx(theme)}>
             {trackOrderData &&
               getAmountWithSign(trackOrderData?.extra_packaging_amount)}
           </Typography>
@@ -293,8 +322,8 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
             justifyContent="space-between"
             spacing={2}
           >
-            <Typography>{t("VAT/TAX")}</Typography>
-            <Typography>
+            <Typography sx={rowLabelSx(theme)}>{t("VAT/TAX")}</Typography>
+            <Typography sx={rowValueSx(theme)}>
               {trackOrderData?.tax_status !== "included" && " (+) "}
               {trackOrderData &&
                 getAmountWithSign(trackOrderData?.total_tax_amount)}
@@ -308,8 +337,8 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
           justifyContent="space-between"
           spacing={2}
         >
-          <Typography fontSize="14px">{t("Delivery Man Tips")}</Typography>
-          <Typography fontSize="14px">
+          <Typography sx={rowLabelSx(theme)}>{t("Delivery Man Tips")}</Typography>
+          <Typography sx={rowValueSx(theme)}>
             {trackOrderData && getAmountWithSign(trackOrderData?.dm_tips)}
           </Typography>
         </CustomStackFullWidth>
@@ -322,8 +351,8 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
           spacing={2}
         >
           <Typography
-            fontSize="14px"
             sx={{
+              ...rowLabelSx(theme),
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap", // ensures single line
@@ -331,7 +360,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
           >
             {t(configData?.additional_charge_name)}
           </Typography>
-          <Typography fontSize="14px">
+          <Typography sx={rowValueSx(theme)}>
             {trackOrderData &&
               getAmountWithSign(trackOrderData?.additional_charge)}
           </Typography>
@@ -345,7 +374,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
         spacing={2}
       >
         <Stack direction="row" alignItems="center" spacing={0.75}>
-          <Typography fontSize="14px">{t("Delivery fee")}</Typography>
+          <Typography sx={rowLabelSx(theme)}>{t("Delivery fee")}</Typography>
           {proDeliveryBenefitActive ? (
             <Typography
               component="span"
@@ -381,7 +410,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
             </Typography>
           </Stack>
         ) : (
-          <Typography fontSize="14px">
+          <Typography sx={rowValueSx(theme)}>
             {trackOrderData &&
               (Number(trackOrderData?.delivery_charge) > 0
                 ? getAmountWithSign(trackOrderData?.delivery_charge)
@@ -397,7 +426,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
             justifyContent="space-between"
             spacing={2}
           >
-            <Typography fontSize="14px">
+            <Typography sx={rowLabelSx(theme)}>
               {t(
                 {
                   standard: "Standard Delivery",
@@ -407,7 +436,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
                   trackOrderData?.delivery_type,
               )}
             </Typography>
-            <Typography fontSize="14px">
+            <Typography sx={rowValueSx(theme)}>
               {`${
                 trackOrderData?.delivery_type === "slightly_delay" ? "- " : "+ "
               }${getAmountWithSign(
@@ -416,41 +445,39 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
             </Typography>
           </CustomStackFullWidth>
         )}
-      <Stack
-        width="100%"
+
+      <Box
         sx={{
-          mt: "20px",
-          borderBottom: (theme) => `1px dotted ${theme.palette.neutral[400]}`,
+          borderTop: (theme) => `1px solid ${theme.palette.divider}`,
+          mt: 1.5,
+          pt: 1.5,
         }}
-      ></Stack>
-      <CustomStackFullWidth
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        spacing={2}
       >
-        <Typography
-          component="span"
-          fontWeight="bold"
-          color={theme.palette.text.primary}
+        <CustomStackFullWidth
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+          spacing={2}
         >
-          {t("Total")}
-          {trackOrderData?.tax_status === "included" && (
-            <Typography
-              component="span"
-              ml={"3px"}
-              fontSize="12px"
-              fontWeight="normal"
-              color="text.secondary"
-            >
-              {t("(Vat/Tax incl.)")}
-            </Typography>
-          )}
-        </Typography>
-        <Typography fontWeight="bold">
-          {getAmountWithSign(trackOrderData?.order_amount)}
-        </Typography>
-      </CustomStackFullWidth>
+          <Typography component="span" sx={rowLabelSx(theme, true)}>
+            {t("Total")}
+            {trackOrderData?.tax_status === "included" && (
+              <Typography
+                component="span"
+                ml={"3px"}
+                fontSize="12px"
+                fontWeight="normal"
+                color={theme.palette.customColor.textSecondary}
+              >
+                {t("(Vat/Tax incl.)")}
+              </Typography>
+            )}
+          </Typography>
+          <Typography sx={rowValueSx(theme, true)}>
+            {getAmountWithSign(trackOrderData?.order_amount)}
+          </Typography>
+        </CustomStackFullWidth>
+      </Box>
       {trackOrderData?.partially_paid_amount &&
       trackOrderData?.order_status !== "canceled" ? (
         <CustomStackFullWidth
@@ -459,10 +486,10 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
           justifyContent="space-between"
           spacing={2}
         >
-          <Typography fontSize="14px" textTransform="capitalize">
+          <Typography sx={rowLabelSx(theme)} textTransform="capitalize">
             {t("Paid by wallet")}
           </Typography>
-          <Typography fontSize="14px">
+          <Typography sx={rowValueSx(theme)}>
             {trackOrderData &&
               getAmountWithSign(trackOrderData?.partially_paid_amount)}
           </Typography>
@@ -479,9 +506,8 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
               spacing={2}
             >
               <Typography
-                fontSize="14px"
+                sx={{ ...rowLabelSx(theme), fontWeight: 700 }}
                 textTransform="capitalize"
-                fontWeight="bold"
               >
                 {t("Due Payment")} (
                 {trackOrderData &&
@@ -491,7 +517,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
                   )}
                 )
               </Typography>
-              <Typography fontSize="14px" fontWeight="bold">
+              <Typography sx={{ ...rowValueSx(theme), fontWeight: 700 }}>
                 {trackOrderData && getAmountWithSign(due_amount)}
               </Typography>
             </CustomStackFullWidth>
@@ -503,9 +529,8 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
               spacing={2}
             >
               <Typography
-                fontSize="14px"
+                sx={{ ...rowLabelSx(theme), fontWeight: 700 }}
                 textTransform="capitalize"
-                fontWeight="bold"
               >
                 {t("Paid By")} (
                 {trackOrderData &&
@@ -515,7 +540,7 @@ const OrderCalculation = ({ data, t, trackOrderData }) => {
                   )}
                 )
               </Typography>
-              <Typography fontSize="14px" fontWeight="bold">
+              <Typography sx={{ ...rowValueSx(theme), fontWeight: 700 }}>
                 {trackOrderData && getAmountWithSign(due_amount)}
               </Typography>
             </CustomStackFullWidth>

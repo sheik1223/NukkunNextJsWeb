@@ -13,6 +13,7 @@ import { ModuleTypes } from "helper-functions/moduleTypes";
 import { setCampaignItem } from "redux/slices/cart";
 import { setRunningCampaigns } from "redux/slices/storedData";
 import FoodDetailModal from "../../food-details/foodDetail-modal/FoodDetailModal";
+import ModuleModal from "../../cards/ModuleModal";
 import { HomeComponentsWrapper } from "../HomePageComponents";
 import NextImage from "components/NextImage";
 import { CustomBoxFullWidth } from "styled-components/CustomStyles.style";
@@ -85,8 +86,16 @@ const RunningCampaigns = () => {
     if (getCurrentModuleType() === ModuleTypes.ECOMMERCE) {
       dispatch(setCampaignItem(product));
       handleProductRedirect(product, router, "campaign");
-    } else {
+    } else if (product?.module_type === "food") {
       setCampaignsData(product);
+      setOpenModal(true);
+    } else {
+      setCampaignsData({
+        ...product,
+        name: product?.title,
+        short_description: product?.description,
+        isCampaignItem: true,
+      });
       setOpenModal(true);
     }
   };
@@ -143,12 +152,21 @@ const RunningCampaigns = () => {
           />
         </SliderWrapper>
       </HomeComponentsWrapper>
-      {openModal && (
+      {openModal && campaignsData?.module_type === "food" && (
         <FoodDetailModal
           product={campaignsData}
           imageBaseUrl={imageBaseUrl}
           open={openModal}
           handleModalClose={handleClose}
+          productUpdate
+        />
+      )}
+      {openModal && campaignsData?.module_type !== "food" && (
+        <ModuleModal
+          open={openModal}
+          handleModalClose={handleClose}
+          configData={configData}
+          productDetailsData={campaignsData}
           productUpdate
         />
       )}

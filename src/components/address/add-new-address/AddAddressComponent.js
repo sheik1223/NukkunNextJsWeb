@@ -1,4 +1,5 @@
 import React, { useEffect, useReducer, useState } from "react";
+import { setZoneId } from "utils/zoneIdStorage";
 import {
   Grid,
   IconButton,
@@ -99,7 +100,7 @@ const AddAddressComponent = ({
     if (typeof window !== "undefined") {
       if (zoneData) {
         // dispatch(setZoneData(zoneData?.data?.zone_data));
-        localStorage.setItem("zoneid", zoneData?.zone_id);
+        setZoneId(zoneData?.zone_id);
       }
     }
   }, [zoneData]);

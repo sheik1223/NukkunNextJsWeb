@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
  * Mobile-only sticky header with back arrow (→ home) + title.
  * Used on static/info pages that hide the main MobileNavBar.
  */
-const SimpleMobileHeader = ({ title, action, sx, backHref }) => {
+const SimpleMobileHeader = ({ title, action, sx, backHref, onBack }) => {
   const theme = useTheme();
   const router = useRouter();
   const { t } = useTranslation();
@@ -37,7 +37,7 @@ const SimpleMobileHeader = ({ title, action, sx, backHref }) => {
         sx={{ px: "12px", py: "12px" }}
       >
         <IconButton
-          onClick={() => router.push(targetHref)}
+          onClick={onBack ?? (() => router.push(targetHref))}
           sx={{ p: "4px", color: "neutral.1050", flexShrink: 0 }}
         >
           <i

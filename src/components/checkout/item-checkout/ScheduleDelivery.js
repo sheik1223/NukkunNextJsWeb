@@ -6,7 +6,7 @@ import { CustomDatePicker } from "../CheckOut.style";
 import { styled, Switch, TextField, Typography } from "@mui/material";
 import { Stack } from "@mui/system";
 import { t } from "i18next";
-import moment from "moment/moment";
+import dayjs from "dayjs";
 import { getDayNumber } from "utils/CustomFunctions";
 
 const TimeInput = styled(TextField)(({ theme }) => ({
@@ -104,7 +104,7 @@ const ScheduleDelivery = ({ customDispatch, scheduleTime, setDayNumber }) => {
     }
   };
   const handleDateChange = (newValue) => {
-    const dayName = moment(newValue?.$d).format("dddd");
+    const dayName = dayjs(newValue?.$d).format("dddd");
     const selectedDayNumber = getDayNumber(dayName);
     setDayNumber(selectedDayNumber);
     customDispatch({ type: "SET_SCHEDULE_MONTH", payload: newValue });

@@ -21,6 +21,7 @@ const ModuleTabbedLayout = ({
   onModuleChange,
   children,
   mobileBareContent = false,
+  sx,
 }) => {
   const theme = useTheme();
   const dispatch = useDispatch();
@@ -118,16 +119,17 @@ const ModuleTabbedLayout = ({
         block: "nearest",
       });
     }
-  }, [activeModule?.id]);
+  }, [activeModule?.id, isMobile, modules?.length]);
 
   if (!modules?.length) return null;
 
   return (
-    <Box sx={{ backgroundColor: "background.default" }}>
+    <Box sx={{ backgroundColor: "background.default", ...sx }}>
       {/* ── Module tab row ── */}
       {isMobile ? (
         /* Mobile: Figma pill style */
         <Box
+          ref={moduleTabsRef}
           sx={{
             display: "flex",
             alignItems: "center",
@@ -146,6 +148,7 @@ const ModuleTabbedLayout = ({
             return (
               <Box
                 key={mod.id}
+                data-active={isActive}
                 onClick={() => onModuleChange?.(mod)}
                 sx={{
                   display: "flex",

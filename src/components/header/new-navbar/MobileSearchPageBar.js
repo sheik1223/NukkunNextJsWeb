@@ -1,5 +1,5 @@
 import { Box, IconButton, Stack, useTheme } from "@mui/material";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { t } from "i18next";
 import { useRouter } from "next/router";
 import ManageSearch from "../second-navbar/ManageSearch";
@@ -21,7 +21,29 @@ const MobileSearchPageBar = ({
   const router = useRouter();
   const filterBtnRef = useRef(null);
   const inputBoxRef = useRef(null);
+  const barRef = useRef(null);
   const [focused, setFocused] = useState(false);
+
+  useLayoutEffect(() => {
+    const node = barRef.current;
+    if (!node) return;
+
+    const applyHeight = (height) => {
+      document.documentElement.style.setProperty(
+        "--mobile-sticky-header-height",
+        `${height}px`,
+      );
+    };
+
+    applyHeight(node.getBoundingClientRect().height);
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      applyHeight(node.getBoundingClientRect().height);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   const submitSearch = () => {
     const input = inputBoxRef.current?.querySelector("input");
@@ -49,6 +71,7 @@ const MobileSearchPageBar = ({
   return (
     <>
       <Box
+        ref={barRef}
         sx={{
           position: "fixed",
           top: 0,

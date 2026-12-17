@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Skeleton, styled, Typography } from "@mui/material";
 import useGetPopularItemsNearby from "api-manage/hooks/react-query/useGetPopularItemsNearby";
 import NewProductCard from "components/cards/newCard/NewProductCard";
@@ -21,8 +22,13 @@ const SliderWrapper = styled(CustomBoxFullWidth)(({ theme }) => ({
   },
 }));
 
-const TRENDING_ITEMS_GAP_BREAKPOINTS = {
-  901: { spaceBetween: 20 },
+const TRENDING_ITEMS_BREAKPOINTS = {
+  341: { slidesPerView: 1.3 },
+  451: { slidesPerView: 1.6 },
+  601: { slidesPerView: 2.1 },
+  751: { slidesPerView: 2.4 },
+  901: { slidesPerView: 2.7, spaceBetween: 20 },
+  1201: { slidesPerView: 3.4, spaceBetween: 20 },
 };
 
 const TrendingItemsSection = () => {
@@ -43,9 +49,13 @@ const TrendingItemsSection = () => {
           items={isLoading ? Array.from({ length: 3 }) : products}
           renderItem={(item) =>
             isLoading ? (
-              <ProductCardSimmer variant="horizontal" />
+              <ProductCardSimmer variant="horizontal" maxWidth="100%" />
             ) : (
-              <NewProductCard variant="horizontal" item={item} />
+              <NewProductCard
+                variant="horizontal"
+                item={item}
+                max_width="100%"
+              />
             )
           }
           arrowVariant="section"
@@ -66,14 +76,14 @@ const TrendingItemsSection = () => {
               </Typography>
             )
           }
-          stretchItems={false}
-          slidesPerView="auto"
+          stretchItems={true}
+          slidesPerView={1.1}
           spaceBetween={16}
-          breakpoints={TRENDING_ITEMS_GAP_BREAKPOINTS}
+          breakpoints={TRENDING_ITEMS_BREAKPOINTS}
         />
       </SliderWrapper>
     </HomeComponentsWrapper>
   );
 };
 
-export default TrendingItemsSection;
+export default memo(TrendingItemsSection);

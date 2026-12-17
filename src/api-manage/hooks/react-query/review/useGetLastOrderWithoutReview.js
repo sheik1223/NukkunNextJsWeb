@@ -13,10 +13,11 @@ const getData = async (id) => {
 	}
 };
 
-export default function useGetLastOrderWithoutReview(reviewReminder) {
+export default function useGetLastOrderWithoutReview(reviewReminder, options = {}) {
 	return useQuery("review", () => getData(), {
 		enabled: false,
 		onSuccess: reviewReminder,
 		onError: onSingleErrorResponse,
+		...options,
 	});
 }

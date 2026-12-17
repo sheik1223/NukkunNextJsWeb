@@ -26,7 +26,8 @@ import {
   calculateTotalDiscount,
   getTotalAmount,
 } from "components/home/module-wise-components/rental/components/rental-checkout/checkoutHeplerFunction";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import { setOpenSignInModal } from "redux/slices/utils";
 import { formatDistanceWithUnit } from "helper-functions/formatDistanceWithUnit";
 import { toast } from "react-hot-toast";
 import { getToken } from "helper-functions/getToken";
@@ -36,6 +37,7 @@ import useSubscribeProPlan from "api-manage/hooks/react-query/pro-plans/useSubsc
 import ProPlanBanner from "components/pro-plan/ProPlanBanner";
 import ProSavingsBanner from "components/pro-plan/ProSavingsBanner";
 import { useGetProviderDetails } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/provider/useGetProviderDetails";
+import { providerAllowsSchedule } from "components/home/module-wise-components/rental/components/utils/providerSchedule";
 
 const CarBookingModal = dynamic(() =>
   import(
@@ -50,6 +52,7 @@ const ProPlanPaymentModal = dynamic(() =>
 );
 
 const TaxiView = (props) => {
+  const dispatch = useDispatch();
   const [isOpenModal, setOpenModal] = React.useState(false);
   const [openTripChange, setOpenTripChange] = React.useState(false);
   const [ids, setIds] = React.useState(null);
@@ -67,7 +70,7 @@ const TaxiView = (props) => {
 
   const cartProviderId = cartList?.carts?.[0]?.provider?.id;
   const { data: providerDetails } = useGetProviderDetails(cartProviderId);
-  const scheduleOrderEnabled = providerDetails?.schedule_order !== false;
+  const scheduleOrderEnabled = providerAllowsSchedule(providerDetails);
 
   const closeHandler = () => {
     setSideDrawerOpen(false);
@@ -553,6 +556,7 @@ const TaxiView = (props) => {
                             onSubscribe={() => {
                               if (!hasToken) {
                                 toast.error(t("Please login to use this feature"));
+                                dispatch(setOpenSignInModal(true));
                                 return;
                               }
                               setProModalOpen(true);

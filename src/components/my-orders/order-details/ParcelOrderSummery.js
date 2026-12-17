@@ -17,8 +17,8 @@ import { Box } from "@mui/system";
 import { useGetOrderCancelReason } from "api-manage/hooks/react-query/order/useGetAutomatedMessage";
 import ChatWithAdmin from "components/my-orders/order-details/other-order/ChatWithAdmin";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
-import { getToken } from "helper-functions/getToken";
 import { getOrderParcelInformationSummary } from "helper-functions/parcelInformationLabel";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 import { t } from "i18next";
 import { useState } from "react";
 import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
@@ -29,51 +29,102 @@ import nodata from "../assets/test.png";
 import OfflineOrderDenied from "./offline-order/OfflineOrderDenied";
 import OfflineOrderDetails from "./offline-order/OfflineOrderDetails";
 import OfflinePaymentEdit from "./offline-order/OfflinePaymentEdit";
+import {
+  OrderSummaryCalculationCard,
+  rowLabelSx,
+  rowValueSx,
+} from "./other-order/OrderCalculation";
 import OrderActionActions from "./other-order/OrderActionActions";
+import OrderSidebarDeliveryManCard from "./other-order/OrderSidebarDeliveryManCard";
 import SenderOrReceiverDetails from "./parcel-order/SenderOrReceiverDetails";
 import { SummeryShimmer } from "./parcel-order/Shimmers";
 
-export const ParcelOrderSummaryBox = styled(CustomStackFullWidth)(
-  ({ theme }) => ({
-    border: "1px solid",
-    borderColor: alpha(theme.palette.neutral[400], 0.12),
-    padding: "24px 20px",
-    borderRadius: "16px",
-    backgroundColor: theme.palette.background.paper,
-    [theme.breakpoints.down("md")]: {
-      padding: "20px 16px",
-    },
-  })
-);
+export const ParcelOrderSummaryBox = OrderSummaryCalculationCard;
+
+const sectionGap = { xs: 2, md: 2.5 };
+
+const sectionTitleSx = {
+  fontSize: { xs: "16px", md: "18px" },
+  fontWeight: 700,
+  lineHeight: 1.1,
+  letterSpacing: "-0.54px",
+  color: (theme) => theme.palette.neutral[1050],
+};
+
+const cardSubTitleSx = {
+  fontSize: { xs: "14px", md: "16px" },
+  fontWeight: 700,
+  lineHeight: 1.1,
+  letterSpacing: "-0.48px",
+  color: (theme) => theme.palette.neutral[1050],
+};
+
+const detailTextSx = {
+  fontSize: { xs: "12px", md: "14px" },
+  fontWeight: 400,
+  lineHeight: 1.3,
+  color: (theme) => theme.palette.customColor.textSecondary,
+};
+
+const infoCardSx = {
+  backgroundColor: (theme) => theme.palette.background.paper,
+  border: (theme) => `1px solid ${theme.palette.divider}`,
+  borderRadius: "8px",
+  p: "15px",
+  mb: sectionGap,
+};
+
+const noteCardSx = {
+  backgroundColor: (theme) => theme.palette.background.default,
+  borderRadius: "8px",
+  p: "16px 20px",
+  mb: sectionGap,
+};
+
+const getReturnFeeTagSx = (theme, isReturned) => {
+  const color = isReturned
+    ? theme.palette.primary.main
+    : theme.palette.error.main;
+  return {
+    marginInlineStart: "8px",
+    px: 0.75,
+    py: 0.25,
+    fontSize: "11px",
+    fontWeight: 600,
+    borderRadius: "999px",
+    color,
+    backgroundColor: alpha(color, 0.12),
+  };
+};
 
 // The category image can arrive without a source on some orders — this
 // wraps it in a soft rounded frame instead of a bare broken-image box, and
 // gives the weight/dimension bracket a visible pill instead of the barely-
 // there caption text it used to be.
 const ParcelCategoryImageFrame = styled(Box)(({ theme }) => ({
-  width: "104px",
-  height: "104px",
-  borderRadius: "16px",
-  backgroundColor: alpha(theme.palette.neutral[300], 0.5),
+  width: "56px",
+  height: "56px",
+  borderRadius: "8px",
+  backgroundColor: theme.palette.background.paper,
+  border: `1px solid ${theme.palette.divider}`,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
   overflow: "hidden",
   flexShrink: 0,
-  [theme.breakpoints.down("md")]: {
-    width: "88px",
-    height: "88px",
-  },
 }));
 
 const ParcelInfoBadge = styled(Typography)(({ theme }) => ({
-  fontSize: "13px",
+  alignSelf: "flex-start",
+  maxWidth: "100%",
+  fontSize: "12px",
   fontWeight: 600,
+  lineHeight: 1.3,
   color: theme.palette.primary.main,
-  backgroundColor: alpha(theme.palette.primary.main, 0.1),
+  backgroundColor: alpha(theme.palette.primary.main, 0.12),
   borderRadius: "999px",
   padding: "4px 12px",
-  whiteSpace: "nowrap",
+  overflowWrap: "anywhere",
 }));
 
 const ParcelOrderSummery = ({
@@ -88,8 +139,10 @@ const ParcelOrderSummery = ({
   id,
   refetchOrderDetails,
   setOpenModal,
+  onTrackOrder,
 }) => {
   const theme = useTheme();
+  const isLoggedIn = useIsLoggedIn();
   // "Small, Light (2-4Kg)" — the brackets this parcel was booked under, shown
   // under the category the same way the checkout billing panel shows them.
   // They ride on the track payload; `data` (order/details) carries neither.
@@ -119,329 +172,360 @@ const ParcelOrderSummery = ({
 
   return (
     <Grid container pr={{ xs: "0px", sm: "0px", md: "40px" }}>
-      <Grid
-        item
-        md={8.1}
-        xs={12}
-        pl={{ xs: "0px", sm: "20px", md: "25px" }}
-        pb={{ xs: "24px", md: "0px" }}
-      >
-        <CustomStackFullWidth direction="column" gap="24px">
-          <SenderOrReceiverDetails
-            title="Sender Details"
-            image={nodata}
-            name={data?.delivery_address?.contact_person_name}
-            address={data?.delivery_address?.address}
-            phone={data?.delivery_address?.contact_person_number}
-            house={data?.delivery_address?.house}
-            floor={data?.delivery_address?.floor}
-            road={data?.delivery_address?.road}
-            fullWidth
-          />
-          <Stack
-            sx={{
-              borderTop: (theme) =>
-                `3px solid ${alpha(theme.palette.neutral[400], 0.2)}`,
-              width: "100%",
-            }}
-          ></Stack>
-          <SenderOrReceiverDetails
-            title="Receiver Details"
-            image={nodata}
-            name={data?.receiver_details?.contact_person_name}
-            address={data?.receiver_details?.address}
-            phone={`${data?.receiver_details?.contact_person_number}`}
-            house={data?.receiver_details?.house}
-            floor={data?.receiver_details?.floor}
-            road={data?.receiver_details?.road}
-            fullWidth
-          />
-        </CustomStackFullWidth>
-        <CustomStackFullWidth
-          direction="row"
-          spacing={2}
-          pt="40px"
-          pb={{ xs: "30px", md: "0" }}
-          pl={{ xs: "6px", md: "0px" }}
-          overflow="hidden"
-        >
-          <Box flexGrow="1" width="0">
-            <Stack flexDirection="row" justifyContent="space-between">
-              <Stack>
-                <Stack direction="row" justifyContent="space-between">
-                  <Typography
-                    fontSize={{ xs: "14px", md: "16px" }}
-                    fontWeight="500"
-                  >
-                    {t("Payment")}
-                  </Typography>
-                </Stack>
-                {trackOrderData?.payment_method ? (
-                  <Typography
-                    fontSize={{ xs: "12px", md: "14px" }}
-                    fontWeight="400"
-                    color={theme.palette.neutral[500]}
-                    width={{ xs: "120px", md: "215px" }}
-                    lineHeight="25px"
-                    textTransform="capitalize"
-                  >
-                    {t(trackOrderData?.payment_method.replaceAll("_", " "))}
-                  </Typography>
-                ) : (
-                  <Skeleton width="100px" variant="text" />
-                )}
-                <>
-                  {isPaymentFailed() && (
-                    <Typography
-                      sx={{ maxWidth: "336px" }}
-                      fontSize={{ xs: "12px", md: "14px" }}
-                      fontWeight="400"
-                      color={theme.palette.neutral[500]}
-                    >
-                      {t(
-                        "Your payment was incomplete. Please choose an option below to complete your transaction."
-                      )}
-                    </Typography>
-                  )}
-                </>
-              </Stack>
-
-              {trackOrderData?.payment_method === "offline_payment" && (
-                <Stack alignItems="flex-end" gap="5px">
-                  <Typography
-                    component="span"
-                    fontSize="12px"
-                    sx={{
-                      textTransform: "capitalize",
-                      padding: "4px",
-                      marginLeft: "15px",
-                      borderRadius: "3px",
-                      backgroundColor: buttonBackgroundColor(),
-                      color: theme.palette.whiteContainer.main,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {/* {trackData?.order_status.replace("_", " ")} */}
-                    {trackOrderData?.offline_payment?.data?.status}
-                  </Typography>
-                  <ExpandMoreIcon
-                    onClick={handleClickOffline}
-                    sx={{ cursor: "pointer" }}
-                  />
-                </Stack>
-              )}
-            </Stack>
-            {openOfflineDetails &&
-              trackOrderData?.payment_method === "offline_payment" && (
-                <OfflineOrderDetails
-                  trackOrderData={trackOrderData}
-                  setOpenOfflineModal={setOpenOfflineModal}
-                  setOpenPaymentMethod={() => {}}
-                  refetchTrackOrder={refetchTrackOrder}
-                />
-              )}
-            {trackOrderData?.offline_payment?.data?.status === "denied" && (
-              <OfflineOrderDenied trackOrderData={trackOrderData} />
-            )}
-            {trackOrderData?.offline_payment?.data?.status === "denied" &&
-              trackOrderData?.payment_method === "offline_payment" &&
-              getToken() && (
+      <Grid container item md={8} xs={12} alignContent="flex-start">
+        <Grid item xs={12} pl={{ xs: "0px", sm: "20px", md: "25px" }}>
+          <Box sx={infoCardSx}>
+            <Stack spacing={2.5}>
+              {onTrackOrder && (
                 <Stack
                   direction="row"
-                  spacing={1}
-                  width="100%"
-                  marginTop="15px"
+                  alignItems="center"
+                  justifyContent="flex-end"
                 >
-                  <LoadingButton
-                    variant="outlined"
-                    fullWidth
-                    loading={repayOrderLoading}
-                    onClick={handlePayment}
+                  <Button
+                    onClick={onTrackOrder}
+                    sx={{
+                      backgroundColor: (theme) => theme.palette.primary.main,
+                      color: (theme) => theme.palette.whiteContainer.main,
+                      height: "26px",
+                      minWidth: 0,
+                      gap: "6px",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      lineHeight: "14px",
+                      letterSpacing: "-0.02em",
+                      padding: "6px 12px",
+                      borderRadius: "4px",
+                      "&:hover": {
+                        backgroundColor: (theme) => theme.palette.primary.main,
+                      },
+                    }}
                   >
-                    {t("Switch to COD")}
-                  </LoadingButton>
+                    {t("Track Your Order")}
+                  </Button>
+                </Stack>
+              )}
+              <SenderOrReceiverDetails
+                title="Sender Details"
+                image={nodata}
+                name={data?.delivery_address?.contact_person_name}
+                address={data?.delivery_address?.address}
+                phone={data?.delivery_address?.contact_person_number}
+                house={data?.delivery_address?.house}
+                floor={data?.delivery_address?.floor}
+                road={data?.delivery_address?.road}
+                fullWidth
+              />
+              <Box
+                sx={{
+                  width: "100%",
+                  borderTop: `1px solid ${theme.palette.divider}`,
+                }}
+              />
+              <SenderOrReceiverDetails
+                title="Receiver Details"
+                image={nodata}
+                name={data?.receiver_details?.contact_person_name}
+                address={data?.receiver_details?.address}
+                phone={`${data?.receiver_details?.contact_person_number}`}
+                house={data?.receiver_details?.house}
+                floor={data?.receiver_details?.floor}
+                road={data?.receiver_details?.road}
+                fullWidth
+              />
+            </Stack>
+          </Box>
+          <Box sx={infoCardSx}>
+            <CustomStackFullWidth direction="row" spacing={2} overflow="hidden">
+              <Box flexGrow="1" width="0">
+                <Stack flexDirection="row" justifyContent="space-between">
+                  <Stack spacing={0.5}>
+                    <Typography sx={cardSubTitleSx}>{t("Payment")}</Typography>
+                    {trackOrderData?.payment_method ? (
+                      <Typography
+                        sx={{
+                          ...detailTextSx,
+                          textTransform: "capitalize",
+                        }}
+                      >
+                        {t(trackOrderData?.payment_method.replaceAll("_", " "))}
+                      </Typography>
+                    ) : (
+                      <Skeleton width="100px" variant="text" />
+                    )}
+                    <>
+                      {isPaymentFailed() && (
+                        <Typography sx={{ ...detailTextSx, maxWidth: "336px" }}>
+                          {t(
+                            "Your payment was incomplete. Please choose an option below to complete your transaction."
+                          )}
+                        </Typography>
+                      )}
+                    </>
+                  </Stack>
+
+                  {trackOrderData?.payment_method === "offline_payment" && (
+                    <Stack alignItems="flex-end" gap="5px">
+                      <Typography
+                        component="span"
+                        sx={{
+                          textTransform: "capitalize",
+                          marginLeft: "15px",
+                          px: "8px",
+                          py: "2px",
+                          fontSize: "11px",
+                          fontWeight: 700,
+                          borderRadius: "999px",
+                          color: buttonBackgroundColor(),
+                          backgroundColor: alpha(buttonBackgroundColor(), 0.14),
+                          border: `1px solid ${alpha(
+                            buttonBackgroundColor(),
+                            0.3
+                          )}`,
+                        }}
+                      >
+                        {trackOrderData?.offline_payment?.data?.status}
+                      </Typography>
+                      <ExpandMoreIcon
+                        onClick={handleClickOffline}
+                        sx={{
+                          cursor: "pointer",
+                          fontSize: "20px",
+                          color: theme.palette.neutral[500],
+                          transform: openOfflineDetails
+                            ? "rotate(180deg)"
+                            : "none",
+                          transition: "transform 0.2s ease",
+                        }}
+                      />
+                    </Stack>
+                  )}
+                </Stack>
+                {openOfflineDetails &&
+                  trackOrderData?.payment_method === "offline_payment" && (
+                    <OfflineOrderDetails
+                      trackOrderData={trackOrderData}
+                      setOpenOfflineModal={setOpenOfflineModal}
+                      setOpenPaymentMethod={() => {}}
+                      refetchTrackOrder={refetchTrackOrder}
+                    />
+                  )}
+                {trackOrderData?.offline_payment?.data?.status === "denied" && (
+                  <OfflineOrderDenied trackOrderData={trackOrderData} />
+                )}
+                {trackOrderData?.offline_payment?.data?.status === "denied" &&
+                  trackOrderData?.payment_method === "offline_payment" &&
+                  isLoggedIn && (
+                    <Stack
+                      direction="row"
+                      spacing={1}
+                      width="100%"
+                      marginTop="12px"
+                    >
+                      <LoadingButton
+                        variant="outlined"
+                        fullWidth
+                        loading={repayOrderLoading}
+                        onClick={handlePayment}
+                      >
+                        {t("Switch to COD")}
+                      </LoadingButton>
+                      <Button
+                        variant="contained"
+                        fullWidth
+                        onClick={() => setOpenPaymentMethod(true)}
+                      >
+                        {t("Update Payment")}
+                      </Button>
+                    </Stack>
+                  )}
+
+                {openOfflineModal && (
+                  <CustomModal
+                    openModal={openOfflineModal}
+                    handleClose={() => setOpenOfflineModal(false)}
+                  >
+                    <CustomStackFullWidth
+                      direction="row"
+                      alignItems="center"
+                      justifyContent="flex-end"
+                      sx={{ position: "relative" }}
+                    >
+                      <IconButton
+                        onClick={() => setOpenOfflineModal(false)}
+                        sx={{
+                          zIndex: "99",
+                          position: "absolute",
+                          top: 10,
+                          right: 10,
+                          backgroundColor: (theme) =>
+                            theme.palette.neutral[100],
+                          borderRadius: "50%",
+                          [theme.breakpoints.down("md")]: {
+                            top: 10,
+                            right: 5,
+                          },
+                        }}
+                      >
+                        <CloseIcon
+                          sx={{ fontSize: "24px", fontWeight: "500" }}
+                        />
+                      </IconButton>
+                    </CustomStackFullWidth>
+                    <OfflinePaymentEdit
+                      trackOrderData={trackOrderData}
+                      refetchTrackOrder={refetchTrackOrder}
+                      data={data}
+                      setOpenOfflineModal={setOpenOfflineModal}
+                    />
+                  </CustomModal>
+                )}
+              </Box>
+              {isSmall && (
+                <Box
+                  sx={{
+                    width: "1px",
+                    alignSelf: "stretch",
+                    backgroundColor: theme.palette.divider,
+                  }}
+                />
+              )}
+              <Box flexGrow="1" width="0">
+                <Stack spacing={0.5}>
+                  <Typography sx={cardSubTitleSx}>
+                    {t("Charge Pay By")}
+                  </Typography>
+                  {trackOrderData?.payment_method ? (
+                    <Typography
+                      sx={{
+                        ...detailTextSx,
+                        textTransform: "capitalize",
+                      }}
+                    >
+                      {data?.charge_payer}
+                    </Typography>
+                  ) : (
+                    <Skeleton width="100px" variant="text" />
+                  )}
+                </Stack>
+              </Box>
+            </CustomStackFullWidth>
+            {isPaymentFailed() && (
+              <Stack direction="row" spacing={1} width="100%" mt="12px">
+                {isLoggedIn && (
                   <Button
                     variant="contained"
                     fullWidth
                     onClick={() => setOpenPaymentMethod(true)}
                   >
-                    {t("Update Payment")}
+                    {t("Pay Now")}
                   </Button>
-                </Stack>
-              )}
-
-            {openOfflineModal && (
-              <CustomModal
-                openModal={openOfflineModal}
-                handleClose={() => setOpenOfflineModal(false)}
-              >
-                <CustomStackFullWidth
-                  direction="row"
-                  alignItems="center"
-                  justifyContent="flex-end"
-                  sx={{ position: "relative" }}
+                )}
+                <LoadingButton
+                  variant="outlined"
+                  loading={repayOrderLoading}
+                  fullWidth
+                  onClick={handlePayment}
                 >
-                  <IconButton
-                    onClick={() => setOpenOfflineModal(false)}
-                    sx={{
-                      zIndex: "99",
-                      position: "absolute",
-                      top: 10,
-                      right: 10,
-                      backgroundColor: (theme) => theme.palette.neutral[100],
-                      borderRadius: "50%",
-                      [theme.breakpoints.down("md")]: {
-                        top: 10,
-                        right: 5,
-                      },
-                    }}
-                  >
-                    <CloseIcon sx={{ fontSize: "24px", fontWeight: "500" }} />
-                  </IconButton>
-                </CustomStackFullWidth>
-                <OfflinePaymentEdit
-                  trackOrderData={trackOrderData}
-                  refetchTrackOrder={refetchTrackOrder}
-                  data={data}
-                  setOpenOfflineModal={setOpenOfflineModal}
-                />
-              </CustomModal>
+                  {t("Switch to COD")}
+                </LoadingButton>
+              </Stack>
             )}
           </Box>
-          {isSmall && (
-            <Stack
-              sx={{
-                borderLeft: (theme) =>
-                  `2px solid ${alpha(theme.palette.neutral[400], 0.2)}`,
 
-                height: "64px",
-                paddingRight: {
-                  xs: "6px",
-                  xl: "30px",
-                },
-              }}
-            ></Stack>
-          )}
-          <Box flexGrow="1" width="0">
-            <Typography fontSize={{ xs: "14px", md: "16px" }} fontWeight="500">
-              {t("Charge Pay By")}
-            </Typography>
-            {trackOrderData?.payment_method ? (
-              <Typography
-                fontSize={{ xs: "12px", md: "14px" }}
-                fontWeight="400"
-                color={theme.palette.neutral[500]}
-                width={{ xs: "150px", md: "215px" }}
-                lineHeight="25px"
-                textTransform="capitalize"
+          {(trackOrderData?.order_status === "canceled" ||
+            trackOrderData?.order_status === "returned") && (
+            <Stack sx={infoCardSx}>
+              <Stack
+                direction="row"
+                justifyContent="space-between"
+                alignItems="center"
+                padding="8px 12px"
+                backgroundColor={alpha(theme.palette.error.main, 0.1)}
+                borderRadius="8px"
               >
-                {data?.charge_payer}
-              </Typography>
-            ) : (
-              <Skeleton width="100px" variant="text" />
-            )}
-          </Box>
-        </CustomStackFullWidth>
-        {isPaymentFailed() && (
-          <Stack
-            direction="row"
-            spacing={1}
-            width="100%"
-            mt="1rem"
-            maxWidth={{ xs: "100%", md: "300px" }}
-          >
-            {getToken() && (
-              <Button
-                variant="contained"
-                fullWidth
-                onClick={() => setOpenPaymentMethod(true)}
-              >
-                {t("Pay Now")}
-              </Button>
-            )}
-            <LoadingButton
-              variant="outlined"
-              loading={repayOrderLoading}
-              fullWidth
-              onClick={handlePayment}
-            >
-              {t("Switch to COD")}
-            </LoadingButton>
-          </Stack>
-        )}
+                <Typography
+                  fontSize={{ xs: "14px", md: "14px" }}
+                  fontWeight="400"
+                  color={theme.palette.error.main}
+                >
+                  {t("Cancel By")}
+                </Typography>
+                <Typography
+                  fontSize={{
+                    xs: "12px",
+                    md: "14px",
+                    textTransform: "capitalize",
+                  }}
+                  fontWeight="400"
+                  color={theme.palette.neutral[1000]}
+                >
+                  {trackOrderData?.parcel_cancellation?.cancel_by?.replaceAll("_", " ") ?? ""}
+                </Typography>
+              </Stack>
+              {(() => {
+                let reasonData = trackOrderData?.parcel_cancellation?.reason;
+                let reasons = [];
+                // 🧠 Handle multiple possible formats
+                if (Array.isArray(reasonData)) {
+                  // Already an array
+                  reasons = reasonData;
+                } else if (typeof reasonData === "string") {
+                  try {
+                    const parsed = JSON.parse(reasonData);
 
-        {(trackOrderData?.order_status === "canceled" ||
-          trackOrderData?.order_status === "returned") && (
-          <Stack
-            sx={{
-              padding: ".7rem",
-              border: "1px solid #E5E7EB",
-              borderRadius: "10px",
-              marginTop: "1rem",
-            }}
-          >
-            <Stack
-              direction="row"
-              justifyContent="space-between"
-              alignItems="center"
-              padding=".5rem"
-              backgroundColor={alpha(theme.palette.error.light, 0.2)}
-              borderRadius="5px"
-            >
-              <Typography
-                fontSize={{ xs: "14px", md: "14px" }}
-                fontWeight="400"
-                color={theme.palette.error.main}
-              >
-                {t("Cancel By")}
-              </Typography>
-              <Typography
-                fontSize={{
-                  xs: "12px",
-                  md: "14px",
-                  textTransform: "capitalize",
-                }}
-                fontWeight="400"
-                color={theme.palette.neutral[1000]}
-              >
-                {trackOrderData?.parcel_cancellation?.cancel_by?.replaceAll("_", " ") ?? ""}
-              </Typography>
-            </Stack>
-            {(() => {
-              let reasonData = trackOrderData?.parcel_cancellation?.reason;
-              let reasons = [];
-              // 🧠 Handle multiple possible formats
-              if (Array.isArray(reasonData)) {
-                // Already an array
-                reasons = reasonData;
-              } else if (typeof reasonData === "string") {
-                try {
-                  const parsed = JSON.parse(reasonData);
-
-                  if (Array.isArray(parsed)) {
-                    // If it’s a JSON array string like '["Late Delivery"]'
-                    reasons = parsed;
-                  } else if (
-                    reasonData.trim() !== "[]" &&
-                    reasonData.trim() !== ""
-                  ) {
-                    // If it’s just plain text string like "Late delivery"
-                    reasons = [reasonData.replace(/[\[\]"]/g, "").trim()];
-                  }
-                } catch {
-                  // 🧩 If JSON.parse fails (invalid JSON), handle as plain string
-                  if (reasonData.trim() !== "") {
-                    reasons = [reasonData.replace(/[\[\]"]/g, "").trim()];
+                    if (Array.isArray(parsed)) {
+                      // If it’s a JSON array string like '["Late Delivery"]'
+                      reasons = parsed;
+                    } else if (
+                      reasonData.trim() !== "[]" &&
+                      reasonData.trim() !== ""
+                    ) {
+                      // If it’s just plain text string like "Late delivery"
+                      reasons = [reasonData.replace(/[\[\]"]/g, "").trim()];
+                    }
+                  } catch {
+                    // 🧩 If JSON.parse fails (invalid JSON), handle as plain string
+                    if (reasonData.trim() !== "") {
+                      reasons = [reasonData.replace(/[\[\]"]/g, "").trim()];
+                    }
                   }
                 }
-              }
 
-              // 🛑 Nothing to show — return null
-              if (!reasons || reasons.length === 0) return null;
+                // 🛑 Nothing to show — return null
+                if (!reasons || reasons.length === 0) return null;
 
-              // ✅ Render section if reason exists
-              return (
-                <>
+                // ✅ Render section if reason exists
+                return (
+                  <>
+                    <Typography
+                      mt=".5rem"
+                      mb=".5rem"
+                      fontSize={{ xs: "12px", md: "14px" }}
+                      fontWeight="500"
+                      color={theme.palette.neutral[1000]}
+                    >
+                      {t("Cancellation Reason")}
+                    </Typography>
+
+                    <Stack spacing={0.5}>
+                      {reasons.map((reason, index) => (
+                        <Typography
+                          key={index}
+                          fontSize={{ xs: "12px", md: "14px" }}
+                          fontWeight="400"
+                          color={theme.palette.neutral[1000]}
+                        >
+                          • {reason}
+                        </Typography>
+                      ))}
+                    </Stack>
+                  </>
+                );
+              })()}
+
+              {trackOrderData?.parcel_cancellation?.note && (
+                <Stack mt=".5rem">
                   <Typography
                     mt=".5rem"
                     mb=".5rem"
@@ -449,97 +533,48 @@ const ParcelOrderSummery = ({
                     fontWeight="500"
                     color={theme.palette.neutral[1000]}
                   >
-                    {t("Cancellation Reason")}
+                    {t("Comments")}
                   </Typography>
-
-                  <Stack spacing={0.5}>
-                    {reasons.map((reason, index) => (
-                      <Typography
-                        key={index}
-                        fontSize={{ xs: "12px", md: "14px" }}
-                        fontWeight="400"
-                        color={theme.palette.neutral[1000]}
-                      >
-                        • {reason}
-                      </Typography>
-                    ))}
-                  </Stack>
-                </>
-              );
-            })()}
-
-            {trackOrderData?.parcel_cancellation?.note && (
-              <Stack mt=".5rem">
-                <Typography
-                  mt=".5rem"
-                  mb=".5rem"
-                  fontSize={{ xs: "12px", md: "14px" }}
-                  fontWeight="500"
-                  color={theme.palette.neutral[1000]}
-                >
-                  {t("Comments")}
-                </Typography>
-                <Typography>
-                  {trackOrderData?.parcel_cancellation?.note}
-                </Typography>
-              </Stack>
-            )}
-          </Stack>
-        )}
-        {trackOrderData?.delivery_instruction?.trim() && (
-          <Stack spacing={1} pt={{ xs: "0px", md: "20px" }}>
-            <Typography fontSize={{ xs: "14px", md: "16px" }} fontWeight="500">
-              {t("Instructions")}
-            </Typography>
-            <Stack
-              padding={{ xs: "10px", sm: "15px", md: "20px" }}
-              borderRadius="10px"
-              backgroundColor={theme.palette.background.default}
-            >
+                  <Typography>
+                    {trackOrderData?.parcel_cancellation?.note}
+                  </Typography>
+                </Stack>
+              )}
+            </Stack>
+          )}
+          {trackOrderData?.delivery_instruction?.trim() && (
+            <Box sx={noteCardSx}>
+              <Typography sx={{ ...sectionTitleSx, mb: 1.5 }}>
+                {t("Instructions")}
+              </Typography>
               <Typography
-                fontSize={{ xs: "12px", md: "14px" }}
-                fontWeight="400"
-                color={theme.palette.neutral[500]}
-                lineHeight="25px"
-                textTransform="capitalize"
+                sx={{ ...detailTextSx, textTransform: "capitalize" }}
               >
                 {trackOrderData.delivery_instruction.trim()}
               </Typography>
-            </Stack>
-          </Stack>
-        )}
-        {!trackOrderData?.delivery_instruction?.trim() &&
-          trackOrderData?.order_note?.trim() && (
-          <Stack spacing={1} pt={{ xs: "10px", md: "20px" }}>
-            <Typography fontSize={{ xs: "14px", md: "16px" }} fontWeight="500">
-              {t("Order Note")}
-            </Typography>
-            <Stack
-              padding={{ xs: "10px", sm: "15px", md: "20px" }}
-              borderRadius="10px"
-              backgroundColor={theme.palette.background.default}
-            >
-              <Typography
-                fontSize={{ xs: "12px", md: "14px" }}
-                fontWeight="400"
-                color={theme.palette.neutral[500]}
-                lineHeight="25px"
-              >
-                {trackOrderData.order_note.trim()}
-              </Typography>
-            </Stack>
-          </Stack>
-        )}
+            </Box>
+          )}
+          {!trackOrderData?.delivery_instruction?.trim() &&
+            trackOrderData?.order_note?.trim() && (
+              <Box sx={noteCardSx}>
+                <Typography sx={{ ...sectionTitleSx, mb: 1.5 }}>
+                  {t("Order Note")}
+                </Typography>
+                <Typography sx={detailTextSx}>
+                  {trackOrderData.order_note.trim()}
+                </Typography>
+              </Box>
+            )}
+        </Grid>
       </Grid>
-      <Grid
-        item
-        md={3.9}
-        xs={12}
-        paddingLeft={{ xs: "0px", md: "26px" }}
-        paddingBottom={{ xs: "24px", md: "0px" }}
-      >
+      <Grid item xs={12} md={4} pl={{ xs: "0px", sm: "15px", md: "24px" }}>
         {data ? (
           <>
+            <OrderSidebarDeliveryManCard
+              deliveryManData={data?.delivery_man}
+              t={t}
+              allowChatWithoutStore
+            />
             {(trackOrderData?.order_status === "canceled" ||
               trackOrderData?.order_status === "returned") &&
               trackOrderData?.parcel_cancellation?.before_pickup === 0 &&
@@ -551,20 +586,16 @@ const ParcelOrderSummery = ({
                   spacing={2}
                   sx={{
                     backgroundColor: alpha(theme.palette.error.main, 0.1),
-                    borderRadius: "10px",
-                    padding: "8px",
-                    mb: "10px",
+                    borderRadius: "8px",
+                    padding: "12px 20px",
+                    mb: sectionGap,
                   }}
                 >
-                  <Typography
-                    fontSize={{ xs: "12px", md: "14px" }}
-                    fontWeight="400"
-                    color={theme.palette.neutral[1000]}
-                  >
+                  <Typography sx={rowLabelSx(theme)}>
                     {t("You will  pay return fee")}
                   </Typography>
                   {data ? (
-                    <Typography fontWeight="600">
+                    <Typography sx={{ ...rowValueSx(theme), fontWeight: 600 }}>
                       {data &&
                         getAmountWithSign(
                           trackOrderData?.parcel_cancellation?.return_fee
@@ -575,41 +606,62 @@ const ParcelOrderSummery = ({
                   )}
                 </CustomStackFullWidth>
               )}
-            <ParcelOrderSummaryBox alignItems="center" spacing={2.5}>
-              <ParcelCategoryImageFrame>
-                <CustomImageContainer
-                  width="100%"
-                  height="100%"
-                  src={data?.parcel_category?.image_full_url}
-                  alt={data?.parcel_category?.name}
-                  objectfit="contain"
-                />
-              </ParcelCategoryImageFrame>
-              <Stack alignItems="center" textAlign="center" spacing={0.75}>
-                <Typography fontSize="18px" fontWeight="700">
-                  {data?.parcel_category?.name}
-                </Typography>
-                {data?.parcel_category?.description && (
+            <ParcelOrderSummaryBox spacing={1.5}>
+              <Stack
+                direction="row"
+                alignItems="center"
+                spacing={1.5}
+                width="100%"
+              >
+                <ParcelCategoryImageFrame>
+                  <CustomImageContainer
+                    width="100%"
+                    height="100%"
+                    src={data?.parcel_category?.image_full_url}
+                    alt={data?.parcel_category?.name}
+                    objectfit="contain"
+                  />
+                </ParcelCategoryImageFrame>
+                <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
                   <Typography
-                    fontSize="13px"
-                    color={theme.palette.neutral[400]}
+                    sx={{
+                      fontSize: "16px",
+                      fontWeight: 700,
+                      lineHeight: 1.1,
+                      letterSpacing: "-0.48px",
+                      color: theme.palette.neutral[1050],
+                      overflowWrap: "anywhere",
+                    }}
                   >
-                    {data?.parcel_category?.description}
+                    {data?.parcel_category?.name}
                   </Typography>
-                )}
-                {orderParcelInformation && (
-                  <ParcelInfoBadge sx={{ mt: "4px" }}>
-                    {orderParcelInformation}
-                  </ParcelInfoBadge>
-                )}
+                  {data?.parcel_category?.description && (
+                    <Typography
+                      sx={{
+                        ...detailTextSx,
+                        fontSize: "14px",
+                        lineHeight: 1.2,
+                        letterSpacing: "-0.42px",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {data?.parcel_category?.description}
+                    </Typography>
+                  )}
+                </Stack>
               </Stack>
-              <Stack width="100%" spacing={1.25}>
-                <Typography
-                  fontSize="16px"
-                  fontWeight="600"
-                  textTransform="capitalize"
-                  textAlign="left"
-                >
+              {orderParcelInformation && (
+                <ParcelInfoBadge>{orderParcelInformation}</ParcelInfoBadge>
+              )}
+              <Stack
+                width="100%"
+                spacing={1.5}
+                sx={{
+                  borderTop: `1px solid ${theme.palette.divider}`,
+                  pt: 1.5,
+                }}
+              >
+                <Typography sx={{ ...sectionTitleSx, mb: 0.5 }}>
                   {t("Summary")}
                 </Typography>
                 {(data?.delivery_charge !== null ||
@@ -620,10 +672,7 @@ const ParcelOrderSummery = ({
                     justifyContent="space-between"
                     spacing={2}
                   >
-                    <Typography
-                      fontSize="14px"
-                      color={theme.palette.neutral[400]}
-                    >
+                    <Typography sx={rowLabelSx(theme)}>
                       {t("Delivery Fee")}
                     </Typography>
                     {data ? (
@@ -642,26 +691,27 @@ const ParcelOrderSummery = ({
                           <Stack
                             direction="row"
                             alignItems="center"
-                            spacing={0.75}
+                            spacing={0.5}
                           >
                             {hasProReduction && (
                               <Typography
                                 fontSize="13px"
                                 sx={{
-                                  color: theme.palette.neutral[400],
+                                  textDecoration: "line-through",
+                                  color: theme.palette.text.disabled,
                                 }}
                               >
                                 {getAmountWithSign(original)}
                               </Typography>
                             )}
                             <Typography
-                              fontSize="14px"
-                              fontWeight={hasProReduction ? 600 : 400}
-                              color={
-                                hasProReduction
-                                  ? theme.palette.primary.main
-                                  : theme.palette.neutral[400]
-                              }
+                              sx={{
+                                ...rowValueSx(theme),
+                                ...(hasProReduction && {
+                                  fontWeight: 600,
+                                  color: theme.palette.primary.main,
+                                }),
+                              }}
                             >
                               {getAmountWithSign(data?.delivery_charge)}
                             </Typography>
@@ -688,6 +738,17 @@ const ParcelOrderSummery = ({
                       sx={{ minWidth: 0, flex: 1 }}
                     >
                       <Typography
+                        sx={{
+                          ...rowLabelSx(theme),
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          minWidth: 0,
+                        }}
+                      >
+                        {t("Delivery Fee Discount")}
+                      </Typography>
+                      <Typography
                         component="span"
                         sx={{
                           flexShrink: 0,
@@ -705,24 +766,13 @@ const ParcelOrderSummery = ({
                       >
                         {t("Pro")}
                       </Typography>
-                      <Typography
-                        fontSize="14px"
-                        color={theme.palette.neutral[400]}
-                        sx={{
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          minWidth: 0,
-                        }}
-                      >
-                        {t("Delivery Fee Discount")}
-                      </Typography>
                     </Stack>
                     <Typography
-                      fontSize="14px"
-                      fontWeight={600}
-                      color={theme.palette.success.main}
-                      sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
+                      sx={{
+                        ...rowValueSx(theme),
+                        flexShrink: 0,
+                        whiteSpace: "nowrap",
+                      }}
                     >
                       {`(-) ${getAmountWithSign(
                         data?.delivery_fee_reduction_amount
@@ -737,17 +787,11 @@ const ParcelOrderSummery = ({
                     justifyContent="space-between"
                     spacing={2}
                   >
-                    <Typography
-                      fontSize="14px"
-                      color={theme.palette.neutral[400]}
-                    >
+                    <Typography sx={rowLabelSx(theme)}>
                       {t("Referral Discount")}
                     </Typography>
                     {data ? (
-                      <Typography
-                        fontSize="14px"
-                        color={theme.palette.neutral[400]}
-                      >
+                      <Typography sx={rowValueSx(theme)}>
                         -
                         {data &&
                           getAmountWithSign(trackOrderData?.ref_bonus_amount)}
@@ -765,17 +809,9 @@ const ParcelOrderSummery = ({
                     justifyContent="space-between"
                     spacing={2}
                   >
-                    <Typography
-                      fontSize="14px"
-                      color={theme.palette.neutral[400]}
-                    >
-                      {t("VAT/TAX")}
-                    </Typography>
+                    <Typography sx={rowLabelSx(theme)}>{t("VAT/TAX")}</Typography>
                     {data ? (
-                      <Typography
-                        fontSize="14px"
-                        color={theme.palette.neutral[400]}
-                      >
+                      <Typography sx={rowValueSx(theme)}>
                         {data && getAmountWithSign(data?.total_tax_amount)}
                       </Typography>
                     ) : (
@@ -791,17 +827,11 @@ const ParcelOrderSummery = ({
                     justifyContent="space-between"
                     spacing={2}
                   >
-                    <Typography
-                      fontSize="14px"
-                      color={theme.palette.neutral[400]}
-                    >
+                    <Typography sx={rowLabelSx(theme)}>
                       {t("Delivery Man Tips")}
                     </Typography>
                     {data ? (
-                      <Typography
-                        fontSize="14px"
-                        color={theme.palette.neutral[400]}
-                      >
+                      <Typography sx={rowValueSx(theme)}>
                         {data && getAmountWithSign(data?.dm_tips)}
                       </Typography>
                     ) : (
@@ -817,17 +847,11 @@ const ParcelOrderSummery = ({
                     justifyContent="space-between"
                     spacing={2}
                   >
-                    <Typography
-                      fontSize="14px"
-                      color={theme.palette.neutral[400]}
-                    >
+                    <Typography sx={rowLabelSx(theme)}>
                       {t("Additional Charge")}
                     </Typography>
                     {data ? (
-                      <Typography
-                        fontSize="14px"
-                        color={theme.palette.neutral[400]}
-                      >
+                      <Typography sx={rowValueSx(theme)}>
                         {data && getAmountWithSign(data?.additional_charge)}
                       </Typography>
                     ) : (
@@ -835,44 +859,41 @@ const ParcelOrderSummery = ({
                     )}
                   </CustomStackFullWidth>
                 ) : null}
-                <Stack
-                  width="100%"
+                <Box
                   sx={{
-                    marginBottom: "12px",
-                    mt: "16px",
-                    borderBottom: (theme) =>
-                      `1px solid ${alpha(theme.palette.neutral[400], 0.25)}`,
+                    borderTop: `1px solid ${theme.palette.divider}`,
+                    pt: 1.5,
                   }}
-                ></Stack>
-                <CustomStackFullWidth
-                  direction="row"
-                  alignItems="center"
-                  justifyContent="space-between"
-                  spacing={2}
                 >
-                  <Typography component="span" fontWeight="600" fontSize="15px">
-                    {t("Total Amount")}
-                    {data?.tax_status === "included" ? (
-                      <Typography
-                        sx={{ marginInlineStart: "5px" }}
-                        component="span"
-                        fontWeight="400"
-                        color={theme.palette.neutral[400]}
-                        fontSize="12px"
-                        ml={1}
-                      >
-                        {t("(Vat/Tax incl.)")}
-                      </Typography>
-                    ) : null}
-                  </Typography>
-                  {data ? (
-                    <Typography fontWeight="700" fontSize="17px">
-                      {data && getAmountWithSign(data?.order_amount)}
+                  <CustomStackFullWidth
+                    direction="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    spacing={2}
+                  >
+                    <Typography component="span" sx={rowLabelSx(theme, true)}>
+                      {t("Total Amount")}
+                      {data?.tax_status === "included" ? (
+                        <Typography
+                          component="span"
+                          ml="4px"
+                          fontSize="12px"
+                          fontWeight="normal"
+                          color={theme.palette.customColor.textSecondary}
+                        >
+                          {t("(Vat/Tax incl.)")}
+                        </Typography>
+                      ) : null}
                     </Typography>
-                  ) : (
-                    <Skeleton width="100px" variant="text" />
-                  )}
-                </CustomStackFullWidth>
+                    {data ? (
+                      <Typography sx={rowValueSx(theme, true)}>
+                        {data && getAmountWithSign(data?.order_amount)}
+                      </Typography>
+                    ) : (
+                      <Skeleton width="100px" variant="text" />
+                    )}
+                  </CustomStackFullWidth>
+                </Box>
                 {(trackOrderData?.order_status === "canceled" ||
                   trackOrderData?.order_status === "returned") &&
                 trackOrderData?.parcel_cancellation?.before_pickup === 0 &&
@@ -883,28 +904,14 @@ const ParcelOrderSummery = ({
                     justifyContent="space-between"
                     spacing={2}
                   >
-                    <Typography
-                      fontSize="14px"
-                      color={theme.palette.neutral[400]}
-                      component="span"
-                    >
+                    <Typography component="span" sx={rowLabelSx(theme)}>
                       {t("Return fee")}
                       <Typography
-                        fontSize="12px"
-                        borderRadius="5px"
-                        padding="4px 6px"
                         component="span"
-                        ml={1}
-                        color={
+                        sx={getReturnFeeTagSx(
+                          theme,
                           trackOrderData?.order_status === "returned"
-                            ? theme.palette.primary.main
-                            : theme.palette.error.main
-                        }
-                        backgroundColor={
-                          trackOrderData?.order_status === "returned"
-                            ? alpha(theme.palette.primary.main, 0.2)
-                            : alpha(theme.palette.error.light, 0.2)
-                        }
+                        )}
                       >
                         {trackOrderData?.order_status === "returned"
                           ? t("Paid")
@@ -912,10 +919,7 @@ const ParcelOrderSummery = ({
                       </Typography>
                     </Typography>
                     {data ? (
-                      <Typography
-                        fontSize="14px"
-                        color={theme.palette.neutral[400]}
-                      >
+                      <Typography sx={rowValueSx(theme)}>
                         {data &&
                           getAmountWithSign(
                             trackOrderData?.parcel_cancellation?.return_fee
@@ -929,15 +933,12 @@ const ParcelOrderSummery = ({
                 {trackOrderData?.order_status === "returned" &&
                   trackOrderData?.parcel_cancellation?.before_pickup === 0 &&
                   trackOrderData?.parcel_cancellation?.return_fee > 0 && (
-                    <Stack
-                      width="100%"
+                    <Box
                       sx={{
-                        marginBottom: "10px",
-                        mt: "20px",
-                        borderBottom: (theme) =>
-                          `1px dotted ${theme.palette.neutral[400]}`,
+                        width: "100%",
+                        borderTop: `1px solid ${theme.palette.divider}`,
                       }}
-                    ></Stack>
+                    />
                   )}
 
                 {trackOrderData?.order_status === "returned" &&
@@ -949,33 +950,23 @@ const ParcelOrderSummery = ({
                     justifyContent="space-between"
                     spacing={2}
                   >
-                    <Typography component="span" fontWeight="500">
+                    <Typography component="span" sx={rowLabelSx(theme, true)}>
                       {t("Grand Total Amount")}
 
                       {trackOrderData?.order_status === "returned" && (
                         <Typography
-                          fontSize="12px"
-                          borderRadius="5px"
-                          padding="4px 6px"
                           component="span"
-                          ml={1}
-                          color={
+                          sx={getReturnFeeTagSx(
+                            theme,
                             trackOrderData?.order_status === "returned"
-                              ? theme.palette.primary.main
-                              : theme.palette.error.main
-                          }
-                          backgroundColor={
-                            trackOrderData?.order_status === "returned"
-                              ? alpha(theme.palette.primary.main, 0.2)
-                              : alpha(theme.palette.error.light, 0.2)
-                          }
+                          )}
                         >
                           {t("Paid")}
                         </Typography>
                       )}
                     </Typography>
                     {data ? (
-                      <Typography fontWeight="600">
+                      <Typography sx={rowValueSx(theme, true)}>
                         {data &&
                           getAmountWithSign(
                             data?.order_amount +
@@ -989,7 +980,7 @@ const ParcelOrderSummery = ({
                 ) : null}
               </Stack>
             </ParcelOrderSummaryBox>
-            <Box mt="12px">
+            <Box mt={sectionGap}>
               <OrderActionActions
                 trackData={trackOrderData}
                 data={data}
@@ -1004,12 +995,12 @@ const ParcelOrderSummery = ({
         ) : (
           <SummeryShimmer />
         )}
-        {getToken() && (
+        {isLoggedIn && (
           <Stack
             direction="row"
             spacing={1}
             justifyContent="center"
-            mt="1.4rem"
+            mt={sectionGap}
             alignItems="center"
           >
             <CustomImageContainer

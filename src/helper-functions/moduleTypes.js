@@ -8,3 +8,13 @@ export const ModuleTypes = {
   RIDE: "ride-share",
   SERVICE: "service",
 };
+
+export const INTEREST_SELECTION_MODULE_TYPES = [
+  ModuleTypes.GROCERY,
+  ModuleTypes.PHARMACY,
+  ModuleTypes.ECOMMERCE,
+  ModuleTypes.FOOD,
+];
+
+export const isInterestSelectionModule = (moduleType) =>
+  INTEREST_SELECTION_MODULE_TYPES.includes(moduleType);

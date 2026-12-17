@@ -4,15 +4,17 @@ import {
   Grid,
   Stack,
   styled,
-  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
+import { CustomTextFieldStyle as TextField } from "../../form-fields/CustomTextField.style";
 import { useFormik } from "formik";
 import ValidationSechemaProfile from "./Validation";
 import IconButton from "@mui/material/IconButton";
 import toast from "react-hot-toast";
 import { useDeleteProfile } from "api-manage/hooks/react-query/profile/useDeleteProfile";
+import { regenerateSessionUuid } from "helper-functions/sessionUuid";
+import { resetCheckoutKey } from "helper-functions/checkoutKey";
 import { useRouter } from "next/router";
 import ImageUploaderWithPreview from "../../single-file-uploader-with-preview/ImageUploaderWithPreview";
 import useUpdateProfile from "../../../api-manage/hooks/react-query/profile/useUpdateProfile";
@@ -66,7 +68,9 @@ export const convertValuesToFormData = (values, resData, verificationId) => {
         : phone ?? resData?.phone
     );
     formData.append("email", email ?? resData?.email);
-    formData.append("image", image ?? resData?.image ?? resData?.image);
+    if (image instanceof File || image instanceof Blob) {
+      formData.append("image", image);
+    }
     formData.append("button_type", button_type ?? resData?.button_type);
     formData.append("otp", reset_token ? reset_token : null);
     formData.append(
@@ -82,7 +86,9 @@ export const convertValuesToFormData = (values, resData, verificationId) => {
     formData.append("name", name ?? resData?.name);
     formData.append("phone", phone ?? resData?.phone);
     formData.append("email", email ?? resData?.email);
-    formData.append("image", image ?? resData?.image ?? resData?.image);
+    if (image instanceof File || image instanceof Blob) {
+      formData.append("image", image);
+    }
     if (button_type) {
       formData.append("button_type", button_type);
     } else if (resData?.button_type) {
@@ -252,6 +258,8 @@ const BasicInformationForm = ({
       toast.error(res?.errors?.[0]?.message);
     } else {
       localStorage.removeItem("token");
+      regenerateSessionUuid();
+      resetCheckoutKey();
       toast.success(t("Account has been deleted"));
       dispatch(setUser(null));
       router.push("/", undefined, { shallow: true });
@@ -410,7 +418,9 @@ const BasicInformationForm = ({
                 sx={{
                   position: "absolute",
                   right: "10px",
-                  top: "12px",
+                  bottom: 0,
+                  height: "44px",
+                  justifyContent: "center",
                 }}
               >
                 <>
@@ -487,7 +497,9 @@ const BasicInformationForm = ({
                 sx={{
                   position: "absolute",
                   right: "10px",
-                  top: "12px",
+                  bottom: 0,
+                  height: "44px",
+                  justifyContent: "center",
                 }}
               >
                 {data?.is_phone_verified === 1 ? (

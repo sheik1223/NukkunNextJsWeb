@@ -6,28 +6,19 @@ import SEO from "../../src/components/seo"
 import StoreRegistration from "../../src/components/store-resgistration";
 import { NoSsr } from "@mui/material";
 import { useDispatch, useSelector } from "react-redux";
-import { useGetConfigData } from "../../src/api-manage/hooks/useGetConfigData";
 import { setConfigData } from "../../src/redux/slices/configData";
 import { getCommonServerSideProps } from "utils/serverSidePropsHelper";
 import { processMetadata } from "utils/fetchPageMetaData";
 
-const Index = ({metaData}) => {
-  
+const Index = ({ metaData, configData }) => {
+
   const dispatch = useDispatch();
-  const { landingPageData, configData } = useSelector(
-    (state) => state.configData
-  );
-  const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
+  const { landingPageData } = useSelector((state) => state.configData);
   useEffect(() => {
-    if (!configData) {
-      configRefetch();
+    if (configData) {
+      dispatch(setConfigData(configData));
     }
-  }, [configData]);
-  useEffect(() => {
-    if (dataConfig) {
-      dispatch(setConfigData(dataConfig));
-    }
-  }, [dataConfig]);
+  }, [configData, dispatch]);
   const metadata = processMetadata(metaData, {
     title: metaData?.title ||`Store Registration - ${configData?.business_name}`,
     description: metaData?.description || '',

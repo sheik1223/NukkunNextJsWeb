@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from "react";
 import CustomContainer from "components/container";
 import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
-import { NoSsr, Typography, useMediaQuery } from "@mui/material";
-import { t } from "i18next";
-import StoreStepper from "components/store-resgistration/StoreStepper";
-import StoreRegistrationForm from "components/store-resgistration/StoreRegistrationForm";
+import { NoSsr } from "@mui/material";
+import VendorApplicationForm from "components/store-resgistration/VendorApplicationForm";
 import BusinessPlan from "components/store-resgistration/BusinessPlan";
 import FormSubmitButton from "components/profile/FormSubmitButton";
 import { useDispatch, useSelector } from "react-redux";
@@ -16,18 +14,17 @@ import { useRouter } from "next/router";
 import SuccessStoreRegistration from "components/store-resgistration/SuccessStoreRegistration";
 import { setActiveStep, setAllData, setInZone } from "redux/slices/storeRegistrationData";
 import useScrollToTop from "api-manage/hooks/custom-hooks/useScrollToTop";
-import { useTheme } from "@mui/styles";
 
 const StoreRegistration = () => {
   useScrollToTop();
-  const theme = useTheme();
   const dispatch = useDispatch();
   const router = useRouter();
   const [resData, setResData] = useState({});
-  const isSmallSize = useMediaQuery(theme.breakpoints.down("md"));
   const { flag, active, plan, package: pa } = router.query;
 
   const { allData, activeStep } = useSelector((state) => state.storeRegData);
+  const isRehydrated = useSelector((state) => state._persist?.rehydrated);
+  const isFirstStep = !activeStep;
   const [formValues, setFormValues] = useState({});
   const { mutate, isLoading: regIsloading } = usePostStoreRegistration();
   const { mutate: businessMutate, isLoading } = usePostBusiness();
@@ -108,13 +105,13 @@ const StoreRegistration = () => {
     if (active === "active") {
       dispatch(setActiveStep(0));
     }
-  }, [active]);
+  }, [active, isRehydrated]);
 
   const handleActiveStep = () => {
-    if (activeStep === 0) {
+    if (isFirstStep) {
       return (
-        <StoreRegistrationForm
-          setActiveStep={setActiveStep}
+        <VendorApplicationForm
+          setActiveStep={(step) => dispatch(setActiveStep(step))}
           setFormValues={setFormValues}
         />
       );
@@ -146,10 +143,6 @@ const StoreRegistration = () => {
     <NoSsr>
       <CustomContainer>
         <CustomStackFullWidth justify="center" mt={{ xs: "1rem", md: "1rem" }}>
-          <Typography fontSize={isSmallSize ? "18px" : "36px"} fontWeight="700" textAlign="center">
-            {t("Vendor Application")}
-          </Typography>
-          <StoreStepper flag={flag} activeStep={activeStep} />
           {handleActiveStep()}
         </CustomStackFullWidth>
       </CustomContainer>

@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { memo, useCallback, useEffect } from "react";
 import {
   Box,
   CircularProgress,
@@ -17,6 +17,7 @@ import SearchResultStoreCard from "components/cards/newCard/SearchResultStoreCar
 import ProductCardSimmer from "components/Shimmer/ProductCardSimmer";
 import NewStoreCardSkeleton from "components/Shimmer/NewStoreCardSkeleton";
 import CustomPageBreadCrumb from "components/common/CustomPageBreadCrumb";
+import EmptyTabResult from "components/common/EmptyTabResult";
 
 // NewProductCard/SearchResultStoreCard both have their own self-governed
 // width, so slides size to the card's real content width via "auto" rather
@@ -32,43 +33,12 @@ const TAB_ITEMS = "items";
 const TAB_STORES = "stores";
 
 // ─── Empty state ───────────────────────────────────────────────────────────
-const SearchEmptyState = ({ label, large = false }) => {
-  const { t } = useTranslation();
-  return (
-    <Stack
-      alignItems="center"
-      justifyContent="center"
-      spacing={0.5}
-      sx={{ py: { xs: 1.5, md: 2.5 }, width: "100%" }}
-    >
-      <Box
-        component="img"
-        src="/static/nodata.png"
-        alt=""
-        sx={{
-          width: large ? { xs: 56, md: 72 } : { xs: 32, md: 44 },
-          height: large ? { xs: 56, md: 72 } : { xs: 32, md: 44 },
-          objectFit: "contain",
-          opacity: 0.5,
-        }}
-      />
-      <Typography
-        sx={{
-          fontSize: { xs: "11px", md: "12px" },
-          fontWeight: 400,
-          color: "neutral.500",
-          textAlign: "center",
-          lineHeight: 1.4,
-        }}
-      >
-        {t(label)}
-      </Typography>
-    </Stack>
-  );
-};
+const SearchEmptyState = ({ label, large = false }) => (
+  <EmptyTabResult description={label} card={large} />
+);
 
 // ─── Filter pill ───────────────────────────────────────────────────────────
-const FilterPill = ({ label, active, onClick }) => (
+const FilterPill = memo(({ label, active, onClick }) => (
   <Box
     onClick={onClick}
     sx={{
@@ -99,10 +69,10 @@ const FilterPill = ({ label, active, onClick }) => (
       {label}
     </Typography>
   </Box>
-);
+));
 
 // ─── Section title ─────────────────────────────────────────────────────────
-const SectionTitle = ({ children }) => (
+const SectionTitle = memo(({ children }) => (
   <Typography
     sx={{
       fontSize: { xs: "18px", md: "24px" },
@@ -114,10 +84,10 @@ const SectionTitle = ({ children }) => (
   >
     {children}
   </Typography>
-);
+));
 
 // ─── All-tab view (sliders only) ───────────────────────────────────────────
-const AllResult = ({
+const AllResult = memo(({
   items,
   stores,
   itemsLabel,
@@ -128,6 +98,7 @@ const AllResult = ({
   showStores,
   theme,
   t,
+  emptyDescription,
 }) => {
   const isSmall = useMediaQuery(theme.breakpoints.down("md"));
 
@@ -138,7 +109,7 @@ const AllResult = ({
     stores.length === 0;
 
   if (bothEmpty) {
-    return <SearchEmptyState label="No results found" large />;
+    return <SearchEmptyState label={emptyDescription} large />;
   }
 
   return (
@@ -189,11 +160,11 @@ const AllResult = ({
             sx={{
               pb: { xs: "8px", md: 0 },
               pl: { xs: "20px", md: 0 },
-              pr: { xs: 0, md: 0 },
+              pr: { xs: "20px", md: 0 },
             }}
           >
             <SectionTitle>{itemsLabel}</SectionTitle>
-            <SearchEmptyState label="No results found" />
+            <SearchEmptyState label={emptyDescription} large />
           </Stack>
         ))}
 
@@ -243,19 +214,19 @@ const AllResult = ({
             sx={{
               pb: { xs: "8px", md: 0 },
               pl: { xs: "20px", md: 0 },
-              pr: { xs: 0, md: 0 },
+              pr: { xs: "20px", md: 0 },
             }}
           >
             <SectionTitle>{storesLabel}</SectionTitle>
-            <SearchEmptyState label="No results found" />
+            <SearchEmptyState label={emptyDescription} large />
           </Stack>
         ))}
     </>
   );
-};
+});
 
 // ─── Items tab (infinite scroll grid) ──────────────────────────────────────
-const ItemsResult = ({
+const ItemsResult = memo(({
   items,
   itemsLabel,
   itemsLoading,
@@ -264,6 +235,7 @@ const ItemsResult = ({
   fetchMoreItems,
   theme,
   t,
+  emptyDescription,
 }) => {
   const isSmall = useMediaQuery(theme.breakpoints.down("md"));
   const { ref, inView } = useInView({ rootMargin: "0px 0px 50% 0px" });
@@ -281,7 +253,7 @@ const ItemsResult = ({
     >
       <SectionTitle>{itemsLabel}</SectionTitle>
       {!itemsLoading && items.length === 0 ? (
-        <SearchEmptyState label="No results found" />
+        <SearchEmptyState label={emptyDescription} large />
       ) : (
         <Box sx={{ overflow: "hidden" }}>
           <Grid container spacing={{ xs: 2, sm: 3, md: 3 }}>
@@ -311,10 +283,10 @@ const ItemsResult = ({
       )}
     </Stack>
   );
-};
+});
 
 // ─── Stores tab (infinite scroll grid) ─────────────────────────────────────
-const StoresResult = ({
+const StoresResult = memo(({
   stores,
   storesLabel,
   storesLoading,
@@ -322,6 +294,7 @@ const StoresResult = ({
   storesFetchingNext,
   fetchMoreStores,
   t,
+  emptyDescription,
 }) => {
   const { ref, inView } = useInView({ rootMargin: "0px 0px 50% 0px" });
 
@@ -338,7 +311,7 @@ const StoresResult = ({
     >
       <SectionTitle>{storesLabel}</SectionTitle>
       {!storesLoading && stores.length === 0 ? (
-        <SearchEmptyState label="No results found" />
+        <SearchEmptyState label={emptyDescription} large />
       ) : (
         <Box sx={{ overflow: "hidden" }}>
           <Grid container spacing={3}>
@@ -370,7 +343,7 @@ const StoresResult = ({
       )}
     </Stack>
   );
-};
+});
 
 // ─── Main ──────────────────────────────────────────────────────────────────
 const CategoryResult = ({
@@ -396,6 +369,26 @@ const CategoryResult = ({
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
+
+  const handleAllTabClick = useCallback(
+    () => onTabChange(TAB_ALL),
+    [onTabChange],
+  );
+  const handleItemsTabClick = useCallback(
+    () => onTabChange(TAB_ITEMS),
+    [onTabChange],
+  );
+  const handleStoresTabClick = useCallback(
+    () => onTabChange(TAB_STORES),
+    [onTabChange],
+  );
+
+  const sectionName = breadcrumbItems?.[breadcrumbItems.length - 1]?.label;
+  const emptyDescription = sectionName
+    ? t("There are no {{section}} available at the moment.", {
+        section: sectionName,
+      })
+    : "No results found";
 
   // storesOnly mode: no tabs, just stores grid with breadcrumb + filter
   if (storesOnly) {
@@ -495,6 +488,7 @@ const CategoryResult = ({
           storesFetchingNext={storesFetchingNext}
           fetchMoreStores={fetchMoreStores}
           t={t}
+          emptyDescription={emptyDescription}
         />
       </Stack>
     );
@@ -515,6 +509,7 @@ const CategoryResult = ({
           fetchMoreItems={fetchMoreItems}
           theme={theme}
           t={t}
+          emptyDescription={emptyDescription}
         />
       );
     }
@@ -528,6 +523,7 @@ const CategoryResult = ({
           storesFetchingNext={storesFetchingNext}
           fetchMoreStores={fetchMoreStores}
           t={t}
+          emptyDescription={emptyDescription}
         />
       );
     }
@@ -543,12 +539,13 @@ const CategoryResult = ({
         showStores={showStores}
         theme={theme}
         t={t}
+        emptyDescription={emptyDescription}
       />
     );
   };
 
   return (
-    <Stack spacing={3} sx={{ pt: 0 }}>
+    <Box>
       {/* Mobile-only: breadcrumb + tabs on same row (filter lives in CategoryMobilePageBar) */}
       <Stack
         direction="row"
@@ -560,7 +557,7 @@ const CategoryResult = ({
           px: "16px",
           py: "8px",
           position: "sticky",
-          top: "112px", // MobileNavBar(60px) + CategoryMobilePageBar(52px)
+          top: "var(--mobile-sticky-header-height, 112px)",
           zIndex: (theme) => theme.zIndex.appBar - 2,
           backgroundColor: "background.default",
         }}
@@ -584,18 +581,18 @@ const CategoryResult = ({
             <FilterPill
               label={t("All")}
               active={activeTab === TAB_ALL}
-              onClick={() => onTabChange(TAB_ALL)}
+              onClick={handleAllTabClick}
             />
           )}
           <FilterPill
             label={itemsLabel}
             active={activeTab === TAB_ITEMS}
-            onClick={() => onTabChange(TAB_ITEMS)}
+            onClick={handleItemsTabClick}
           />
           <FilterPill
             label={storesLabel}
             active={activeTab === TAB_STORES}
-            onClick={() => onTabChange(TAB_STORES)}
+            onClick={handleStoresTabClick}
           />
         </Stack>
       </Stack>
@@ -624,18 +621,18 @@ const CategoryResult = ({
             <FilterPill
               label={t("All")}
               active={activeTab === TAB_ALL}
-              onClick={() => onTabChange(TAB_ALL)}
+              onClick={handleAllTabClick}
             />
           )}
           <FilterPill
             label={itemsLabel}
             active={activeTab === TAB_ITEMS}
-            onClick={() => onTabChange(TAB_ITEMS)}
+            onClick={handleItemsTabClick}
           />
           <FilterPill
             label={storesLabel}
             active={activeTab === TAB_STORES}
-            onClick={() => onTabChange(TAB_STORES)}
+            onClick={handleStoresTabClick}
           />
         </Stack>
 
@@ -692,8 +689,8 @@ const CategoryResult = ({
         </Box>
       </Stack>
 
-      {renderTab()}
-    </Stack>
+      <Box sx={{ mt: "24px" }}>{renderTab()}</Box>
+    </Box>
   );
 };
 

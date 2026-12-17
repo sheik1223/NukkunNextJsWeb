@@ -40,10 +40,12 @@ const MultiFileUploader = (props) => {
   // }, [businessInfoImageReset])
   const FileSelectedHandler = (e) => {
     let file = e.target.files[e.target.files.length - 1];
-    let fileExtension = file.name.split(".").pop();
+    let fileExtension = file.name.split(".").pop().toLowerCase();
+    const isImageFile = file.type.split("/")[0] === "image";
+    const isPdfFile = fileExtension === "pdf" || file.type === "application/pdf";
     if (
       supportedFileFormats.indexOf(fileExtension) !== -1 &&
-      file.type.split("/")[0] === "image"
+      (isImageFile || isPdfFile)
     ) {
       if (file.size <= maxFileSize) {
         setError(false);

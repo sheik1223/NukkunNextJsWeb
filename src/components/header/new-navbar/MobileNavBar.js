@@ -2,22 +2,27 @@ import {
   alpha,
   Box,
   IconButton,
+  Skeleton,
   Stack,
   Typography,
   useTheme,
 } from "@mui/material";
 import { useRouter } from "next/router";
+import { setZoneId } from "utils/zoneIdStorage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { t } from "i18next";
 import toast from "react-hot-toast";
 
+import RouteLink from "components/common/RouteLink";
 import AddressReselectPopover from "../top-navbar/address-reselect/AddressReselectPopover";
 import AllCartDrawer from "./AllCartDrawer";
+import ProfileDrawer from "../ProfileDrawer";
 import { getModule } from "helper-functions/getLanguage";
 import MobileSearchOverlay from "./MobileSearchOverlay";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
-import { ModuleTypes } from "helper-functions/moduleTypes";
+import { prefetchModuleComponent } from "helper-functions/prefetchModuleComponent";
+import { ModuleTypes, isInterestSelectionModule } from "helper-functions/moduleTypes";
 import { getFoodSections } from "components/home/module-wise-components/food/foodSectionsConfig";
 import { getGrocerySections } from "components/home/module-wise-components/grocery/grocerySectionsConfig";
 import { getPharmacySections } from "components/home/module-wise-components/pharmacy/pharmacySectionsConfig";
@@ -53,11 +58,13 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
 
   const isSearchPage = router.pathname === "/search";
   const isHomePage = router.pathname === "/home";
+  const isLandingPage = router.pathname === "/";
   const showModuleTabs =
     router.pathname === "/home" || router.pathname.startsWith("/home/");
 
   const SECTION_TITLES = {
     offers: "Offers",
+    "available-now": "Available Now",
     "free-delivery": "Free Delivery",
     "verified-seller": "Verified Seller",
     "top-rated": "Top Rated",
@@ -66,24 +73,19 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
   const slug = router.query?.slug;
   const sectionSlug = Array.isArray(slug) ? slug[0] : slug;
   const isCategoryPage = router.pathname === "/home/category/[slug]";
-  const categoryTitle =
-    typeof router.query?.name === "string" && router.query.name
-      ? router.query.name
-      : "Category";
   const isSectionPage =
     (router.pathname === "/home/[...slug]" && !!SECTION_TITLES[sectionSlug]) ||
     isCategoryPage;
-  const sectionTitle = isCategoryPage
-    ? categoryTitle
-    : SECTION_TITLES[sectionSlug];
 
   const { modules, selectedModule } = useSelector((state) => ({
     modules: state.configData.modules,
     selectedModule: state.utilsData.selectedModule,
   }));
   const { cartList } = useSelector((state) => state.cart);
+  const { existingModuleId } = useSelector((state) => state.categoryIds);
 
   const [cartOpen, setCartOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [taxiOpen, setTaxiOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [addressPopoverOpen, setAddressPopoverOpen] = useState(false);
@@ -106,8 +108,11 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
 
   // Rental uses a separate booking-list endpoint instead of the grouped cart.
   // Mirror NewNavBar so the cart badge/count works on mobile too.
-  const { data: bookingLists, refetch: bookingRefetch } =
-    useGetBookingList(guestId);
+  const {
+    data: bookingLists,
+    refetch: bookingRefetch,
+    isFetchedAfterMount: bookingFetchedAfterMount,
+  } = useGetBookingList(guestId);
   const moduleType = selectedModule?.module_type ?? getCurrentModuleType();
   useEffect(() => {
     if (moduleType) {
@@ -120,10 +125,13 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
     }
   }, [moduleType]);
   useEffect(() => {
-    if (moduleType === ModuleTypes.RENTAL) {
+    if (moduleType === ModuleTypes.RENTAL && bookingFetchedAfterMount) {
+      // Only a cart fetched since this navbar mounted: every page remounts the
+      // navbar, and the cached copy can predate the car just added — writing
+      // it back emptied the fresh cart and checkout sent the user home.
       dispatch(setCartList(bookingLists));
     }
-  }, [moduleType, bookingLists]);
+  }, [moduleType, bookingLists, bookingFetchedAfterMount]);
 
   // Persist new address selection (same pattern as AddressReselect)
   useEffect(() => {
@@ -135,7 +143,7 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
       JSON.stringify({ lat: address?.lat, lng: address?.lng }),
     );
     if (address.zone_ids && address.zone_ids.length > 0) {
-      localStorage.setItem("zoneid", JSON.stringify(address.zone_ids));
+      setZoneId(JSON.stringify(address.zone_ids));
       const isRental = getModule()?.module_type === "rental";
       toast.success(
         t(`New ${isRental ? "Pickup" : "Delivery"} address selected.`),
@@ -242,14 +250,6 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
     return isDark ? "rgba(59,130,246,0.15)" : "#f1f6fd";
   };
 
-  const goToSection = (s) => {
-    const moduleParam = router.query.module;
-    router.push({
-      pathname: `/home/${s.id}`,
-      query: moduleParam ? { module: moduleParam } : undefined,
-    });
-  };
-
   // ── Module switching — always redirect to /home?module=... from any page ──
   const handleSelectModule = (item) => {
     const isHome = router.pathname === "/home";
@@ -263,6 +263,19 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
     }
     const moduleIdentifier = getModuleIdentifier(item);
     saveModuleParam?.(item?.id, item?.slug);
+
+    const isModuleExist = existingModuleId?.includes(item?.id);
+    if (
+      token &&
+      !isModuleExist &&
+      isInterestSelectionModule(item?.module_type)
+    ) {
+      router.push({
+        pathname: "/interest",
+        query: { module: moduleIdentifier },
+      });
+      return;
+    }
     router.push(
       { pathname: "/home", query: { module: moduleIdentifier } },
       undefined,
@@ -317,68 +330,7 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
 
   if (router.pathname === "/home/wishlist") return null;
 
-  if (isSectionPage) {
-    return (
-      <Box
-        sx={{
-          position: "sticky",
-          top: 0,
-          zIndex: theme.zIndex.appBar,
-          width: "100%",
-          backgroundColor: "background.paper",
-          borderBottom: `1px solid ${theme.palette.divider}`,
-          px: "16px",
-          py: "12px",
-        }}
-      >
-        <Stack direction="row" alignItems="center" gap="8px">
-          <Box
-            onClick={() => {
-              const moduleParam =
-                typeof router.query.module === "string"
-                  ? router.query.module
-                  : getCurrentModuleType();
-              router.push(`/home?module=${moduleParam}`);
-            }}
-            sx={{
-              width: 36,
-              height: 36,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: "8px",
-              cursor: "pointer",
-              flexShrink: 0,
-              "&:active": {
-                backgroundColor: theme.palette.background.secondary,
-              },
-            }}
-          >
-            <i
-              className="fi fi-rr-arrow-small-left"
-              style={{
-                fontSize: "20px",
-                lineHeight: 1,
-                display: "flex",
-                color: theme.palette.neutral[1050],
-              }}
-            />
-          </Box>
-          <Typography
-            sx={{
-              fontSize: "18px",
-              fontWeight: 700,
-              color: "neutral.1050",
-              letterSpacing: "-0.54px",
-              lineHeight: 1.1,
-            }}
-          >
-            {t(sectionTitle)}
-          </Typography>
-        </Stack>
-      </Box>
-    );
-  }
+  if (isSectionPage) return null;
 
   return (
     <>
@@ -497,8 +449,12 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
                 </Stack>
               </Box>
 
+              {/* Cart + Profile — grouped with tighter gap and circular bg */}
+              <Stack direction="row" alignItems="center" gap="6px" sx={{ flexShrink: 0 }}>
               {/* Cart — monochrome stroke icon */}
-              {getCurrentModuleType() === ModuleTypes.PARCEL ? null : (
+              {/* Parcel has no cart; rental books straight to checkout (no trip cart). */}
+              {getCurrentModuleType() === ModuleTypes.PARCEL ||
+              getCurrentModuleType() === ModuleTypes.RENTAL ? null : (
                 <IconButton
                   onClick={() => {
                     if (getCurrentModuleType() === ModuleTypes.RENTAL) {
@@ -510,7 +466,9 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
                   sx={{
                     width: 36,
                     height: 36,
-                    borderRadius: "8px",
+                    borderRadius: "50%",
+                    backgroundColor: theme.palette.background.secondary,
+                    border: `1px solid ${alpha(theme.palette.neutral[1050], 0.08)}`,
                     color: theme.palette.neutral[1050],
                     position: "relative",
                     flexShrink: 0,
@@ -561,6 +519,39 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
                   )}
                 </IconButton>
               )}
+
+              {/* Profile — landing page only; opens drawer (guest) or navigates (logged in) */}
+              {isLandingPage && (
+                <RouteLink href={token ? "/profile" : undefined}>
+                  <IconButton
+                    component={token ? "span" : "button"}
+                    onClick={token ? undefined : () => setProfileOpen(true)}
+                    sx={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: "50%",
+                      backgroundColor: theme.palette.background.secondary,
+                      border: `1px solid ${alpha(theme.palette.neutral[1050], 0.08)}`,
+                      color: theme.palette.neutral[1050],
+                      flexShrink: 0,
+                      p: "8px",
+                      cursor: "pointer",
+                    }}
+                    aria-label={t("Profile")}
+                  >
+                    <i
+                      className="fi fi-rr-user"
+                      style={{
+                        fontSize: "16px",
+                        lineHeight: 1,
+                        display: "flex",
+                        color: theme.palette.neutral[1050],
+                      }}
+                    />
+                  </IconButton>
+                </RouteLink>
+              )}
+              </Stack>
             </Stack>
           </Box>
 
@@ -580,13 +571,27 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
                   "&::-webkit-scrollbar": { display: "none" },
                 }}
               >
-                {modules?.map((mod) => {
+                {!modules?.length
+                  ? [48, 58, 44, 52, 48].map((width, i) => (
+                      <Skeleton
+                        key={i}
+                        variant="text"
+                        width={width}
+                        sx={{
+                          flexShrink: 0,
+                          fontSize: "14px",
+                          mb: "8px",
+                        }}
+                      />
+                    ))
+                  : modules?.map((mod) => {
                   const isActive = selectedModule?.id === mod?.id;
                   return (
                     <Box
                       key={mod.id}
                       data-active={isActive}
                       onClick={() => handleSelectModule(mod)}
+                      onTouchStart={() => prefetchModuleComponent(mod.module_type)}
                       sx={{
                         flexShrink: 0,
                         px: "16px",
@@ -727,11 +732,20 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
                 }}
               >
                 {sectionChips
-                  .filter((s) => s.id !== "discounted")
+                  .filter((s) => s.id !== "discounted" && !s.hiddenFromSidebar)
                   .map((s) => (
-                    <Box
+                    <RouteLink
                       key={s.id}
-                      onClick={() => goToSection(s)}
+                      href={
+                        typeof s?.id === "string" && s.id
+                          ? {
+                              pathname: `/home/${s.id}`,
+                              query: router.query.module
+                                ? { module: router.query.module }
+                                : undefined,
+                            }
+                          : undefined
+                      }
                       sx={{
                         flexShrink: 0,
                         display: "inline-flex",
@@ -773,7 +787,7 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
                       >
                         {t(s.label)}
                       </Typography>
-                    </Box>
+                    </RouteLink>
                   ))}
               </Box>
             </Box>
@@ -800,6 +814,12 @@ const MobileNavBar = ({ configData, location, setOpenSignIn }) => {
       <MobileSearchOverlay
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
+      />
+
+      <ProfileDrawer
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        onSignInClick={() => setOpenSignIn?.(true)}
       />
 
       <AddressReselectPopover

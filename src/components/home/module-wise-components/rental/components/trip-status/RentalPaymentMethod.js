@@ -1,17 +1,17 @@
-import React from "react";
-import { Grid, IconButton, Stack, Typography, useTheme } from "@mui/material";
+import React, { useEffect } from "react";
+import { Grid, IconButton, Radio, Stack, Typography } from "@mui/material";
 import CloseIcon from "components/icons/CloseIcon";
 import Box from "@mui/material/Box";
 import { DeliveryCaption } from "components/checkout/CheckOut.style";
 import { t } from "i18next";
 import CustomImageContainer from "components/CustomImageContainer";
 import money from "components/checkout/assets/money.png";
-import { PayButton } from "components/checkout/item-checkout/OtherModulePayment";
+import { PaymentCard } from "components/checkout/item-checkout/OtherModulePayment";
 import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
 import PaymentMethodCard from "components/checkout/PaymentMethodCard";
 import { useSelector } from "react-redux";
-import { PrimaryButton } from "components/Map/map.style";
-import { getToken } from "helper-functions/getToken";
+import LoadingButton from "@mui/lab/LoadingButton";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 import PartialPayment from "components/checkout/item-checkout/PartialPayment";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 
@@ -20,38 +20,50 @@ const RentalPaymentMethod = ({
   paymentMethod,
   setPaymentMethod,
   setSwitchToWallet,
-  setUsePartialPayment,
   customerData,
   payableAmount,
   switchToWallet,
-  usePartialPayment,
   handlePayment,
   isLoading,
 }) => {
-  const theme = useTheme();
+  const isLoggedIn = useIsLoggedIn();
   const { configData } = useSelector((state) => state.configData);
 
   const handleClick = (value) => {
+    setSwitchToWallet(false);
     setPaymentMethod(value);
   };
-  const handlePartialPayment = () => {
-    if (payableAmount > customerData?.data?.wallet_balance) {
-      setUsePartialPayment(true);
-      setPaymentMethod("");
-    } else {
-      setPaymentMethod("wallet");
-      setSwitchToWallet(true);
-    }
+  const handleGatewayPaymentMethod = (value) => {
+    setSwitchToWallet(false);
+    setPaymentMethod(value);
   };
-  const removePartialPayment = () => {
-    if (payableAmount > customerData?.data?.wallet_balance) {
-      setUsePartialPayment(false);
-      setPaymentMethod("");
-    } else {
+  const handleWalletPayment = () => {
+    setPaymentMethod("wallet");
+    setSwitchToWallet(true);
+  };
+  const removeWalletPayment = () => {
+    setPaymentMethod("");
+    setSwitchToWallet(false);
+  };
+
+  const isWalletEligible =
+    configData?.customer_wallet_status === 1 &&
+    customerData?.data?.wallet_balance > 0 &&
+    customerData?.data?.wallet_balance >= payableAmount &&
+    isLoggedIn;
+
+  useEffect(() => {
+    if (!isLoading && paymentMethod === "wallet" && !isWalletEligible) {
       setPaymentMethod("");
       setSwitchToWallet(false);
     }
-  };
+  }, [
+    isWalletEligible,
+    customerData?.data?.wallet_balance,
+    payableAmount,
+    isLoading,
+  ]);
+
   return (
     <Box
       sx={{
@@ -77,82 +89,76 @@ const RentalPaymentMethod = ({
       >
         <CloseIcon sx={{ fontSize: "16px" }} />
       </IconButton>
-      <DeliveryCaption const id="demo-row-radio-buttons-group-label">
-        {t("Payment Method")}
-      </DeliveryCaption>
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-end">
+        <DeliveryCaption const id="demo-row-radio-buttons-group-label">
+          {t("Payment Method")}
+        </DeliveryCaption>
+        <Stack alignItems="flex-end">
+          <Typography
+            pb="5px"
+            fontSize={{ xs: "11px", md: "14px" }}
+            fontWeight="500"
+          >
+            {t("Amount to Pay")}
+          </Typography>
+          <Typography
+            fontSize={{ xs: "16px", md: "20px" }}
+            fontWeight={700}
+            color="primary.main"
+          >
+            {getAmountWithSign(payableAmount)}
+          </Typography>
+        </Stack>
+      </Stack>
 
       <Stack gap={1} marginTop="1rem" width="100%">
-        {configData?.customer_wallet_status === 1 &&
-          configData?.partial_payment_status === 1 &&
-          customerData?.data?.wallet_balance > payableAmount &&
-          getToken() && (
+        {isWalletEligible && (
             <Grid item md={12} xs={12}>
               <PartialPayment
-                remainingBalance={
+                remainingBalance={Math.max(
+                  0,
                   customerData?.data?.wallet_balance - payableAmount
-                }
-                handlePartialPayment={handlePartialPayment}
-                usePartialPayment={usePartialPayment}
+                )}
+                handlePartialPayment={handleWalletPayment}
+                usePartialPayment={false}
                 walletBalance={customerData?.data?.wallet_balance}
                 paymentMethod={paymentMethod}
                 switchToWallet={switchToWallet}
-                removePartialPayment={removePartialPayment}
+                removePartialPayment={removeWalletPayment}
                 payableAmount={payableAmount}
                 margin="10px"
               />
             </Grid>
           )}
-        {usePartialPayment ? (
-          <Stack
-            backgroundColor={theme.palette.neutral[300]}
-            padding="1rem"
-            borderRadius="10px"
-            marginBottom=".5rem"
-          >
-            <Stack justifyContent="space-between" direction="row" spacing={1}>
-              <Typography fontSize="12px" fontWeight="400">
-                {t("Wallet Payment")}
-              </Typography>
-              <Typography fontSize="12px">
-                {getAmountWithSign(customerData?.data?.wallet_balance)}
-              </Typography>
-            </Stack>
-            <Stack justifyContent="space-between" direction="row" spacing={1}>
-              <Typography fontSize="12px" fontWeight="600">
-                {t("Remaining Bill")}
-              </Typography>
-              <Typography fontSize="12px" fontWeight="600">
-                {getAmountWithSign(
-                  payableAmount - customerData?.data?.wallet_balance
-                )}
-              </Typography>
-            </Stack>
-          </Stack>
-        ) : null}
-        {usePartialPayment ? (
-          <Typography
-            fontSize="12px"
-            fontWeight="600"
-            color={theme.palette.error.main}
-          >
-            {t("* Please select how to pay remain billing amount.")}
-          </Typography>
-        ) : null}
 
         {configData?.cash_on_delivery && (
-          <PayButton
-            value="cash_payment"
-            paymentMethod={paymentMethod}
+          // `PaymentCard` highlights from `selected` (the old PayButton read
+          // `value`/`paymentMethod`, so the pick never showed).
+          <PaymentCard
+            role="radio"
+            aria-checked={paymentMethod === "cash_payment"}
+            selected={paymentMethod === "cash_payment" ? 1 : 0}
             onClick={() => handleClick("cash_payment")}
           >
-            <CustomImageContainer
-              src={money.src}
-              width="20px"
-              height="20px"
-              alt="cod"
+            <Stack direction="row" alignItems="center" gap={1.25}>
+              <CustomImageContainer
+                src={money.src}
+                width="20px"
+                height="20px"
+                alt="cod"
+                objectfit="contain"
+              />
+              <Typography fontSize="14px" fontWeight={600} color="text.primary">
+                {t("Cash Payment")}
+              </Typography>
+            </Stack>
+            <Radio
+              sx={{ color: "neutral.400", p: 0 }}
+              checked={paymentMethod === "cash_payment"}
+              onChange={() => handleClick("cash_payment")}
+              inputProps={{ "aria-label": t("Cash Payment") }}
             />
-            <Typography fontSize="12px">{t("Cash Payment")}</Typography>
-          </PayButton>
+          </PaymentCard>
         )}
       </Stack>
 
@@ -173,7 +179,7 @@ const RentalPaymentMethod = ({
                       paymentType={item?.gateway_title}
                       image={item?.gateway_image_full_url}
                       paymentMethod={paymentMethod}
-                      setPaymentMethod={setPaymentMethod}
+                      setPaymentMethod={handleGatewayPaymentMethod}
                       type={item?.gateway}
                       digitalPaymentMethodActive={
                         configData?.digital_payment_info?.digital_payment
@@ -188,9 +194,24 @@ const RentalPaymentMethod = ({
         </CustomStackFullWidth>
       )}
 
-      <PrimaryButton loading={isLoading} onClick={() => handlePayment()}>
+      <LoadingButton
+        fullWidth
+        variant="contained"
+        loading={isLoading}
+        disabled={!paymentMethod}
+        onClick={() => handlePayment()}
+        sx={{
+          height: "40px",
+          borderRadius: "8px",
+          textTransform: "none",
+          fontSize: "16px",
+          fontWeight: 700,
+          boxShadow: "none",
+          "&:hover": { boxShadow: "none" },
+        }}
+      >
         {t("Proceed")}
-      </PrimaryButton>
+      </LoadingButton>
     </Box>
   );
 };

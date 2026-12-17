@@ -247,6 +247,8 @@ const ReelsModal = ({
   const [likeBurst, setLikeBurst] = useState(false);
   const [hasVideo, setHasVideo] = useState(false);
   const [buffered, setBuffered] = useState(0);
+  const [slideDir, setSlideDir] = useState<"up" | "down" | null>(null);
+  const prevIndexRef = useRef(activeIndex);
 
   const isLoggedIn = !!getToken();
   const guestId = isLoggedIn ? undefined : getGuestId();
@@ -475,17 +477,58 @@ const ReelsModal = ({
     if (videoRef.current) videoRef.current.muted = isMuted;
   }, [isMuted]);
 
+  useEffect(() => {
+    if (activeIndex === prevIndexRef.current) return;
+    setSlideDir(activeIndex > prevIndexRef.current ? "up" : "down");
+    prevIndexRef.current = activeIndex;
+    const timer = window.setTimeout(() => setSlideDir(null), 280);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex]);
+
   // Keyboard navigation
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowDown" || e.key === "ArrowRight") onNext();
-      if (e.key === "ArrowUp" || e.key === "ArrowLeft") onPrev();
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") handleArrowNav("next");
+      if (e.key === "ArrowUp" || e.key === "ArrowLeft") handleArrowNav("prev");
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [open, onNext, onPrev, onClose]);
+
+  const wheelLockRef = useRef(false);
+  useEffect(() => {
+    if (!open) return;
+    const WHEEL_LOCK_MS = 600;
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (wheelLockRef.current) return;
+      if (Math.abs(e.deltaY) < 1) return;
+      wheelLockRef.current = true;
+      if (e.deltaY > 0) {
+        if (!isLast) onNext();
+      } else if (!isFirst) {
+        onPrev();
+      }
+      window.setTimeout(() => {
+        wheelLockRef.current = false;
+      }, WHEEL_LOCK_MS);
+    };
+    window.addEventListener("wheel", handleWheel, { passive: false });
+    return () => window.removeEventListener("wheel", handleWheel);
+  }, [open, onNext, onPrev, isFirst, isLast]);
+
+  const handleArrowNav = (dir: "next" | "prev") => {
+    if (wheelLockRef.current) return;
+    wheelLockRef.current = true;
+    if (dir === "next") onNext();
+    else onPrev();
+    window.setTimeout(() => {
+      wheelLockRef.current = false;
+    }, 600);
+  };
 
   const isLiked = !!likedMap[item?.id];
   const baseLikeCount =
@@ -661,6 +704,14 @@ const ReelsModal = ({
             overflow: "hidden",
             flexShrink: 0,
             touchAction: { xs: "pan-x", md: "auto" },
+            animation:
+              slideDir != null
+                ? "reelFadeIn 0.28s ease-out"
+                : "none",
+            "@keyframes reelFadeIn": {
+              from: { opacity: 0.45 },
+              to: { opacity: 1 },
+            },
           }}
         >
           {/* Thumbnail — visible until video starts */}
@@ -956,7 +1007,7 @@ const ReelsModal = ({
                 <VerifiedStoreBadge
                   verified={item.storeVerified}
                   fontSize="13px"
-                  color="#C96A1E"
+                  color="#1c6641"
                   sx={{ marginInlineStart: "0px", flexShrink: 0 }}
                 />
               </Stack>
@@ -1044,7 +1095,7 @@ const ReelsModal = ({
           <Stack alignItems="center" gap={0.6}>
             <IconButton
               size="small"
-              onClick={onPrev}
+              onClick={() => handleArrowNav("prev")}
               disabled={isFirst}
               sx={{
                 color: "white",
@@ -1058,7 +1109,7 @@ const ReelsModal = ({
             </IconButton>
             <IconButton
               size="small"
-              onClick={onNext}
+              onClick={() => handleArrowNav("next")}
               disabled={isLast}
               sx={{
                 color: "white",

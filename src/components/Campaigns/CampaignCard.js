@@ -1,7 +1,12 @@
 import React from "react";
 import { Box, Stack, Typography, alpha, styled, useTheme } from "@mui/material";
 import { t } from "i18next";
-import moment from "moment/moment";
+import dayjs from "dayjs";
+import advancedFormat from "dayjs/plugin/advancedFormat";
+import customParseFormat from "dayjs/plugin/customParseFormat";
+
+dayjs.extend(advancedFormat);
+dayjs.extend(customParseFormat);
 import { useRouter } from "next/router";
 import NextImage from "components/NextImage";
 
@@ -132,9 +137,9 @@ const CampaignCard = ({ data }) => {
             <Typography
               sx={{ fontSize: "12px", color: "neutral.500", whiteSpace: "nowrap" }}
             >
-              {moment(data?.available_date_starts).format("MMM Do, YYYY")}
+              {dayjs(data?.available_date_starts).format("MMM Do, YYYY")}
               {" – "}
-              {moment(data?.available_date_ends).format("MMM Do, YYYY")}
+              {dayjs(data?.available_date_ends).format("MMM Do, YYYY")}
             </Typography>
           </Stack>
 
@@ -155,9 +160,9 @@ const CampaignCard = ({ data }) => {
                 color: "primary.main",
               }}
             >
-              {moment(data?.start_time, ["HH:mm"]).format("hh:mm a")}
+              {dayjs(data?.start_time, ["HH:mm"]).format("hh:mm a")}
               {" – "}
-              {moment(data?.end_time, ["HH:mm"]).format("hh:mm a")}
+              {dayjs(data?.end_time, ["HH:mm"]).format("hh:mm a")}
             </Typography>
           </InfoPill>
         </Stack>

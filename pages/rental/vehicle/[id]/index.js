@@ -12,6 +12,24 @@ import { useEffect } from "react";
 import VehicleDetailsPage from "../../../../src/components/home/module-wise-components/rental/components/vehicle-details/VehicleDetailsPage";
 import SimpleMobileHeader from "components/common/SimpleMobileHeader";
 import { NoSsr } from "@mui/material";
+import { useRouter } from "next/router";
+import {
+  rememberedSearchPage,
+  rentalSearchHref,
+} from "../../../../src/components/home/module-wise-components/rental/components/utils/rentalSearchUrl";
+import fetchWithTimeoutRetry from "utils/fetchWithTimeoutRetry";
+import { loadServerConfig } from "utils/serverConfigLoader";
+import { appendServerTiming } from "utils/serverTiming";
+import { getOrCreateServerSessionUuid } from "helper-functions/sessionUuid";
+
+// First ~160 characters of a description, without HTML, for meta tags.
+const plainSnippet = (text) => {
+  const plain = String(text || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return plain.length > 160 ? `${plain.slice(0, 157)}…` : plain;
+};
 
 const index = ({ vehicleDetailsData, configData }) => {
   // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -22,6 +40,25 @@ const index = ({ vehicleDetailsData, configData }) => {
   );
   const effectiveConfigData = configData || storeConfigData;
   // eslint-disable-next-line react-hooks/rules-of-hooks
+  const router = useRouter();
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  const rentalSearch = useSelector(
+    (state) => state?.rentalSearch?.rentalSearch
+  );
+  // Opened from the results: back to them, with their filters. Not
+  // history.back(): a shared link's previous page may be another site.
+  const handleBackToSearch = () => {
+    router.push(
+      rememberedSearchPage() ||
+        rentalSearchHref(
+          typeof router.query.module === "string"
+            ? router.query.module
+            : "rental",
+          rentalSearch
+        )
+    );
+  };
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
     if (configData) {
       dispatch(setConfigData(configData));
@@ -30,24 +67,40 @@ const index = ({ vehicleDetailsData, configData }) => {
   return (
     <>
       <CssBaseline />
+      {/* Empty SEO falls back to the vehicle itself, never the site defaults
+          (QA HS-RW-105 / 109). */}
       <SEO
         title={
-          vehicleDetailsData?.meta_title || effectiveConfigData?.business_name
+          vehicleDetailsData?.meta_title ||
+          vehicleDetailsData?.name ||
+          effectiveConfigData?.business_name
         }
         image={
-          vehicleDetailsData?.meta_image ||
+          vehicleDetailsData?.meta_image_full_url ||
+          (/^https?:\/\//.test(vehicleDetailsData?.meta_image || "")
+            ? vehicleDetailsData.meta_image
+            : "") ||
+          vehicleDetailsData?.thumbnail_full_url ||
           effectiveConfigData?.fav_icon_full_url
         }
         businessName={effectiveConfigData?.business_name}
         configData={effectiveConfigData}
-        description={vehicleDetailsData?.meta_description || ""}
+        description={
+          vehicleDetailsData?.meta_description ||
+          plainSnippet(vehicleDetailsData?.description)
+        }
         robotsMeta={vehicleDetailsData?.meta_data}
       />
       <MainLayout
         configData={effectiveConfigData}
         landingPageData={landingPageData}
       >
-        <SimpleMobileHeader title="Vehicle Details" />
+        <SimpleMobileHeader
+          title="Vehicle Details"
+          onBack={
+            router.query.from === "from_search" ? handleBackToSearch : undefined
+          }
+        />
         <NoSsr>
           <VehicleDetailsPage vehicleDetailsData={vehicleDetailsData} />
         </NoSsr>
@@ -60,68 +113,60 @@ export default index;
 
 export const getServerSideProps = async (context) => {
   const { id, module, module_id: legacyModuleId } = context.query;
-  const { req } = context;
+  const { req, res } = context;
   const language = req.cookies.languageSetting || "en";
+  const uuid = getOrCreateServerSessionUuid(req, res);
   const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || "").replace(/\/+$/, "");
   const origin = process.env.NEXT_CLIENT_HOST_URL;
-  const moduleId = module || legacyModuleId;
+  const moduleId = module || legacyModuleId || "rental";
+  const startedAt = performance.now();
 
   let vehicleDetailsData = null;
-  let config = null;
+  const headers = {
+    "X-software-id": 33571750,
+    "X-server": "server",
+    origin,
+    "X-localization": language,
+    uuid,
+    moduleId: String(moduleId),
+    module_id: String(moduleId),
+  };
 
-  try {
-    const headers = {
-      "X-software-id": 33571750,
-      "X-server": "server",
+  const [configResult, vehicleResult] = await Promise.allSettled([
+    loadServerConfig({
+      language,
       origin,
-      "X-localization": language,
-    };
+      moduleId: req.cookies?.selectedModuleId || moduleId,
+      zoneIds: req.cookies?.zoneid,
+      uuid,
+    }),
+    id
+      ? fetchWithTimeoutRetry(
+          `${baseUrl}/api/v1/rental/vehicle/get-vehicle-details/${id}`,
+          { method: "GET", headers, timeoutMs: 3500, retries: 0 },
+        )
+      : Promise.resolve(null),
+  ]);
 
-    if (moduleId) {
-      const moduleIdValue = String(moduleId);
-      headers.moduleId = moduleIdValue;
-      headers["module_id"] = moduleIdValue;
-    }
-
-    const configRes = await fetch(
-      `${(process.env.NEXT_PUBLIC_BASE_URL || "").replace(/\/+$/, "")}/api/v1/config`,
-      {
-        method: "GET",
-        headers: {
-          "X-software-id": 33571750,
-          "X-server": "server",
-          origin: process.env.NEXT_CLIENT_HOST_URL,
-        },
-      }
-    );
-
-    if (!configRes.ok) {
-      throw new Error(`Failed to fetch config: ${configRes.statusText}`);
-    }
-
-    config = getApiContent(await configRes.json());
-
-    if (id) {
-      const vehicleDetailsRes = await fetch(
-        `${baseUrl}/api/v1/rental/vehicle/get-vehicle-details/${id}`,
-        {
-          method: "GET",
-          headers,
-        }
-      );
-
-      if (vehicleDetailsRes.ok) {
-        vehicleDetailsData = getApiContent(await vehicleDetailsRes.json());
-      }
-    }
-  } catch (error) {
-    console.error("SSR vehicle details fetch failed:", error?.message || error);
+  if (configResult.status === "rejected" || !configResult.value.config) {
+    return { redirect: { destination: "/500", permanent: false } };
   }
+  const config = configResult.value.config;
+  appendServerTiming(res, "config", configResult.value.durationMs);
+
+  if (vehicleResult.status === "fulfilled" && vehicleResult.value) {
+    if (vehicleResult.value.status === 404) return { notFound: true };
+    if (vehicleResult.value.ok) {
+      vehicleDetailsData = getApiContent(await vehicleResult.value.json());
+    }
+  }
+
+  appendServerTiming(res, "ssr-data", performance.now() - startedAt);
 
   return {
     props: {
       vehicleDetailsData,
-      configData: config || null,
+      configData: config,
     },
   };
 };

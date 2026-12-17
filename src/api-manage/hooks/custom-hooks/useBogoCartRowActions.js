@@ -3,13 +3,11 @@ import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import useUpdateBogoCart from "../react-query/add-cart/useUpdateBogoCart";
 import useRemoveBogoFromCart from "../react-query/add-cart/useRemoveBogoFromCart";
-import useCartListSync from "./useCartListSync";
 import { getGuestId, getToken } from "helper-functions/getToken";
 import { onErrorResponse } from "api-manage/api-error-response/ErrorResponses";
 
 const useBogoCartRowActions = (row) => {
   const { t } = useTranslation();
-  const { removeBogoRow } = useCartListSync();
   const { mutate: updateBogoMutate, isLoading: updateLoading } = useUpdateBogoCart();
   const { mutate: removeBogoMutate, isLoading: removeLoading } = useRemoveBogoFromCart();
 
@@ -46,7 +44,6 @@ const useBogoCartRowActions = (row) => {
         { ...guestParam, bogo_group_id: bogoGroupId },
         {
           onSuccess: () => {
-            removeBogoRow(bogoGroupId);
             toast.success(t("Cart item remove successfully"));
           },
           onError: onErrorResponse,

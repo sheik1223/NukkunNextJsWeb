@@ -9,6 +9,7 @@ import useGetBasicCampaigns from "../../../api-manage/hooks/react-query/useGetBa
 import CustomSlider from "components/common/CustomSlider";
 import { BannersWrapper } from "../banners";
 import { useRouter } from "next/router";
+import { scrollPageToTop } from "hooks/useScrollDirection";
 
 const BasicCampaign = () => {
   const router = useRouter();
@@ -29,7 +30,7 @@ const BasicCampaign = () => {
       .then(() => {
         // Add slight delay to ensure new page is mounted
         setTimeout(() => {
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          scrollPageToTop();
         }, 100); // delay helps after DOM updates
       });
   };

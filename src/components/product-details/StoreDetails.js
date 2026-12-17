@@ -108,7 +108,7 @@ const StoreDetails = ({ storeDetails }) => {
   };
 
   const handleVisitStore = () => {
-    router.push(getStoreRedirectURL(storeDetails));
+    router.push(getStoreRedirectURL(storeDetails) || "#");
   };
 
   const deliveryTime = storeDetails?.delivery_time?.split(" ");
@@ -139,7 +139,7 @@ const StoreDetails = ({ storeDetails }) => {
 
   // Figma's `--sds-color-text-default-default` (#1e1e1e light / #e0e0e0 dark)
   // is `theme.palette.neutral[1050]`, not `theme.palette.text.primary` —
-  // this app's `text.primary` is a brand-tinted dark green (#3F3F3F), a
+  // this app's `text.primary` is a brownish brand-tinted text (#3F3F3F), a
   // different color entirely.
   const defaultTextColor =
     theme.palette.neutral?.[1050] ?? theme.palette.text.primary;

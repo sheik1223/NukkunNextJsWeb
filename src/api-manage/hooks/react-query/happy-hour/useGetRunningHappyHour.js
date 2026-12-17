@@ -4,6 +4,7 @@ import MainApi from "../../../MainApi";
 import { happy_hour_running_api } from "api-manage/ApiRoutes";
 import { getModuleId } from "helper-functions/getModuleId";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import { ModuleTypes } from "helper-functions/moduleTypes";
 import { getApiContent } from "../../../getApiContent";
 
 const getData = async () => {
@@ -13,11 +14,13 @@ const getData = async () => {
 
 const useGetRunningHappyHour = (enabled = true) => {
   const queryClient = useQueryClient();
+  // Rental has no Happy Hour (the endpoint answers 404 there): don't ask.
+  const supported = getCurrentModuleType() !== ModuleTypes.RENTAL;
   const query = useQuery(
     ["happy-hour-running", getModuleId(), getCurrentModuleType()],
     getData,
     {
-      enabled,
+      enabled: enabled && supported,
       cacheTime: 5 * 60 * 1000,
       refetchOnWindowFocus: false,
       // Decorative banner — a failed lookup must stay silent, not surface an

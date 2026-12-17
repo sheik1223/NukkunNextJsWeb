@@ -18,6 +18,7 @@ import NewStoreCardSkeleton from "components/Shimmer/NewStoreCardSkeleton";
 import { useTranslation } from "react-i18next";
 import CustomSlider from "components/common/CustomSlider";
 import SearchResultStoreCard from "components/cards/newCard/SearchResultStoreCard";
+import EmptyTabResult from "components/common/EmptyTabResult";
 
 // All "auto"-sized sliders (items, exclusive deals, stores) share the same
 // gap: 16px on mobile, 20px from tablet up — kept consistent across sections.
@@ -27,40 +28,7 @@ const SLIDER_GAP_BREAKPOINTS = {
 
 // ─── Search empty state ─────────────────────────────────────────────────────
 
-const SearchEmptyState = ({ label }) => {
-  const { t } = useTranslation();
-  return (
-    <Stack
-      alignItems="center"
-      justifyContent="center"
-      spacing={1}
-      sx={{ py: { xs: "14px", md: "18px" }, width: "100%" }}
-    >
-      <Box
-        component="img"
-        src="/static/nodata.png"
-        alt=""
-        sx={{
-          width: { xs: 52, md: 60 },
-          height: { xs: 52, md: 60 },
-          objectFit: "contain",
-          opacity: 0.6,
-        }}
-      />
-      <Typography
-        sx={{
-          fontSize: { xs: "13px", md: "13px" },
-          fontWeight: 400,
-          color: "neutral.500",
-          textAlign: "center",
-          lineHeight: 1.4,
-        }}
-      >
-        {t(label)}
-      </Typography>
-    </Stack>
-  );
-};
+const SearchEmptyState = ({ label }) => <EmptyTabResult description={label} />;
 
 // ─── Tab values ────────────────────────────────────────────────────────────
 
@@ -165,6 +133,8 @@ const ModuleSearchResult = ({
       ? t("Restaurants")
       : moduleType === "service"
       ? t("Providers")
+      : moduleType === "pharmacy"
+      ? t("Pharmacy")
       : t("Stores");
 
   const totalCount =
@@ -176,6 +146,12 @@ const ModuleSearchResult = ({
 
   const showItems = activeTab === TAB_ALL || activeTab === TAB_FOODS;
   const showStores = activeTab === TAB_ALL || activeTab === TAB_RESTAURANTS;
+
+  const emptyDescription = searchValue
+    ? t("There are no results for “{{query}}” available at the moment.", {
+        query: searchValue,
+      })
+    : "No results found";
 
   const sharedProps = {
     items,
@@ -192,6 +168,7 @@ const ModuleSearchResult = ({
     fetchMoreStores,
     exclusiveStores,
     t,
+    emptyDescription,
   };
 
   const showTabWiseView = (tab) => {
@@ -224,9 +201,9 @@ const ModuleSearchResult = ({
           "@media (max-width: 360px)": { flexWrap: "wrap", rowGap: "10px" },
           backgroundColor: (theme) => theme.palette.background.default,
           py: { xs: "8px", md: "12px" },
-          position: { xs: "static", md: "sticky" },
-          top: { md: "63px" },
-          zIndex: { md: 10 },
+          position: "sticky",
+          top: { xs: "var(--mobile-sticky-header-height, 112px)", md: "63px" },
+          zIndex: (theme) => theme.zIndex.appBar - 2,
           px: { xs: "20px", md: 0 },
         }}
       >
@@ -242,7 +219,7 @@ const ModuleSearchResult = ({
               }}
             >
               {searchValue
-                ? `${totalCount} ${t("Result For")} “${searchValue}”`
+                ? `${totalCount} ${totalCount === 1 ? t("Result For") : t("Results For")} “${searchValue}”`
                 : `${totalCount} ${t("Results Found")}`}
             </Typography>
           )}
@@ -253,11 +230,13 @@ const ModuleSearchResult = ({
           gap={{ xs: "2px", md: "8px" }}
           sx={{ "@media (max-width: 340px)": { flexBasis: "100%" } }}
         >
-          <FilterPill
-            label={t("All")}
-            active={activeTab === TAB_ALL}
-            onClick={() => onTabChange(TAB_ALL)}
-          />
+          {moduleType !== "pharmacy" && (
+            <FilterPill
+              label={t("All")}
+              active={activeTab === TAB_ALL}
+              onClick={() => onTabChange(TAB_ALL)}
+            />
+          )}
           <FilterPill
             label={itemsLabel}
             active={activeTab === TAB_FOODS}
@@ -344,8 +323,20 @@ const AllResult = ({
   exclusiveStores,
   t,
   theme,
+  emptyDescription,
 }) => {
   const isSmall = useMediaQuery(theme.breakpoints.down("md"));
+
+  const bothEmpty =
+    !itemsLoading &&
+    !storesLoading &&
+    items.length === 0 &&
+    stores.length === 0 &&
+    (exclusiveStores?.length ?? 0) === 0;
+
+  if (bothEmpty) {
+    return <EmptyTabResult description={emptyDescription} />;
+  }
 
   return (
     <>
@@ -395,7 +386,7 @@ const AllResult = ({
             sx={{
               pb: { xs: "8px", md: 0 },
               pl: { xs: "20px", md: 0 },
-              pr: { xs: 0, md: 0 },
+              pr: { xs: "20px", md: 0 },
             }}
           >
             <SectionTitle>{itemsLabel}</SectionTitle>
@@ -483,7 +474,7 @@ const AllResult = ({
             sx={{
               pb: { xs: "8px", md: 0 },
               pl: { xs: "20px", md: 0 },
-              pr: { xs: 0, md: 0 },
+              pr: { xs: "20px", md: 0 },
             }}
           >
             <SectionTitle>{storesLabel}</SectionTitle>

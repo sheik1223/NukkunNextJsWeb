@@ -540,7 +540,6 @@ const ParcelInformationModal = ({
         sx={{ zIndex: (theme) => theme.zIndex.modal + 1 }}
         PaperProps={{
           sx: {
-            position: "relative",
             borderTopLeftRadius: "20px",
             borderTopRightRadius: "20px",
             maxHeight: "92vh",

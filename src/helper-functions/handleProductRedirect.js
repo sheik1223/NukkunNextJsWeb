@@ -1,4 +1,5 @@
 import { getModuleId } from "./getModuleId";
+import { scrollPageToTop } from "hooks/useScrollDirection";
 
 export const getProductRedirectURL = (item, productType, currentModule) => {
   const moduleId = currentModule ?? getModuleId();
@@ -18,7 +19,7 @@ export const handleProductRedirect = (item, router, productType) => {
       shallow: false,
     })
     .then(() => {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollPageToTop();
     });
 };
 

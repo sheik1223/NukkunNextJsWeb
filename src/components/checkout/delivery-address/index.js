@@ -36,6 +36,8 @@ import { onErrorResponse } from "../../../api-manage/api-error-response/ErrorRes
 import { useDispatch, useSelector } from "react-redux";
 import { setOpenAddressModal } from "../../../redux/slices/addAddress";
 import { getToken } from "helper-functions/getToken";
+import AreaZipCodeSelect from "../AreaZipCodeSelect";
+import { coverageRequiresSelection } from "api-manage/hooks/react-query/checkout/useGetCoverageList";
 
 const getZoneWiseAddresses = (addresses, restaurantId) => {
   const newArray = [];
@@ -67,6 +69,9 @@ const DeliveryAddress = ({
   confirmPasswordHandler,
   check,
   setCheck,
+  labelColor,
+  areaZip,
+  hideInstructionField,
 }) => {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -117,11 +122,19 @@ const DeliveryAddress = ({
   }, [data]);
 
   const handleLatLng = (values) => {
+    // Merge rather than replace: a pure location update (e.g. the map picker,
+    // which only ever sends latitude/longitude/address/address_type) must not
+    // wipe out contact_person_name/number/email already set on the address
+    // via a prior "Edit Contact Info" edit.
+    const merge = (prev) => ({
+      ...prev,
+      ...values,
+      lat: values.latitude,
+      lng: values.longitude,
+    });
+    setAddress(merge);
     if (renderOnNavbar === "true") {
-      setAddress({ ...values, lat: values.latitude, lng: values.longitude });
       window.location.reload();
-    } else {
-      setAddress({ ...values, lat: values.latitude, lng: values.longitude });
     }
   };
 
@@ -174,13 +187,7 @@ const DeliveryAddress = ({
 
   const isCardWrapped = renderOnNavbar !== "true";
   const isTakeAway = orderType === "take_away";
-  const isGuest = !token;
-  // Take Away needs no delivery address, but a guest must still provide contact
-  // info (name + phone) for the pickup — logged-in users supply it from their
-  // profile. So the contact section is shown for guests on Take Away too.
-  const showGuestTakeAwayContact = isTakeAway && isGuest;
-  const showHeader =
-    isCardWrapped && (!isTakeAway || showGuestTakeAwayContact);
+  const showHeader = isCardWrapped;
 
   const instructionValue =
     deliveryInstruction !== undefined ? deliveryInstruction : localInstruction;
@@ -201,13 +208,13 @@ const DeliveryAddress = ({
       sx={{
         flex: 1,
         minWidth: 0,
-        border: `1px solid ${theme.palette.divider}`,
-        borderRadius: "10px",
-        px: { xs: 1, md: 1.25 },
-        py: { xs: 0.75, md: 1 },
+        borderRadius: "8px",
+        boxShadow: `0 1px 2px ${alpha("#000", 0.1)}, 0 1px 2px ${alpha("#000", 0.05)}`,
+        px: "12px",
+        py: "12px",
         display: "flex",
         alignItems: "center",
-        gap: 1,
+        gap: 1.5,
         backgroundColor: theme.palette.background.paper,
       }}
     >
@@ -216,10 +223,7 @@ const DeliveryAddress = ({
           width: 28,
           height: 28,
           borderRadius: "50%",
-          backgroundColor: alpha(
-            theme.palette.neutral?.[400] || theme.palette.text.secondary,
-            0.15
-          ),
+          backgroundColor: theme.palette.background.secondary,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -227,17 +231,17 @@ const DeliveryAddress = ({
         }}
       >
         <LocationOnOutlinedIcon
-          sx={{ fontSize: 16, color: theme.palette.text.secondary }}
+          sx={{ fontSize: 16, color: theme.palette.neutral[1050] }}
         />
       </Box>
-      <Stack spacing={0.25} flex={1} minWidth={0}>
+      <Stack spacing={0.5} flex={1} minWidth={0}>
         <Typography
           sx={{
-            fontSize: { xs: "12px", md: "13px" },
-            fontWeight: 600,
-            color: theme.palette.text.primary,
+            fontSize: "16px",
+            fontWeight: 500,
+            color: theme.palette.neutral[1050],
             textTransform: "capitalize",
-            lineHeight: 1.2,
+            lineHeight: 1.1,
           }}
         >
           {addressTitle}
@@ -245,12 +249,12 @@ const DeliveryAddress = ({
         {address?.address && (
           <Typography
             sx={{
-              fontSize: { xs: "10px", md: "11px" },
-              color: theme.palette.text.secondary,
+              fontSize: "14px",
+              color: theme.palette.neutral[500],
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
-              lineHeight: 1.3,
+              lineHeight: 1.2,
             }}
           >
             {address.address}
@@ -261,8 +265,8 @@ const DeliveryAddress = ({
             direction="row"
             spacing={1}
             sx={{
-              fontSize: { xs: "10px", md: "11px" },
-              color: theme.palette.text.secondary,
+              fontSize: "12px",
+              color: theme.palette.neutral[500],
               overflow: "hidden",
               whiteSpace: "nowrap",
               textOverflow: "ellipsis",
@@ -289,10 +293,11 @@ const DeliveryAddress = ({
       </Stack>
       <IconButton
         onClick={() => setOpenAddressPicker(true)}
-        size="small"
         sx={{
-          p: 0.5,
-          color: theme.palette.primary.main,
+          width: "36px",
+          height: "36px",
+          borderRadius: "8px",
+          color: theme.palette.info.main,
           flexShrink: 0,
         }}
       >
@@ -307,28 +312,22 @@ const DeliveryAddress = ({
       disableElevation
       sx={{
         flex: 1,
-        py: { xs: 1, md: 1.25 },
-        px: 2,
-        borderRadius: "10px",
-        backgroundColor: alpha(
-          theme.palette.neutral?.[400] || theme.palette.text.secondary,
-          0.12
-        ),
-        color: theme.palette.text.primary,
-        fontWeight: 600,
-        fontSize: { xs: "13px", md: "14px" },
+        height: "44px",
+        px: 3,
+        borderRadius: "8px",
+        backgroundColor: theme.palette.background.secondary,
+        color: theme.palette.neutral[1050],
+        fontWeight: 700,
+        fontSize: "16px",
         textTransform: "none",
-        gap: 0.75,
+        gap: 1,
         "&:hover": {
-          backgroundColor: alpha(
-            theme.palette.neutral?.[400] || theme.palette.text.secondary,
-            0.18
-          ),
+          backgroundColor: theme.palette.background.secondary,
         },
       }}
     >
       <AddCircleOutlineIcon
-        sx={{ fontSize: 18, color: theme.palette.text.primary }}
+        sx={{ fontSize: 18, color: theme.palette.neutral[1050] }}
       />
       {t("Add Contact Info")}
     </Button>
@@ -353,13 +352,13 @@ const DeliveryAddress = ({
       sx={{
         flex: 1,
         minWidth: 0,
-        border: `1px solid ${theme.palette.divider}`,
-        borderRadius: "10px",
-        px: { xs: 1, md: 1.25 },
-        py: { xs: 0.75, md: 1 },
+        borderRadius: "8px",
+        boxShadow: `0 1px 2px ${alpha("#000", 0.1)}, 0 1px 2px ${alpha("#000", 0.05)}`,
+        px: "12px",
+        py: "12px",
         display: "flex",
         alignItems: "center",
-        gap: 1,
+        gap: 1.5,
         backgroundColor: theme.palette.background.paper,
       }}
     >
@@ -368,10 +367,7 @@ const DeliveryAddress = ({
           width: 28,
           height: 28,
           borderRadius: "50%",
-          backgroundColor: alpha(
-            theme.palette.neutral?.[400] || theme.palette.text.secondary,
-            0.15
-          ),
+          backgroundColor: theme.palette.background.secondary,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -379,16 +375,16 @@ const DeliveryAddress = ({
         }}
       >
         <PersonOutlineOutlinedIcon
-          sx={{ fontSize: 16, color: theme.palette.text.secondary }}
+          sx={{ fontSize: 16, color: theme.palette.neutral[1050] }}
         />
       </Box>
-      <Stack spacing={0.25} flex={1} minWidth={0}>
+      <Stack spacing={0.5} flex={1} minWidth={0}>
         <Typography
           sx={{
-            fontSize: { xs: "12px", md: "13px" },
-            fontWeight: 600,
-            color: theme.palette.text.primary,
-            lineHeight: 1.2,
+            fontSize: "16px",
+            fontWeight: 500,
+            color: theme.palette.neutral[1050],
+            lineHeight: 1.1,
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",
@@ -398,8 +394,8 @@ const DeliveryAddress = ({
         </Typography>
         <Typography
           sx={{
-            fontSize: { xs: "10px", md: "11px" },
-            color: theme.palette.text.secondary,
+            fontSize: "14px",
+            color: theme.palette.neutral[500],
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",
@@ -410,10 +406,11 @@ const DeliveryAddress = ({
       </Stack>
       <IconButton
         onClick={handleEditContactInfo}
-        size="small"
         sx={{
-          p: 0.5,
-          color: theme.palette.primary.main,
+          width: "36px",
+          height: "36px",
+          borderRadius: "8px",
+          color: theme.palette.info.main,
           flexShrink: 0,
         }}
       >
@@ -423,15 +420,15 @@ const DeliveryAddress = ({
   );
 
   const InstructionField = (
-    <Stack mt={{ xs: 1.5, md: 2 }} spacing={0.75}>
-      <Typography sx={{ fontSize: { xs: "12px", md: "13px" } }}>
+    <Stack spacing={0.75} sx={{ width: "100%" }}>
+      <Typography sx={{ fontSize: "16px" }}>
         <Box
           component="span"
-          sx={{ fontWeight: 600, color: theme.palette.text.primary }}
+          sx={{ fontWeight: 400, color: labelColor ?? theme.palette.neutral[1050] }}
         >
           {t("Delivery Instruction")}
         </Box>{" "}
-        <Box component="span" sx={{ color: theme.palette.text.secondary }}>
+        <Box component="span" sx={{ color: theme.palette.neutral[400] }}>
           ({t("Optional")})
         </Box>
       </Typography>
@@ -445,8 +442,8 @@ const DeliveryAddress = ({
             return (
               <Typography
                 sx={{
-                  color: theme.palette.text.secondary,
-                  fontSize: { xs: "12px", md: "13px" },
+                  color: theme.palette.neutral[400],
+                  fontSize: "16px",
                 }}
               >
                 {t("Select your instruction")}
@@ -456,8 +453,8 @@ const DeliveryAddress = ({
           return (
             <Typography
               sx={{
-                fontSize: { xs: "12px", md: "13px" },
-                color: theme.palette.text.primary,
+                fontSize: "16px",
+                color: theme.palette.neutral[1050],
               }}
             >
               {t(selected)}
@@ -465,12 +462,13 @@ const DeliveryAddress = ({
           );
         }}
         sx={{
-          borderRadius: "10px",
+          height: "44px",
+          borderRadius: "8px",
           backgroundColor: theme.palette.background.paper,
           "& .MuiOutlinedInput-notchedOutline": {
             borderColor: theme.palette.divider,
           },
-          "& .MuiSelect-select": { py: { xs: 1, md: 1.25 }, px: 1.5 },
+          "& .MuiSelect-select": { py: 0, px: 2, display: "flex", alignItems: "center" },
         }}
       >
         {instructionList.map((item) => (
@@ -488,9 +486,10 @@ const DeliveryAddress = ({
         <Typography
           sx={{
             fontWeight: 700,
-            fontSize: { xs: "14px", md: "16px" },
-            color: theme.palette.text.primary,
-            mb: { xs: 1, md: 1.25 },
+            fontSize: "18px",
+            letterSpacing: "-0.54px",
+            color: labelColor ?? theme.palette.neutral[1050],
+            mb: 2.5,
           }}
         >
           {isTakeAway ? t("Contact Info") : t("Delivery Address")}
@@ -526,18 +525,43 @@ const DeliveryAddress = ({
         />
       ) : (
         <>
-          {(!isTakeAway || showGuestTakeAwayContact) && (
-            <Stack
-              direction={{ xs: "column", md: "row" }}
-              alignItems="stretch"
-              gap={{ xs: 1, md: 1.5 }}
-            >
-              {!isTakeAway && AddressPill}
-              {hasContactInfo ? ContactInfoPill : AddContactInfoButton}
-            </Stack>
-          )}
+          <Stack
+            direction={{ xs: "column", md: "row" }}
+            alignItems="stretch"
+            gap={3}
+          >
+            {!isTakeAway && AddressPill}
+            {hasContactInfo ? ContactInfoPill : AddContactInfoButton}
+          </Stack>
 
-          {!isTakeAway && InstructionField}
+          {!isTakeAway &&
+            (() => {
+              const showAreaZip =
+                areaZip &&
+                !areaZip.hidden &&
+                coverageRequiresSelection(areaZip.coverage);
+              const showInstruction = !hideInstructionField;
+              if (!showAreaZip && !showInstruction) return null;
+              return (
+                <Stack
+                  direction={{ xs: "column", md: "row" }}
+                  alignItems="flex-start"
+                  gap={3}
+                  mt={3}
+                >
+                  {showAreaZip && (
+                    <Box flex={1} minWidth={0} width="100%">
+                      <AreaZipCodeSelect areaZip={areaZip} labelColor={labelColor} />
+                    </Box>
+                  )}
+                  {showInstruction && (
+                    <Box flex={1} minWidth={0} width="100%">
+                      {InstructionField}
+                    </Box>
+                  )}
+                </Stack>
+              );
+            })()}
         </>
       )}
       {!getToken() &&
@@ -670,13 +694,6 @@ const DeliveryAddress = ({
     return content;
   }
 
-  // take_away = customer picks up from store, no delivery address needed.
-  // Guests still need to enter contact info for the pickup, so keep the card
-  // for them; logged-in users use their profile, so nothing is rendered.
-  if (isTakeAway && !showGuestTakeAwayContact) {
-    return null;
-  }
-
   return (
     <Box
       sx={{
@@ -684,8 +701,7 @@ const DeliveryAddress = ({
         backgroundColor: theme.palette.background.paper,
         borderRadius: { xs: "10px", md: "14px" },
         boxShadow: `0 1px 4px ${alpha("#000", 0.06)}`,
-        px: { xs: 2, md: 3 },
-        py: { xs: 1.5, md: 2 },
+        p: "20px",
       }}
     >
       {content}

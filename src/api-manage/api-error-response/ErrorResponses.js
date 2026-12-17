@@ -1,12 +1,19 @@
 import toast from "react-hot-toast";
 import { t } from "i18next";
 import Router from "next/router";
+import { store } from "redux/store";
+import { clearPrescriptionState } from "redux/slices/prescriptionSlice";
+import { regenerateSessionUuid } from "helper-functions/sessionUuid";
+import { resetCheckoutKey } from "helper-functions/checkoutKey";
 
 export const handleTokenExpire = (item, status) => {
   if (status === 401) {
     if (window.localStorage.getItem("token")) {
       toast.error(t("Your account is inactive or Your token has been expired"));
       window?.localStorage.removeItem("token");
+      regenerateSessionUuid();
+      resetCheckoutKey();
+      store.dispatch(clearPrescriptionState());
       Router.push("/home", undefined, { shallow: true });
     }
   } else {
@@ -54,5 +61,7 @@ export const onSingleErrorResponse = (error) => {
   toast.error(message, {
     id: "error",
   });
-  handleTokenExpire(error, error?.response?.status);
+  if (error?.response?.status === 401) {
+    handleTokenExpire(error, error.response.status);
+  }
 };

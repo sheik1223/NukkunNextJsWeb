@@ -1,12 +1,9 @@
-import CloseIcon from "@mui/icons-material/Close";
 import InfoIcon from "@mui/icons-material/Info";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import LoadingButton from "@mui/lab/LoadingButton";
 import {
   Button,
   CircularProgress,
-  Drawer,
-  IconButton,
   Typography,
   alpha,
   useMediaQuery,
@@ -19,19 +16,19 @@ import { GoogleApi } from "api-manage/hooks/react-query/googleApi";
 import { useGetOrderCancelReason } from "api-manage/hooks/react-query/order/useGetOrderCancelReason";
 import usePostOrderCancel from "api-manage/hooks/react-query/order/usePostOrderCancel";
 import usePostParcelReturn from "api-manage/hooks/react-query/order/usePostParcelReturn";
-import CustomDivider from "components/CustomDivider";
 import useDownloadServiceInvoice from "components/home/module-wise-components/service/service-api-manage/hooks/react-query/booking/useDownloadServiceInvoice";
 import CustomModal from "components/modal";
 import { OrderStatusButton } from "components/my-orders/myorders.style";
 import { hasChatAndReview } from "components/my-orders/order-details/other-order/StoreDetails";
-import RateAndReview from "components/review/RateAndReview";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
-import { getGuestId, getToken } from "helper-functions/getToken";
+import { getGuestId } from "helper-functions/getToken";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "react-query";
 import CancelOrder from "../CenacelOrder";
+import OrderReviewSheet from "./reviews/OrderReviewSheet";
 
 const OrderActionActions = ({
   trackData,
@@ -46,6 +43,7 @@ const OrderActionActions = ({
   const { t } = useTranslation();
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("md"));
+  const isLoggedIn = useIsLoggedIn();
   const { isParentRepeatBooking } = useBookingRelation({ isBooking, data });
   // Matches TopDetails.js's isServiceBooking: route-level isBooking doesn't
   // catch every service-module order (e.g. trackData surfaced through the
@@ -53,12 +51,17 @@ const OrderActionActions = ({
   const isServiceBooking =
     isBooking === true || trackData?.module_type === "service";
 
+  const isPharmacyRepeatParent =
+    trackData?.module_type === "pharmacy" &&
+    !trackData?.parent_order_id &&
+    Boolean(trackData?.repeat_type);
+
   const [cancelOpenModal, setCancelOpenModal] = useState(false);
   const [cancelReason, setCancelReason] = useState(null);
   const [additionalInfo, setAdditionalInfo] = useState(null);
   const [returnFareOpenModal, setReturnFareOpenModal] = useState(false);
   const [parcelReceiveModal, setParcelReceiveModal] = useState(false);
-  const [openReviewModal, setOpenReviewModal] = useState(false);
+  const [openReviewSheet, setOpenReviewSheet] = useState(false);
 
   const { mutate: downloadInvoice, isLoading: isDownloading } =
     useDownloadServiceInvoice();
@@ -91,11 +94,17 @@ const OrderActionActions = ({
     usePostOrderCancel();
   const { mutate: postParcelReturnMutation } = usePostParcelReturn();
 
+  const closeCancelModal = () => {
+    setCancelOpenModal(false);
+    setCancelReason(null);
+    setAdditionalInfo("");
+  };
+
   const handleOnSuccess = () => {
     const handleSuccess = (response) => {
       refetchOrderDetails();
       refetchTrackData();
-      setCancelOpenModal(false);
+      closeCancelModal();
       setReturnFareOpenModal(false);
       toast.success(response.message);
     };
@@ -143,36 +152,99 @@ const OrderActionActions = ({
       ? t("Cancel Parcel")
       : t("Cancel Order");
 
-  const CancelPillButton = () => (
+  const actionTextSx = {
+    fontSize: "16px",
+    fontWeight: 700,
+    lineHeight: "110%",
+    letterSpacing: "-0.03em",
+    textTransform: "capitalize",
+  };
+
+  const actionButtonSx = {
+    ...actionTextSx,
+    height: "40px",
+    padding: "12px 20px",
+    gap: "8px",
+    borderRadius: "8px",
+  };
+
+  const reviewButtonSx = {
+    ...actionButtonSx,
+    padding: "12px",
+    color: theme.palette.whiteContainer.main,
+  };
+
+  const secondaryButtonSx = {
+    ...actionButtonSx,
+    color: theme.palette.neutral[1050],
+  };
+
+  const isRefundPending = trackData?.refund?.refund_status === "pending";
+
+  const refundStatusButtonSx = {
+    ...actionButtonSx,
+    "&&": { padding: actionButtonSx.padding, fontSize: actionButtonSx.fontSize },
+    ...(!isRefundPending && { color: theme.palette.error.danger }),
+  };
+
+  const CancelPillButton = () => {
+    if (!isLoggedIn) return null;
+    return (
     <Box
       onClick={() => setCancelOpenModal(true)}
       sx={{
+        ...actionButtonSx,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
         width: "100%",
-        textAlign: "center",
         cursor: "pointer",
-        borderRadius: "12px",
-        padding: "14px",
         backgroundColor: alpha(theme.palette.error.main, 0.1),
       }}
     >
-      <Typography fontWeight="700" color={theme.palette.error.main}>
+      <Typography sx={actionTextSx} color={theme.palette.error.main}>
         {cancelLabel}
       </Typography>
     </Box>
-  );
+    );
+  };
 
   return (
     <>
-      <Stack spacing={{ xs: 1.25, md: 1.5 }}>
+      <Stack spacing={{ xs: 2, md: 2.5 }}>
+        {isBooking &&
+          isLoggedIn &&
+          !isParentRepeatBooking &&
+          (data?.booking_status ?? "").toLowerCase() === "completed" &&
+          !data?.is_reviewed &&
+          !data?.is_custom &&
+          !data?.is_campaign && (
+            <Stack
+              direction="row"
+              spacing={1}
+              alignItems="stretch"
+              sx={{ width: "100%" }}
+            >
+              <Button
+                variant="contained"
+                fullWidth
+                onClick={() => setOpenReviewSheet(true)}
+                sx={{ flex: 1, ...reviewButtonSx }}
+              >
+                {isSmall ? t("Review") : t("Give a review")}
+              </Button>
+            </Stack>
+          )}
         {isBooking &&
           !isParentRepeatBooking &&
           (trackData?.order_status ?? "").toLowerCase() !== "pending" && (
-            <Stack sx={{ width: "100%", pt: "10px" }}>
+            <Stack sx={{ width: "100%" }}>
               <OrderStatusButton
                 fullWidth
                 onClick={handleDownload}
                 disabled={isDownloading}
-                background={theme.palette.primary.main}
+                background={theme.palette.background.secondary}
+                sx={secondaryButtonSx}
                 startIcon={
                   isDownloading ? (
                     <CircularProgress size={16} color="inherit" />
@@ -189,10 +261,11 @@ const OrderActionActions = ({
           trackData?.refund && (
             <Stack>
               <OrderStatusButton
+                sx={refundStatusButtonSx}
                 background={
-                  trackData?.refund?.refund_status === "pending"
+                  isRefundPending
                     ? theme.palette.info.main
-                    : theme.palette.error.main
+                    : theme.palette.error.dangerTertiary
                 }
               >
                 {trackData?.refund?.refund_status
@@ -202,9 +275,11 @@ const OrderActionActions = ({
             </Stack>
           )}
         {trackData?.order_status === "refund_requested" &&
-          trackData?.refund_cancellation_note && (
+          trackData?.refund_cancellation_note &&
+          isLoggedIn && (
             <Stack>
               <OrderStatusButton
+                sx={{ ...actionButtonSx, height: "auto", minHeight: "40px" }}
                 background={alpha(theme.palette.error.light, 0.3)}
                 onClick={() => setOpenModal(true)}
               >
@@ -212,66 +287,37 @@ const OrderActionActions = ({
               </OrderStatusButton>
             </Stack>
           )}
-        {isBooking &&
-          !isParentRepeatBooking &&
-          (data?.booking_status ?? "").toLowerCase() === "completed" &&
-          !data?.is_reviewed &&
-          !data?.is_custom &&
-          !data?.is_campaign && (
-            <Stack
-              direction="row"
-              spacing={1}
-              alignItems="stretch"
-              sx={{ width: "100%", pt: "10px" }}
-            >
-              <Button
-                variant="outlined"
-                fullWidth
-                onClick={() => setOpenReviewModal(true)}
-                sx={{
-                  flex: 1,
-                  [theme.breakpoints.down("md")]: {
-                    padding: "5px 10px",
-                    fontSize: "12px",
-                  },
-                }}
-              >
-                {isSmall ? t("Review") : t("Give a review")}
-              </Button>
-            </Stack>
-          )}
         {!isServiceBooking &&
+          !isPharmacyRepeatParent &&
           data &&
           !data?.[0]?.item_campaign_id &&
           trackData &&
           (trackData?.order_status === "delivered" ||
             trackData?.order_status === "returned") &&
-          getToken() &&
+          isLoggedIn &&
           data?.length > 0 &&
           hasChatAndReview(trackData?.store)?.isReview === 1 && (
-            <Stack direction="column" spacing={1}>
+            <Stack direction="column" spacing={{ xs: 2, md: 2.5 }}>
               {/* Hide once the order has been reviewed — the refund button
-                  below must stay available regardless. */}
+                  below still follows the outer gate (e.g. hidden entirely
+                  for a pharmacy repeat-series parent, see isPharmacyRepeatParent
+                  above), but otherwise stays available regardless of review state. */}
               {!trackData?.is_reviewed && (
                 <Button
-                  variant="outlined"
+                  variant="contained"
                   background={theme.palette.error.light}
-                  sx={{
-                    [theme.breakpoints.down("md")]: {
-                      padding: "5px 5px",
-                      fontSize: "10px",
-                    },
-                  }}
-                  onClick={() => setOpenReviewModal(true)}
+                  sx={reviewButtonSx}
+                  onClick={() => setOpenReviewSheet(true)}
                 >
                   {" "}
                   {isSmall ? t("Review") : t("Give a review")}
                 </Button>
               )}
 
-              {configData?.refund_active_status && getToken() && (
+              {configData?.refund_active_status && isLoggedIn && (
                 <OrderStatusButton
-                  background={theme.palette.error.light}
+                  background={theme.palette.background.secondary}
+                  sx={secondaryButtonSx}
                   onClick={() => setOpenModal(true)}
                 >
                   {isSmall ? t("Refund") : t("Refund Request")}
@@ -285,12 +331,8 @@ const OrderActionActions = ({
           trackData?.payment_method === "digital_payment" &&
           trackData?.payment_status === "unpaid" &&
           zoneData?.data?.zone_data?.[0]?.cash_on_delivery ? null : (
-            <Box>
-              {trackData &&
-              trackData?.order_status === "failed" &&
-              !getToken() ? (
-                <CancelPillButton />
-              ) : (
+            <Box sx={{ "&:empty": { display: "none" } }}>
+              {(
                 <>
                   {trackData?.module_type === "parcel" &&
                   (trackData.order_status === "canceled" ||
@@ -314,13 +356,15 @@ const OrderActionActions = ({
                               {trackData?.parcel_cancellation?.return_otp}
                             </Typography>
                           </Stack>
-                          <Button
-                            sx={{ padding: "8px 10px", fontSize: "12px" }}
-                            variant="contained"
-                            onClick={() => setParcelReceiveModal(true)}
-                          >
-                            {t("Parcel Received")}
-                          </Button>
+                          {isLoggedIn && (
+                            <Button
+                              sx={actionButtonSx}
+                              variant="contained"
+                              onClick={() => setParcelReceiveModal(true)}
+                            >
+                              {t("Parcel Received")}
+                            </Button>
+                          )}
                         </Stack>
                       ) : (
                         <>
@@ -351,7 +395,7 @@ const OrderActionActions = ({
       <CustomModal
         openModal={cancelOpenModal}
         setModalOpen={setCancelOpenModal}
-        handleClose={() => setCancelOpenModal(false)}
+        handleClose={closeCancelModal}
       >
         <CancelOrder
           cancelReason={cancelReason}
@@ -362,6 +406,7 @@ const OrderActionActions = ({
           orderLoading={orderLoading}
           additionalInfo={additionalInfo}
           setAdditionalInfo={setAdditionalInfo}
+          orderId={cancelOpenModal ? id : null}
           isParcel={trackData?.module_type === "parcel"}
           orderStatus={trackData?.order_status}
           setReturnFareOpenModal={setReturnFareOpenModal}
@@ -503,57 +548,17 @@ const OrderActionActions = ({
         </Stack>
       </CustomModal>
 
-      <Drawer
-        anchor="right"
-        open={openReviewModal}
-        onClose={() => setOpenReviewModal(false)}
-        variant="temporary"
-        sx={{
-          zIndex: 1300,
-          "& .MuiDrawer-paper": {
-            width: { xs: "300px", sm: "400px", md: "450px" },
-            padding: "20px",
-            boxSizing: "border-box",
-          },
+      <OrderReviewSheet
+        open={openReviewSheet}
+        onClose={() => setOpenReviewSheet(false)}
+        trackData={trackData}
+        data={data}
+        isBooking={isBooking}
+        onReviewed={() => {
+          refetchTrackData?.();
+          refetchOrderDetails?.();
         }}
-      >
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          sx={{ marginBottom: "10px" }}
-        >
-          <Typography fontSize="16px" fontWeight="700">
-            {t("Give Review")}
-          </Typography>
-          <IconButton
-            onClick={() => setOpenReviewModal(false)}
-            sx={{
-              backgroundColor: (theme) => theme.palette.neutral[200],
-              borderRadius: "50%",
-              padding: "5px",
-              "&:hover": {
-                backgroundColor: (theme) => theme.palette.neutral[300],
-              },
-            }}
-          >
-            <CloseIcon sx={{ fontSize: "16px" }} />
-          </IconButton>
-        </Stack>
-        <CustomDivider border="1px" />
-        <RateAndReview
-          trackData={trackData}
-          onAllItemsReviewed={() => {
-            setOpenReviewModal(false);
-            // Refresh order + track data so `is_reviewed` reflects the new
-            // review and the "Give a review" button disappears immediately.
-            refetchTrackData?.();
-            refetchOrderDetails?.();
-          }}
-          data={data}
-          isServiceBooking={isBooking}
-        />
-      </Drawer>
+      />
     </>
   );
 };

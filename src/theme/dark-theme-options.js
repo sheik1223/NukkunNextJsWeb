@@ -91,6 +91,7 @@ const warning = {
   liter: "#FFF8F2",
   lighter: "#2d2200",
   secondary: "#e8972a",
+  tagBg: "#3d2c05",
   contrastText: neutral[900],
   new: "#FFC817",
 };
@@ -103,6 +104,8 @@ const error = {
   deepLight: "#FF725E",
   danger: "#ff4444",
   dangerLight: "#4a2020",
+  dangerBorder: "#6b2a26",
+  dangerTertiary: "#3a2220",
   dangerText: "#ff6b6b",
   red: "#ff5252",
 };
@@ -135,9 +138,13 @@ const customColor = {
   vegGreen: "#4caf50",
   vegIcon: "#71B63A",
   textNeutral: "#e0e0e0",
+  textSecondary: "#a0a0a0",
   newBadge: "#c9a100",
   ratingCount: "#888888",
   deliveryText: "#a0a0a0",
+  iconButtonBg: "#3a3a3a",
+  textDefaultSecondary: "#9e9e9e",
+  ratingStar: "#f0b000",
   tagBg: "#3a3a3a",
   proBannerBg: "#2D1F4A",      // Pro plan banner background (dark)
   proSubscribeText: "#A78BFA", // Pro plan subscribe link text (dark)
@@ -148,6 +155,12 @@ const customColor = {
   statusReviewText: "#4cd680",
   statusCancelledBg: "#3a2f1f",
   statusCancelledText: "#e0a94c",
+  sliderDot: "#A3A3A3",
+  radioSelected: "#2DC36C", // radio selected ring/dot (lighter for dark surfaces)
+  featureSeparator: "#5a5a5a", // small dot between inline item features (dim on dark surfaces)
+  mapPin: "#E54362", // location picker pin
+  mapSearchBg: "#2C2C2C", // search field floating on a map
+  mapSearchPlaceholder: "#A0A0A0", // placeholder of the map search field
 };
 const whiteContainer = {
   main: "#ffffff",

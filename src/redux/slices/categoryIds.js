@@ -1,4 +1,10 @@
 import { createSlice } from "@reduxjs/toolkit";
+import {
+  addCompletedInterestModuleId,
+  clearCompletedInterestModuleIds,
+  getCompletedInterestModuleIds,
+  setCompletedInterestModuleIds,
+} from "helper-functions/interestModuleIds";
 
 const initialState = {
   selectedCategories: [],
@@ -8,7 +14,7 @@ const initialState = {
   rating_count: 0,
   selectedBrands: [],
   interestId: [],
-  existingModuleId: [],
+  existingModuleId: getCompletedInterestModuleIds(),
 };
 
 export const categoryIdsSlice = createSlice({
@@ -38,6 +44,16 @@ export const categoryIdsSlice = createSlice({
     },
     setExistingModuleIds: (state, action) => {
       state.existingModuleId = [...state.existingModuleId, action.payload];
+      addCompletedInterestModuleId(action.payload);
+    },
+    syncExistingModuleIds: (state, action) => {
+      const incoming = Array.isArray(action.payload) ? action.payload : [];
+      state.existingModuleId = incoming;
+      setCompletedInterestModuleIds(incoming);
+    },
+    clearExistingModuleIds: (state) => {
+      state.existingModuleId = [];
+      clearCompletedInterestModuleIds();
     },
   },
 });
@@ -52,5 +68,7 @@ export const {
   setSelectedBrands,
   setStoreSelectedItems2,
   setExistingModuleIds,
+  syncExistingModuleIds,
+  clearExistingModuleIds,
 } = categoryIdsSlice.actions;
 export default categoryIdsSlice.reducer;

@@ -2,55 +2,112 @@ import {
   IconButton,
   NoSsr,
   Typography,
+  alpha,
   styled,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
 import { Box, Stack } from "@mui/system";
-import CustomModal from "../../modal";
-import { useEffect, useRef, useState } from "react";
 import CustomSlider from "components/common/CustomSlider";
-import { SliderCustom } from "../../../styled-components/CustomStyles.style";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
+import { getLanguage } from "helper-functions/getLanguage";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import CustomImageContainer from "../../CustomImageContainer";
+import CustomModal from "../../modal";
 import ImageMagnifier from "./ImageMagnifier";
 import VideoPlayer from "./VideoPlayer";
 
-// react-slick breakpoint:X meant "apply for width <= X" (descending); these
-// Swiper breakpoints mean "apply for width >= X" (ascending) - shifted by +1.
-const THUMBS_BREAKPOINTS = {
-  401: { slidesPerView: 6 },
-  601: { slidesPerView: 7 },
-  901: { slidesPerView: 5 },
+const ChildrenImageWrapper = styled(Box)(({ theme, index, image_index }) => {
+  const active = index === image_index;
+  return {
+    cursor: "pointer",
+    boxSizing: "border-box",
+    flexShrink: 0,
+    width: "60px",
+    height: "60px",
+    borderRadius: "12px",
+    border: active
+      ? `2px solid ${theme.palette.customColor.textNeutral}`
+      : `1px solid ${theme.palette.customColor.tagBg}`,
+    position: "relative",
+    overflow: "hidden",
+    backgroundColor: theme.palette.background.paper,
+    transition: "border-color 0.15s ease",
+    "&:hover": {
+      borderColor: active
+        ? theme.palette.customColor.textNeutral
+        : theme.palette.primary.main,
+    },
+  };
+});
+
+const FILL_VIDEO_SX = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100% !important",
+  objectFit: "cover",
+  pointerEvents: "none",
 };
 
-const ChildrenImageWrapper = styled(Box)(({ theme, index, image_index }) => ({
-  cursor: "pointer",
-  border:
-    index === image_index
-      ? `1px solid ${theme.palette.primary.main}`
-      : `1px solid ${theme.palette.divider}`,
-  borderRadius: "10px",
-  boxSizing: "border-box",
-  width: "100%",
-  maxWidth: "52px",
-  aspectRatio: "1 / 1",
-  height: "auto",
-  maxHeight: "48px",
-  margin: "0 auto",
-  [theme.breakpoints.up("md")]: {
-    maxWidth: "56px",
-    maxHeight: "52px",
-  },
-  position: "relative",
-  overflow: "hidden",
-  backgroundColor: theme.palette.background.paper,
-  transition: "border-color 0.15s ease, transform 0.15s ease",
-  "&:hover": {
-    borderColor: theme.palette.primary.main,
-  },
-}));
+const THUMB_ARROW_SIZE = 28;
+const THUMB_ARROW_INSET = 2;
+const THUMB_ARROW_GAP = 12;
+const THUMB_NEXT_RAMP = 40;
+const THUMB_PREV_RAMP = 24;
+
+const ThumbArrow = ({ side, icon, ramp, onClick }) => {
+  const theme = useTheme();
+  const paper = theme.palette.background.paper;
+  const shadowColor = theme.palette.text.primary;
+  return (
+    <>
+      <Box
+        sx={{
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          [side]: 0,
+          width: ramp + THUMB_ARROW_SIZE + THUMB_ARROW_GAP,
+          zIndex: 1,
+          pointerEvents: "none",
+          background: `linear-gradient(to ${side}, ${alpha(
+            paper,
+            0.05,
+          )} 0, ${paper} ${ramp * 0.9}px)`,
+        }}
+      />
+      <IconButton
+        onClick={onClick}
+        sx={{
+          position: "absolute",
+          [side]: THUMB_ARROW_INSET,
+          top: "50%",
+          transform: "translateY(-50%)",
+          zIndex: 2,
+          width: THUMB_ARROW_SIZE,
+          height: THUMB_ARROW_SIZE,
+          p: "4px",
+          borderRadius: "50%",
+          backgroundColor: paper,
+          boxShadow: `0 2px 8px ${alpha(shadowColor, 0.1)}`,
+          "&:hover": { backgroundColor: paper },
+        }}
+      >
+        <i
+          className={`fi fi-rr-${icon}`}
+          style={{
+            fontSize: "20px",
+            display: "flex",
+            lineHeight: 1,
+            color: theme.palette.neutral[1050],
+          }}
+        />
+      </IconButton>
+    </>
+  );
+};
 
 const VIDEO_SENTINEL = "__VIDEO__";
 
@@ -98,6 +155,8 @@ const ProductImageView = ({
   videoMeta,
   containerRadius = "12px",
   onClose,
+  showOutOfStockBadge = false,
+  thumbsInset = 0,
 }) => {
   const hasVideo = !!videoMeta;
   const [preViewImage, setPreViewImage] = useState(null);
@@ -179,6 +238,7 @@ const ProductImageView = ({
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const showDiscount = productDetailsData?.discount > 0;
   const showFreeDelivery = !!productDetailsData?.store_details?.free_delivery;
+  const showNew = productDetailsData?.new_tag === 1;
   const tempProduct = productImage;
   useEffect(() => {
     setPreViewImage(tempProduct);
@@ -206,126 +266,206 @@ const ProductImageView = ({
   const goPrev = () => goToSlide(imageIndex - 1);
   const goNext = () => goToSlide(imageIndex + 1);
 
+  const isRTL = getLanguage() === "rtl";
+  const thumbsSwiperRef = useRef(null);
+  // Arrows only when the thumbnail row overflows; Swiper locks itself when
+  // every thumbnail already fits, and there is nothing to slide to.
+  const [thumbsOverflow, setThumbsOverflow] = useState(false);
+  const syncThumbsOverflow = (swiper) => setThumbsOverflow(!swiper.isLocked);
+
+  useEffect(() => {
+    const swiper = thumbsSwiperRef.current;
+    const slide = swiper?.slides?.[imageIndex];
+    if (!swiper || !slide) return;
+    const view = swiper.el.getBoundingClientRect();
+    const rect = slide.getBoundingClientRect();
+    const zone = THUMB_ARROW_SIZE + THUMB_ARROW_GAP;
+    const prevZone = imageIndex > 0 ? zone + THUMB_PREV_RAMP : 0;
+    const nextZone =
+      imageIndex < allThumbs.length - 1 ? zone + THUMB_NEXT_RAMP : 0;
+    const leftZone = isRTL ? nextZone : prevZone;
+    const rightZone = isRTL ? prevZone : nextZone;
+    if (rect.left < view.left + leftZone || rect.right > view.right - rightZone) {
+      swiper.slideTo(Math.max(imageIndex - 1, 0));
+    }
+  }, [imageIndex]);
+
   return (
-    <Stack justifyContent="flex-start" spacing={2} width="100%" sx={{}}>
+    <Stack justifyContent="flex-start" width="100%">
       <NoSsr>
         <Stack sx={{ position: "relative" }}>
-          {(showDiscount || showFreeDelivery) && (
+          {(showDiscount || showFreeDelivery || showNew) && (
             <Stack
-              direction="row"
-              alignItems="center"
+              alignItems="flex-start"
               gap="4px"
               position="absolute"
               left={{ xs: "12px", md: "10px" }}
               top={{ xs: "12px", md: "10px" }}
               zIndex="99"
             >
-              {showDiscount && (
-                <Box
-                  sx={{
-                    backgroundColor: "error.danger",
-                    borderRadius: "24px",
-                    px: "8px",
-                    py: "4px",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  <Typography
-                    sx={{
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      color: "#fff",
-                      lineHeight: 1.2,
-                      whiteSpace: "nowrap",
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
-                    {productDetailsData?.discount_type === "percent"
-                      ? `-${productDetailsData?.discount}%`
-                      : `-${getAmountWithSign(productDetailsData?.discount)}`}
-                  </Typography>
-                </Box>
+              {(showDiscount || showFreeDelivery) && (
+                <Stack direction="row" alignItems="center" gap="4px">
+                  {showDiscount && (
+                    <Box
+                      sx={{
+                        backgroundColor: "error.danger",
+                        borderRadius: "24px",
+                        px: "8px",
+                        py: "4px",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Typography
+                        sx={{
+                          fontSize: "16px",
+                          fontWeight: 400,
+                          color: alpha(theme.palette.whiteContainer.main, 0.95),
+                          lineHeight: "120%",
+                          letterSpacing: "-0.03em",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {productDetailsData?.discount_type === "percent"
+                          ? `-${productDetailsData?.discount}%`
+                          : `-${getAmountWithSign(productDetailsData?.discount)}`}
+                      </Typography>
+                    </Box>
+                  )}
+                  {showFreeDelivery && (
+                    <Box
+                      sx={{
+                        backgroundColor: "error.dangerLight",
+                        borderRadius: "24px",
+                        px: "8px",
+                        py: "4px",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "4px",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <i
+                        className="fi fi-rs-biking-mountain"
+                        style={{
+                          fontSize: "12px",
+                          lineHeight: 1,
+                          display: "flex",
+                          color: theme.palette.error.dangerText,
+                        }}
+                      />
+                      <Typography
+                        sx={{
+                          fontSize: "12px",
+                          fontWeight: 700,
+                          color: "error.dangerText",
+                          lineHeight: 1.2,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {t("Free")}
+                      </Typography>
+                    </Box>
+                  )}
+                </Stack>
               )}
-              {showFreeDelivery && (
+              {showNew && (
                 <Box
                   sx={{
-                    backgroundColor: "error.dangerLight",
-                    borderRadius: "24px",
+                    backgroundColor: theme.palette.customColor.newBadge,
+                    borderRadius: 9999,
                     px: "8px",
-                    py: "4px",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "4px",
-                    flexShrink: 0,
+                    py: "2px",
                   }}
                 >
-                  <i
-                    className="fi fi-rs-biking-mountain"
-                    style={{
-                      fontSize: "12px",
-                      lineHeight: 1,
-                      display: "flex",
-                      color: theme.palette.error.dangerText,
-                    }}
-                  />
                   <Typography
                     sx={{
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      color: "error.dangerText",
+                      fontSize: "14px",
+                      fontWeight: 600,
+                      color: alpha(theme.palette.whiteContainer.main, 0.95),
                       lineHeight: 1.2,
+                      letterSpacing: "-0.42px",
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {t("Free")}
+                    {t("New")}
                   </Typography>
                 </Box>
               )}
             </Stack>
           )}
-          <Stack
-            position="absolute"
-            right={{ xs: "12px", md: "10px" }}
-            top={{ xs: "12px", md: "10px" }}
-            zIndex="99"
-          >
-            <IconButton
-              onClick={(e) =>
-                isWishlisted
-                  ? removeFromWishlistHandler(e)
-                  : addToWishlistHandler(e)
-              }
+          {!productDetailsData?.isCampaignItem && (
+            <Stack
+              position="absolute"
+              right={{ xs: "12px", md: "10px" }}
+              top={{ xs: "12px", md: "10px" }}
+              zIndex="99"
+            >
+              <IconButton
+                onClick={(e) =>
+                  isWishlisted
+                    ? removeFromWishlistHandler(e)
+                    : addToWishlistHandler(e)
+                }
+                sx={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: "8px",
+                  backgroundColor: theme.palette.background.secondary,
+                  "&:hover": {
+                    backgroundColor: theme.palette.background.secondary,
+                  },
+                }}
+              >
+                <i
+                  className={
+                    isWishlisted ? "fi fi-sr-heart" : "fi fi-rr-heart"
+                  }
+                  style={{
+                    fontSize: "20px",
+                    display: "flex",
+                    lineHeight: 1,
+                    color: isWishlisted
+                      ? theme.palette.error.main
+                      : theme.palette.neutral[1050],
+                  }}
+                />
+              </IconButton>
+            </Stack>
+          )}
+          {showOutOfStockBadge && (
+            <Box
               sx={{
-                width: 36,
-                height: 36,
+                position: "absolute",
+                insetInlineEnd: "10px",
+                bottom: "10px",
+                zIndex: 99,
+                px: "8px",
+                py: "4px",
                 borderRadius: "8px",
-                backgroundColor: theme.palette.background.default,
-                "&:hover": {
-                  backgroundColor: theme.palette.background.default,
-                },
+                backgroundColor: "error.danger",
               }}
             >
-              <i
-                className={isWishlisted ? "fi fi-sr-heart" : "fi fi-rr-heart"}
-                style={{
-                  fontSize: "16px",
-                  display: "flex",
-                  lineHeight: 1,
-                  color: isWishlisted
-                    ? theme.palette.error.main
-                    : theme.palette.text.primary,
+              <Typography
+                sx={{
+                  fontSize: "14px",
+                  fontWeight: 400,
+                  lineHeight: "120%",
+                  letterSpacing: "-0.03em",
+                  whiteSpace: "nowrap",
+                  color: alpha(theme.palette.whiteContainer.main, 0.95),
                 }}
-              />
-            </IconButton>
-          </Stack>
+              >
+                {t("Out of Stock")}
+              </Typography>
+            </Box>
+          )}
           <Box
             sx={{
               position: "relative",
               width: "100%",
-              height: { xs: "282px", md: "282px" },
-              aspectRatio: { xs: "auto", md: "1 / 1" },
+              aspectRatio: "1 / 1",
               borderRadius: containerRadius,
               overflow: "hidden",
             }}
@@ -363,8 +503,7 @@ const ProductImageView = ({
               sx={{
                 position: "relative",
                 width: "100%",
-                height: { xs: "282px", md: "282px" },
-                aspectRatio: { xs: "auto", md: "1 / 1" },
+                aspectRatio: "1 / 1",
                 overflow: "hidden",
               }}
             >
@@ -378,8 +517,7 @@ const ProductImageView = ({
                   sx={{
                     position: "relative",
                     width: "100%",
-                    height: { xs: "282px", md: "282px" },
-                    aspectRatio: { xs: "auto", md: "1 / 1" },
+                    aspectRatio: "1 / 1",
                     cursor:
                       videoMeta?.previewType === "upload"
                         ? "pointer"
@@ -391,7 +529,8 @@ const ProductImageView = ({
                 >
                   {videoMeta?.previewType === "upload" &&
                   videoMeta?.inlineUrl ? (
-                    <video
+                    <Box
+                      component="video"
                       key={videoMeta.inlineUrl}
                       ref={inlineVideoRef}
                       src={videoMeta.inlineUrl}
@@ -402,14 +541,7 @@ const ProductImageView = ({
                       preload="auto"
                       onPlay={() => setIsInlineVideoPlaying(true)}
                       onPause={() => setIsInlineVideoPlaying(false)}
-                      style={{
-                        position: "absolute",
-                        inset: 0,
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                        pointerEvents: "none",
-                      }}
+                      sx={FILL_VIDEO_SX}
                     />
                   ) : videoMeta?.previewType === "embed" &&
                     videoMeta?.inlineUrl ? (
@@ -494,8 +626,6 @@ const ProductImageView = ({
                   radius={containerRadius}
                 />
               )}
-
-              {/* prev/next arrows pinned to bottom-left */}
               {allThumbs.length > 1 && (
                 <Stack
                   direction="row"
@@ -515,24 +645,28 @@ const ProductImageView = ({
                       height: 30,
                       borderRadius: "50%",
                       backgroundColor: theme.palette.background.paper,
-                      boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
-                      "&.Mui-disabled": {
-                        opacity: 0.5,
-                        backgroundColor: theme.palette.background.paper,
-                      },
+                      boxShadow: `0 2px 8px ${alpha(
+                        theme.palette.text.primary,
+                        0.1,
+                      )}`,
                       "&:hover": {
                         backgroundColor: theme.palette.background.paper,
-                        boxShadow: "0 3px 8px rgba(0,0,0,0.2)",
+                      },
+                      "&.Mui-disabled": {
+                        opacity: 0.4,
+                        backgroundColor: theme.palette.background.paper,
                       },
                     }}
                   >
                     <i
-                      className="fi fi-rs-angle-small-left"
+                      className={`fi fi-rr-${
+                        isRTL ? "angle-small-right" : "angle-small-left"
+                      }`}
                       style={{
-                        fontSize: "14px",
+                        fontSize: "16px",
                         display: "flex",
                         lineHeight: 1,
-                        color: theme.palette.text.primary,
+                        color: theme.palette.neutral[1050],
                       }}
                     />
                   </IconButton>
@@ -544,24 +678,28 @@ const ProductImageView = ({
                       height: 30,
                       borderRadius: "50%",
                       backgroundColor: theme.palette.background.paper,
-                      boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
-                      "&.Mui-disabled": {
-                        opacity: 0.5,
-                        backgroundColor: theme.palette.background.paper,
-                      },
+                      boxShadow: `0 2px 8px ${alpha(
+                        theme.palette.text.primary,
+                        0.1,
+                      )}`,
                       "&:hover": {
                         backgroundColor: theme.palette.background.paper,
-                        boxShadow: "0 3px 8px rgba(0,0,0,0.2)",
+                      },
+                      "&.Mui-disabled": {
+                        opacity: 0.4,
+                        backgroundColor: theme.palette.background.paper,
                       },
                     }}
                   >
                     <i
-                      className="fi fi-rs-angle-small-right"
+                      className={`fi fi-rr-${
+                        isRTL ? "angle-small-left" : "angle-small-right"
+                      }`}
                       style={{
-                        fontSize: "14px",
+                        fontSize: "16px",
                         display: "flex",
                         lineHeight: 1,
-                        color: theme.palette.text.primary,
+                        color: theme.palette.neutral[1050],
                       }}
                     />
                   </IconButton>
@@ -573,15 +711,7 @@ const ProductImageView = ({
       </NoSsr>
 
       {allThumbs?.length > 0 && (
-        <SliderCustom
-          sx={{
-            margin: "12px 0px 0px 0px !important",
-            "& .slick-list": { padding: "2px 0" },
-            "& .slick-track": { display: "flex", alignItems: "stretch" },
-            "& .slick-slide": { height: "auto", padding: "0 4px" },
-            "& .slick-slide > div": { height: "100%" },
-          }}
-        >
+        <Box sx={{ position: "relative", mt: "12px", p: "2px", mx: thumbsInset }}>
           <CustomSlider
             items={allThumbs}
             getKey={(item, index) => (item === VIDEO_SENTINEL ? "video-thumb" : index)}
@@ -602,24 +732,16 @@ const ProductImageView = ({
                         alignItems: "center",
                         justifyContent: "center",
                         overflow: "hidden",
-                        backgroundColor: "#2a2a2a",
                       }}
                     >
                       {videoMeta?.previewType === "upload" &&
                       videoMeta?.inlineUrl ? (
-                        <video
+                        <Box
+                          component="video"
                           src={videoMeta.inlineUrl}
                           muted
                           playsInline
-                          style={{
-                            position: "absolute",
-                            inset: 0,
-                            width: "100%",
-                            height: "100%",
-                            objectFit: "cover",
-                            opacity: 0.55,
-                            pointerEvents: "none",
-                          }}
+                          sx={FILL_VIDEO_SX}
                         />
                       ) : (
                         <Box
@@ -632,7 +754,6 @@ const ProductImageView = ({
                             width: "100%",
                             height: "100%",
                             objectFit: "cover",
-                            opacity: 0.55,
                             pointerEvents: "none",
                           }}
                         />
@@ -644,24 +765,27 @@ const ProductImageView = ({
                           left: "50%",
                           transform: "translate(-50%, -50%)",
                           zIndex: 2,
-                          width: 18,
-                          height: 18,
+                          width: 24,
+                          height: 24,
                           borderRadius: "50%",
-                          backgroundColor: "rgba(255,255,255,0.92)",
+                          backgroundColor: theme.palette.whiteContainer.main,
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
+                          boxShadow: `0 0 16px -1px ${alpha(
+                            theme.palette.text.primary,
+                            0.1,
+                          )}`,
                         }}
                       >
                         <i
                           className="fi fi-sr-play"
                           style={{
-                            color: "#1a1a1a",
-                            fontSize: 9,
+                            color: theme.palette.neutral[450],
+                            fontSize: 12,
                             display: "flex",
                             lineHeight: 1,
-                            marginLeft: "1.5px",
+                            marginLeft: "2px",
                           }}
                         />
                       </Box>
@@ -684,13 +808,38 @@ const ProductImageView = ({
                 </ChildrenImageWrapper>
               );
             }}
-            arrowVariant="inline"
-            stretchItems={false}
-            slidesPerView={5}
+            arrowVariant="none"
+            slidesPerView="auto"
             spaceBetween={8}
-            breakpoints={THUMBS_BREAKPOINTS}
+            allowOverflowY={false}
+            swiperProps={{
+              onSwiper: (swiper) => {
+                thumbsSwiperRef.current = swiper;
+                syncThumbsOverflow(swiper);
+              },
+              onResize: syncThumbsOverflow,
+              onUpdate: syncThumbsOverflow,
+              onLock: syncThumbsOverflow,
+              onUnlock: syncThumbsOverflow,
+            }}
           />
-        </SliderCustom>
+          {thumbsOverflow && imageIndex > 0 && (
+            <ThumbArrow
+              side={isRTL ? "right" : "left"}
+              icon={isRTL ? "angle-small-right" : "angle-small-left"}
+              ramp={THUMB_PREV_RAMP}
+              onClick={goPrev}
+            />
+          )}
+          {thumbsOverflow && imageIndex < allThumbs.length - 1 && (
+            <ThumbArrow
+              side={isRTL ? "left" : "right"}
+              icon={isRTL ? "angle-small-left" : "angle-small-right"}
+              ramp={THUMB_NEXT_RAMP}
+              onClick={goNext}
+            />
+          )}
+        </Box>
       )}
 
       <CustomModal

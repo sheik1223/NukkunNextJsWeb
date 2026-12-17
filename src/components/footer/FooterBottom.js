@@ -1,8 +1,8 @@
 import { IconButton, NoSsr, Typography, useTheme } from "@mui/material";
 import { Box, Stack } from "@mui/system";
 import { t } from "i18next";
-import { useRouter } from "next/router";
 import CustomImageContainer from "../CustomImageContainer";
+import RouteLink from "components/common/RouteLink";
 import {
   Facebook,
   Instragram,
@@ -13,11 +13,6 @@ import {
 
 const FooterBottom = ({ configData }) => {
   const theme = useTheme();
-  const router = useRouter();
-
-  const handleClickToRoute = (href) => {
-    router.push(href, undefined, { shallow: true });
-  };
 
   const iconHandler = (name) => {
     switch (name) {
@@ -44,22 +39,23 @@ const FooterBottom = ({ configData }) => {
       sx={{ flexShrink: 0 }}
     >
       {configData?.social_media?.map((item, index) => (
-        <IconButton
-          key={index}
-          onClick={() => window.open(item.link)}
-          sx={{
-            padding: 0,
-            color: theme.palette.primary.icon,
-            transition: "all ease 0.3s",
-            "&:hover": {
-              transform: "scale(1.14)",
-              color: theme.palette.primary.main,
-              backgroundColor: "transparent",
-            },
-          }}
-        >
-          {iconHandler(item.name)}
-        </IconButton>
+        <RouteLink key={index} href={item.link} external>
+          <IconButton
+            component="span"
+            sx={{
+              padding: 0,
+              color: theme.palette.primary.icon,
+              transition: "all ease 0.3s",
+              "&:hover": {
+                transform: "scale(1.14)",
+                color: theme.palette.primary.main,
+                backgroundColor: "transparent",
+              },
+            }}
+          >
+            {iconHandler(item.name)}
+          </IconButton>
+        </RouteLink>
       ))}
     </Stack>
   );
@@ -73,7 +69,9 @@ const FooterBottom = ({ configData }) => {
         justifyContent: mobile ? "center" : "flex-end",
         columnGap: mobile ? "20px" : "40px",
         rowGap: mobile ? "4px" : "8px",
-        flexShrink: 0,
+        // Desktop: let the row shrink and wrap instead of running off screen.
+        flexShrink: mobile ? 0 : 1,
+        minWidth: 0,
       }}
     >
       {[
@@ -101,22 +99,23 @@ const FooterBottom = ({ configData }) => {
       ].map(
         ({ label, href, show }) =>
           show && (
-            <Typography
-              key={href}
-              onClick={() => handleClickToRoute(href)}
-              sx={{
-                fontSize: mobile ? "12px" : "14px",
-                fontWeight: mobile ? 600 : 400,
-                color: "neutral.1050",
-                lineHeight: 1.2,
-                letterSpacing: mobile ? "-0.24px" : 0,
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-                "&:hover": { color: "primary.main" },
-              }}
-            >
-              {t(label)}
-            </Typography>
+            <RouteLink key={href} href={href}>
+              <Typography
+                component="span"
+                sx={{
+                  fontSize: mobile ? "12px" : "14px",
+                  fontWeight: mobile ? 600 : 400,
+                  color: "neutral.1050",
+                  lineHeight: 1.2,
+                  letterSpacing: mobile ? "-0.24px" : 0,
+                  whiteSpace: "nowrap",
+                  cursor: "pointer",
+                  "&:hover": { color: "primary.main" },
+                }}
+              >
+                {t(label)}
+              </Typography>
+            </RouteLink>
           )
       )}
     </Box>
@@ -167,7 +166,8 @@ const FooterBottom = ({ configData }) => {
             display: { xs: "none", md: "flex" },
             maxWidth: "1312px",
             mx: "auto",
-            px: 0,
+            px: "24px",
+            "@media (min-width:1360px)": { px: 0 },
             py: "20px",
             alignItems: "center",
             gap: "48px",

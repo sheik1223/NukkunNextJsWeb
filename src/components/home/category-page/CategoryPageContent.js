@@ -5,15 +5,16 @@ import FoodSearchFilterDrawer from "components/home/search/FoodSearchFilterDrawe
 import ModuleSearchBanner from "components/home/module-wise-components/shared/ModuleSearchBanner";
 import SectionSearchBar from "components/home/module-wise-components/shared/SectionSearchBar";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import { getCategoryUrlParam } from "helper-functions/getCategoryUrlParam";
 import { useRouter } from "next/router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch } from "react-redux";
 import { useTranslation } from "react-i18next";
 import {
   setSelectedCategories,
   setStoreSelectedItems,
 } from "redux/slices/categoryIds";
-import CategoryMobilePageBar from "./CategoryMobilePageBar";
+import MobileHeaderSearchBar from "components/common/MobileHeaderSearchBar";
 import TabbedSectionResult from "components/home/section-page/TabbedSectionResult";
 
 const TAB_ALL = "all";
@@ -22,60 +23,6 @@ const TAB_STORES = "stores";
 
 const ALL_TAB_LIMIT = 10;
 const PAGE_LIMIT = 20;
-
-// ── Sub-category chips (mobile only) ────────────────────────────────────────
-const SubCategoryChips = ({ subCategories, activeSubCatId, onSelect }) => {
-  if (!subCategories.length) return null;
-  return (
-    <Box
-      sx={{
-        display: { xs: "flex", md: "none" },
-        gap: "8px",
-        overflowX: "auto",
-        scrollbarWidth: "none",
-        "&::-webkit-scrollbar": { display: "none" },
-        px: { xs: "16px", md: 0 },
-        mt: { xs: "45px !important", md: 0 },
-      }}
-    >
-      {subCategories.map((sub) => {
-        const isActive = activeSubCatId === sub?.id;
-        return (
-          <Box
-            key={sub?.id}
-            onClick={() => onSelect(sub?.id)}
-            sx={{
-              flexShrink: 0,
-              height: "32px",
-              px: "14px",
-              display: "flex",
-              alignItems: "center",
-              borderRadius: "9999px",
-              cursor: "pointer",
-              userSelect: "none",
-              backgroundColor: isActive
-                ? "primary.main"
-                : { xs: "transparent", md: "background.secondary" },
-            }}
-          >
-            <Typography
-              sx={{
-                fontSize: "12px",
-                fontWeight: 600,
-                color: isActive ? "#fff" : "neutral.1050",
-                whiteSpace: "nowrap",
-                letterSpacing: "-0.36px",
-                lineHeight: 1.2,
-              }}
-            >
-              {sub?.name}
-            </Typography>
-          </Box>
-        );
-      })}
-    </Box>
-  );
-};
 
 // ── Main ────────────────────────────────────────────────────────────────────
 const CategoryPageContent = () => {
@@ -89,12 +36,25 @@ const CategoryPageContent = () => {
   const q = typeof router.query.q === "string" ? router.query.q.trim() : "";
   const moduleParam =
     typeof router.query.module === "string" ? router.query.module : undefined;
-  const activeTab = router.query.tab || TAB_ALL;
+  const isPharmacy = moduleType === "pharmacy";
+  const requestedTab = router.query.tab || TAB_ALL;
+  const activeTab =
+    isPharmacy && requestedTab === TAB_ALL ? TAB_ITEMS : requestedTab;
 
   const [activeSubCatId, setActiveSubCatId] = useState(null);
   const [filterAnchorEl, setFilterAnchorEl] = useState(null);
   const [appliedFilterCount, setAppliedFilterCount] = useState(0);
   const [appliedFilters, setAppliedFilters] = useState({});
+  const [mobileSearch, setMobileSearch] = useState(q);
+
+  const commitMobileSearch = (val) => {
+    const trimmed = val.trim();
+    const { q: _removed, ...rest } = router.query;
+    const nextQuery = trimmed ? { ...rest, q: trimmed } : rest;
+    router.push({ pathname: router.pathname, query: nextQuery }, undefined, {
+      shallow: true,
+    });
+  };
 
   // Fetch all categories to build breadcrumb + sub-category chips
   const { data: categoriesResponse } = useGetCategories();
@@ -137,11 +97,12 @@ const CategoryPageContent = () => {
         }
       }
     }
-    if (parent) {
+    const parentParam = getCategoryUrlParam(parent?.slug, parent?.id);
+    if (parent && parentParam) {
       items.push({
         key: "parent-category",
         label: parent?.name,
-        onRedirect: `/home/category/${parent?.slug || parent?.id}?id=${
+        onRedirect: `/home/category/${parentParam}?id=${
           parent?.id
         }${moduleParam ? `&module=${moduleParam}` : ""}`,
       });
@@ -161,20 +122,30 @@ const CategoryPageContent = () => {
     dispatch(setStoreSelectedItems(ids));
   }, [router.isReady, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSubCatClick = (subId) => {
-    const next = activeSubCatId === subId ? null : subId;
+  useEffect(() => {
+    setMobileSearch(q);
+  }, [q]);
+
+  const setActiveSubCategory = (next) => {
     setActiveSubCatId(next);
     dispatch(setSelectedCategories(next ? [next] : [Number(id)]));
     dispatch(setStoreSelectedItems(next ? [next] : [Number(id)]));
   };
 
-  const handleTabChange = (tab) => {
-    setAppliedFilters({});
-    setAppliedFilterCount(0);
-    router.push({ query: { ...router.query, tab } }, undefined, {
-      shallow: true,
-    });
-  };
+  const handleTabChange = useCallback(
+    (tab) => {
+      setAppliedFilters({});
+      setAppliedFilterCount(0);
+      router.push({ query: { ...router.query, tab } }, undefined, {
+        shallow: true,
+      });
+    },
+    [router],
+  );
+
+  const handleFilterOpen = useCallback((e) => {
+    setFilterAnchorEl(e?.currentTarget ?? document.body);
+  }, []);
 
   const handleFilterApply = (filters) => {
     setAppliedFilters(filters ?? {});
@@ -220,7 +191,7 @@ const CategoryPageContent = () => {
     {
       ...baseParams,
       currentTab: 0,
-      page_limit: isAllTab ? ALL_TAB_LIMIT : PAGE_LIMIT,
+      page_limit: PAGE_LIMIT,
     },
     () => {},
     isReady && (isAllTab || isItemsTab),
@@ -236,14 +207,22 @@ const CategoryPageContent = () => {
     {
       ...baseParams,
       currentTab: 1,
-      page_limit: isAllTab ? ALL_TAB_LIMIT : PAGE_LIMIT,
+      page_limit: PAGE_LIMIT,
     },
     () => {},
     isReady && (isAllTab || isStoresTab),
   );
 
-  const items = itemsData?.pages?.flatMap((p) => p?.products ?? []) ?? [];
-  const stores = storesData?.pages?.flatMap((p) => p?.stores ?? []) ?? [];
+  const items = useMemo(() => {
+    const allItems =
+      itemsData?.pages?.flatMap((p) => p?.products ?? []) ?? [];
+    return isAllTab ? allItems.slice(0, ALL_TAB_LIMIT) : allItems;
+  }, [itemsData, isAllTab]);
+  const stores = useMemo(() => {
+    const allStores =
+      storesData?.pages?.flatMap((p) => p?.stores ?? []) ?? [];
+    return isAllTab ? allStores.slice(0, ALL_TAB_LIMIT) : allStores;
+  }, [storesData, isAllTab]);
 
   const itemsLabel =
     moduleType === "food"
@@ -260,6 +239,8 @@ const CategoryPageContent = () => {
       ? t("Restaurants")
       : moduleType === "service"
       ? t("Service Providers")
+      : isPharmacy
+      ? t("Pharmacy")
       : t("Stores");
 
   const searchPlaceholder = t("Search Here...");
@@ -276,16 +257,22 @@ const CategoryPageContent = () => {
     ? "Search for Services"
     : "Search for Grocery";
 
+  const mobileFilterCount = appliedFilterCount + (activeSubCatId ? 1 : 0);
+
   return (
     <>
-      {/* Mobile sticky search + filter row (title bar comes from MobileNavBar) */}
-      <CategoryMobilePageBar
-        placeholder={searchPlaceholder}
+      {/* Mobile back+title+search+filter bar */}
+      <MobileHeaderSearchBar
+        title={currentCategoryName || t("Category")}
+        searchValue={mobileSearch}
+        onSearchChange={setMobileSearch}
+        onSearchCommit={commitMobileSearch}
+        searchPlaceholder={searchPlaceholder}
         onFilterOpen={() => setFilterAnchorEl(document.body)}
-        filterCount={appliedFilterCount}
+        filterCount={mobileFilterCount}
       />
 
-      <Stack spacing={{ xs: 2, md: 0.5 }}>
+      <Stack>
         {/* Desktop search banner */}
         <Box sx={{ display: { xs: "none", md: "block" } }}>
           <ModuleSearchBanner
@@ -300,14 +287,8 @@ const CategoryPageContent = () => {
           />
         </Box>
 
-        {/* Mobile sub-category chips */}
-        <SubCategoryChips
-          subCategories={subCategories}
-          activeSubCatId={activeSubCatId}
-          onSelect={handleSubCatClick}
-        />
-
         {/* Result section (includes desktop filter bar + tabbed content) */}
+        <Box sx={{ mt: { xs: 0, md: "16px" } }}>
         <TabbedSectionResult
           breadcrumbItems={breadcrumbItems}
           activeTab={activeTab}
@@ -325,10 +306,10 @@ const CategoryPageContent = () => {
           fetchMoreItems={fetchMoreItems}
           fetchMoreStores={fetchMoreStores}
           appliedFilterCount={appliedFilterCount}
-          onFilterOpen={(e) =>
-            setFilterAnchorEl(e?.currentTarget ?? document.body)
-          }
+          hideAllTab={isPharmacy}
+          onFilterOpen={handleFilterOpen}
         />
+        </Box>
       </Stack>
 
       <FoodSearchFilterDrawer
@@ -341,6 +322,10 @@ const CategoryPageContent = () => {
         showPriceRange={!isStoresTab}
         showCategories={false}
         categories={[]}
+        showSubCategory={subCategories.length > 0}
+        subCategories={subCategories}
+        activeSubCategoryId={activeSubCatId}
+        onSubCategoryChange={setActiveSubCategory}
       />
     </>
   );

@@ -30,7 +30,7 @@ import { useTheme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "react-query";
 import { useRouter } from "next/router";
-import moment from "moment";
+import dayjs from "dayjs";
 import toast from "react-hot-toast";
 
 import useGetProActiveOffer from "../../../api-manage/hooks/react-query/pro-plans/useGetProActiveOffer";
@@ -61,7 +61,7 @@ const toNumber = (v, fallback = 0) => {
 
 const formatDate = (raw) => {
   if (!raw) return DASH;
-  const m = moment(raw);
+  const m = dayjs(raw);
   return m.isValid() ? m.format("MMMM D, YYYY") : DASH;
 };
 
@@ -281,7 +281,7 @@ const SubscriptionPlanPage = () => {
 
   const daysRemainingExplicit = toNumber(sub.days_remaining, NaN);
   const daysRemainingDerived = expiresOnRaw
-    ? Math.max(0, moment(expiresOnRaw).diff(moment(), "days"))
+    ? Math.max(0, dayjs(expiresOnRaw).diff(dayjs(), "days"))
     : NaN;
   const daysRemainingValue = Number.isFinite(daysRemainingExplicit)
     ? daysRemainingExplicit

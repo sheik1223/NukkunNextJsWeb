@@ -3,12 +3,17 @@ import RentalProviderBanner from "./RentalProviderBanner";
 import RentalFilterLayout from "../global/RentalFilterLayout";
 import { provider_details } from "components/home/module-wise-components/rental/rental-api-manage/ApiRoutes";
 
-const RentalProviderDetailsPage = ({ configData }) => {
+const RentalProviderDetailsPage = ({ configData, initialProviderDetails }) => {
 	return (
-		<CustomContainer>
+		<CustomContainer noMobilePadding>
 			<RentalFilterLayout
 				api_endpoint={provider_details}
-				topContent={<RentalProviderBanner configData={configData} />}
+				topContent={
+					<RentalProviderBanner
+						configData={configData}
+						initialProviderDetails={initialProviderDetails}
+					/>
+				}
 			/>
 		</CustomContainer>
 	);

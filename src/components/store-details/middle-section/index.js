@@ -39,7 +39,6 @@ import { useSelector } from "react-redux";
 
 import { getDiscountedAmount } from "helper-functions/CardHelpers";
 import { ModuleTypes } from "helper-functions/moduleTypes";
-import { useInView } from "react-intersection-observer";
 import { removeDuplicates } from "utils/CustomFunctions";
 import DotSpin from "../../DotSpin";
 import SearchIcon from "@mui/icons-material/Search";
@@ -188,7 +187,6 @@ const MiddleSection = (props) => {
     ownCategories,
     isSmall,
     storeShare,
-    setExpanded,
     condensedHeaderVisible,
   } = props;
   const theme = useTheme();
@@ -208,6 +206,8 @@ const MiddleSection = (props) => {
   const router = useRouter();
   const { id } = router.query;
   const storeId = storeDetails?.id;
+  const isPharmacy = getCurrentModuleType() === ModuleTypes.PHARMACY;
+  const pharmacyStoreId = isPharmacy && storeId ? storeId : undefined;
 
   const { data: storeBundlesData } = useGetStoreBundles({
     store_id: storeId,
@@ -370,7 +370,6 @@ const MiddleSection = (props) => {
   // the same `offset` state but the inView-driven bump effect below is
   // also disabled, so neither path keeps requesting more.
   const limit = 100;
-  const { ref, inView } = useInView();
   const [offset, setOffset] = useState(1);
   const pageParams = {
     storeId: storeId,
@@ -440,6 +439,16 @@ const MiddleSection = (props) => {
     }
   };
 
+  const mergeCategoryWiseItemIds = (prev, next) => {
+    if (!next) return prev;
+    if (!prev) return next;
+    const merged = { ...prev };
+    Object.entries(next).forEach(([bucketId, ids]) => {
+      merged[bucketId] = [...new Set([...(merged[bucketId] || []), ...(ids || [])])];
+    });
+    return merged;
+  };
+
   const handleSuccess = (res) => {
     if (res) {
       const normalizedProducts = normalizeItemsResponse(res);
@@ -462,6 +471,10 @@ const MiddleSection = (props) => {
               payload: {
                 ...res,
                 products: withoutDuplicacy,
+                categoryWiseItemIds: mergeCategoryWiseItemIds(
+                  state?.data?.categoryWiseItemIds,
+                  res?.categoryWiseItemIds
+                ),
               },
             });
           }
@@ -718,9 +731,6 @@ const MiddleSection = (props) => {
   const handleOpenSerach = () => {
     setOpen(!open);
   };
-  if (inView) {
-    setExpanded(false);
-  }
   const checkModuleWiseFilterItem = () => {
     if (getCurrentModuleType() === ModuleTypes.FOOD) {
       return filterTypeItems;
@@ -1107,27 +1117,44 @@ const MiddleSection = (props) => {
               ) : (
                 (() => {
                   const allProducts = state.data?.products ?? [];
+                  const categoryWiseItemIds = state.data?.categoryWiseItemIds;
                   console.log({ allProducts });
 
-                  // Group products by their category id. Defensive: handle both
-                  // `category_ids: [{id, ...}]` (object form) and
-                  // `category_ids: [25, 40]` (id-only form), and fall back to
-                  // the primary `category_id` if the array is missing/empty.
                   const productsByCategory = {};
-                  allProducts.forEach((p) => {
-                    const ids = new Set();
-                    (p?.category_ids || []).forEach((c) => {
-                      const id = c?.id ?? c;
-                      if (id != null) ids.add(String(id));
+                  if (
+                    categoryWiseItemIds &&
+                    Object.keys(categoryWiseItemIds).length > 0
+                  ) {
+                    const productsById = new Map(
+                      allProducts.map((p) => [String(p?.id), p])
+                    );
+                    Object.entries(categoryWiseItemIds).forEach(
+                      ([bucketId, itemIds]) => {
+                        productsByCategory[bucketId] = (itemIds || [])
+                          .map((id) => productsById.get(String(id)))
+                          .filter(Boolean);
+                      }
+                    );
+                  } else {
+                    // Group products by their category id. Defensive: handle both
+                    // `category_ids: [{id, ...}]` (object form) and
+                    // `category_ids: [25, 40]` (id-only form), and fall back to
+                    // the primary `category_id` if the array is missing/empty.
+                    allProducts.forEach((p) => {
+                      const ids = new Set();
+                      (p?.category_ids || []).forEach((c) => {
+                        const id = c?.id ?? c;
+                        if (id != null) ids.add(String(id));
+                      });
+                      if (ids.size === 0 && p?.category_id != null) {
+                        ids.add(String(p.category_id));
+                      }
+                      ids.forEach((id) => {
+                        if (!productsByCategory[id]) productsByCategory[id] = [];
+                        productsByCategory[id].push(p);
+                      });
                     });
-                    if (ids.size === 0 && p?.category_id != null) {
-                      ids.add(String(p.category_id));
-                    }
-                    ids.forEach((id) => {
-                      if (!productsByCategory[id]) productsByCategory[id] = [];
-                      productsByCategory[id].push(p);
-                    });
-                  });
+                  }
 
                   const sections = [
                     {
@@ -1175,6 +1202,7 @@ const MiddleSection = (props) => {
                                       item={item}
                                       variant="vertical"
                                       isStore
+                                      storeId={pharmacyStoreId}
                                     />
                                   )}
                                   arrowVariant="section"
@@ -1196,13 +1224,7 @@ const MiddleSection = (props) => {
                                   spaceBetween={16}
                                   breakpoints={POPULAR_SLIDER_BREAKPOINTS}
                                   wrapperSx={{
-                                    "& .swiper": {
-                                      py: 0.5,
-                                      maskImage:
-                                        "linear-gradient(to right, black 0, black 88%, transparent 100%)",
-                                      WebkitMaskImage:
-                                        "linear-gradient(to right, black 0, black 88%, transparent 100%)",
-                                    },
+                                    "& .swiper": { py: 0.5 },
                                   }}
                                 />
                               </Box>
@@ -1275,6 +1297,7 @@ const MiddleSection = (props) => {
                                       variant="horizontal"
                                       isStore
                                       max_width="100%"
+                                      storeId={pharmacyStoreId}
                                     />
                                   ))}
                                 </Box>

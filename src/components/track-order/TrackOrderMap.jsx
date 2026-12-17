@@ -8,6 +8,8 @@ const TrackOrderMap = ({
   trackOrderData,
   userLocation,
   getCurrentLocation,
+  mapContainerStyle,
+  inSheet,
 }) => {
   const [dLat, setDLat] = React.useState({
     lat: 0,
@@ -22,9 +24,15 @@ const TrackOrderMap = ({
       });
     }
   }, [trackOrderData?.delivery_man?.lat]);
+  const riderPosition = inSheet
+    ? {
+        lat: trackOrderData?.delivery_man?.lat ?? 0,
+        lng: trackOrderData?.delivery_man?.lng ?? 0,
+      }
+    : dLat;
   return (
     <Stack
-      paddingInline={{ xs: "0px", md: "25px" }}
+      paddingInline={inSheet ? "0px" : { xs: "0px", md: "25px" }}
       position="relative"
       width="100%"
 
@@ -34,14 +42,14 @@ const TrackOrderMap = ({
         longitude={userLocation?.lng}
         deliveryManLat={
           trackOrderData?.delivery_man!==null
-            ? dLat?.lat
+            ? riderPosition?.lat
             : trackOrderData?.module_type === "parcel"
             ? trackOrderData?.receiver_details?.latitude
             : trackOrderData?.store?.latitude
         }
         deliveryManLng={
           trackOrderData?.delivery_man!==null
-            ? dLat?.lng
+            ? riderPosition?.lng
             : trackOrderData?.module_type === "parcel"
             ? trackOrderData?.receiver_details?.longitude
             : trackOrderData?.store?.longitude
@@ -50,6 +58,7 @@ const TrackOrderMap = ({
         store={trackOrderData?.store}
         deliveryMan={trackOrderData?.delivery_man}
         receiver={trackOrderData?.delivery_address}
+        mapContainerStyle={mapContainerStyle}
       />
 
     </Stack>

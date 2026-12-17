@@ -13,6 +13,7 @@ import { CustomStackFullWidth } from "../../../../styled-components/CustomStyles
 import { VIEW_ALL_TEXT } from "../../../../utils/staticTexts";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import { handleStoreRedirect } from "helper-functions/handleStoreRedirect";
+import { getCategoryUrlParam } from "helper-functions/getCategoryUrlParam";
 
 const CollapsableMenu = ({
   value,
@@ -52,8 +53,10 @@ const CollapsableMenu = ({
           query: { categoryId: id },
         });
       } else {
+        const param = getCategoryUrlParam(slug, id);
+        if (!param) return;
         router.push({
-          pathname: `/home/category/${slug || id}`,
+          pathname: `/home/category/${param}`,
           query: {
             id,
             module: `${getModuleId()}`,

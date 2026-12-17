@@ -16,7 +16,7 @@ const getData = async (order_id, guestId) => {
   return getApiList(data) ?? getApiContent(data);
 };
 
-export default function useGetOrderDetails(order_id, guestId) {
+export default function useGetOrderDetails(order_id, guestId, initialData) {
   // Key by order_id (+ guestId) so each order is its own cache entry. With a
   // static key, switching orders reused the previous order's cached data — so
   // `isLoading` stayed false (no shimmer) and stale details flashed until the
@@ -30,6 +30,7 @@ export default function useGetOrderDetails(order_id, guestId) {
     {
       enabled: false,
       onError: onSingleErrorResponse,
+      ...(initialData ? { initialData } : {}),
     }
   );
 }

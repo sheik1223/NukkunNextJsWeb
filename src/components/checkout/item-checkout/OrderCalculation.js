@@ -27,7 +27,6 @@ import {
   getInfoFromZoneData,
   getProductDiscount,
   getSubTotalPrice,
-  getTaxableTotalPrice,
   handleDistance,
   handlePurchasedAmount,
 } from "utils/CustomFunctions";
@@ -78,13 +77,10 @@ const OrderCalculation = (props) => {
     additionalCharge,
     payableAmount,
     cashbackAmount,
-    handleExtraPackaging,
     isPackaging,
     packagingCharge,
     customerData,
-    initVauleEx,
     isLoading,
-    taxAmount,
     scheduleAt,
     selectedDeliveryOption,
     areaZipParams,
@@ -92,12 +88,16 @@ const OrderCalculation = (props) => {
     setSummaryLoading,
     currentZoneInfo,
     setDeliveryOptions,
+    isBuyNow,
+    buyNowCart,
+    repeatOrderCount,
   } = props;
 
   // Express / slightly_delay surcharge from the DeliverySpeedOptions row.
   // Zero on take-away or when a free-delivery coupon is in effect.
   const deliveryOptionSurcharge =
-    orderType === "delivery" && couponDiscount?.coupon_type !== "free_delivery"
+    (orderType === "delivery" || orderType === "schedule_order") &&
+    couponDiscount?.coupon_type !== "free_delivery"
       ? Number(selectedDeliveryOption?.surcharge) || 0
       : 0;
 
@@ -203,7 +203,7 @@ const OrderCalculation = (props) => {
   const proDeliveryConditionsMet =
     isProActive &&
     proBenefit?.type === "delivery_fee" &&
-    orderType === "delivery" &&
+    (orderType === "delivery" || orderType === "schedule_order") &&
     proMinSatisfied &&
     !deliveryAlreadyFreeByCoupon;
   const proDeliveryOfferType = proBenefit?.offer_type;
@@ -229,6 +229,9 @@ const OrderCalculation = (props) => {
     couponCode: couponDiscount?.code,
     // area_id / zip_code_id — the zone's rule prices off these.
     ...(areaZipParams || {}),
+    isBuyNow,
+    cart: isBuyNow ? buyNowCart : undefined,
+    extraPackagingAmount: isPackaging && packagingCharge > 0 ? packagingCharge : undefined,
   });
   const checkoutSummary = checkoutSummaryQuery?.data;
   const summaryDelivery = checkoutSummary?.delivery;
@@ -237,14 +240,46 @@ const OrderCalculation = (props) => {
     setQuoteUnavailable?.(quoteUnavailable);
   }, [quoteUnavailable]);
   useEffect(() => {
-    setSummaryLoading?.(checkoutSummaryQuery.isFetching);
-  }, [checkoutSummaryQuery.isFetching]);
-  useEffect(() => {
     setDeliveryOptions?.(checkoutSummary?.delivery_options);
   }, [checkoutSummary?.delivery_options]);
   // Passed through untouched — the rows below read `price`, `price_type`,
   // `customer_note` and `customer_note_status` off it.
   const surgePrice = checkoutSummary?.surge;
+
+  const repeatCount = Number(repeatOrderCount) || 0;
+  const isRepeatSeries = repeatCount > 1;
+  const seriesMultiplier = isRepeatSeries ? repeatCount : 1;
+  const [showSingleOrder, setShowSingleOrder] = useState(false);
+  const rowDivisor = isRepeatSeries && showSingleOrder ? repeatCount : 1;
+
+  const seriesCheckoutSummaryQuery = useGetCheckoutSummary(
+    {
+      orderType: orderType === "take_away" ? "take_away" : "delivery",
+      storeId: storeData?.id,
+      orderAmount:
+        (getSubTotalPrice(cartList) - getProductDiscount(cartList, storeData)) *
+        seriesMultiplier,
+      distance: handleDistance(distanceData?.data, origin, destination),
+      latitude: destination?.latitude,
+      longitude: destination?.longitude,
+      deliveryType: selectedDeliveryOption?.deliveryType,
+      couponCode: couponDiscount?.code,
+      ...(areaZipParams || {}),
+      extraPackagingAmount: isPackaging && packagingCharge > 0 ? packagingCharge : undefined,
+    },
+    { enabled: isRepeatSeries },
+  );
+  const seriesProOrderDiscountAmount = isRepeatSeries
+    ? Number(seriesCheckoutSummaryQuery?.data?.pro?.discount) || 0
+    : 0;
+  const seriesProLoading =
+    isRepeatSeries &&
+    seriesCheckoutSummaryQuery.isFetching &&
+    !seriesCheckoutSummaryQuery.data;
+
+  useEffect(() => {
+    setSummaryLoading?.(checkoutSummaryQuery.isFetching || seriesProLoading);
+  }, [checkoutSummaryQuery.isFetching, seriesProLoading]);
 
   // Resolve the raw delivery fee once. Zero result implies the system is
   // already free-delivering for some other reason (free_delivery_over
@@ -419,13 +454,15 @@ const OrderCalculation = (props) => {
   };
 
   useEffect(() => {
-    const billedPrice = orderType !== "delivery" ? 0 : quotedDeliveryCharge;
+    const isHomeDelivery =
+      orderType === "delivery" || orderType === "schedule_order";
+    const billedPrice = !isHomeDelivery ? 0 : quotedDeliveryCharge;
     setDeliveryFee(billedPrice);
     setDeliveryFeeBeforeProDiscount?.(
-      orderType !== "delivery" ? 0 : deliveryFeeBeforeProDiscount,
+      !isHomeDelivery ? 0 : deliveryFeeBeforeProDiscount,
     );
     setMinDeliveryCharge?.(
-      orderType !== "delivery" ? 0 : minimumShippingCharge,
+      !isHomeDelivery ? 0 : minimumShippingCharge,
     );
   }, [
     orderType,
@@ -435,9 +472,10 @@ const OrderCalculation = (props) => {
   ]);
 
   const handleDeliveryFee = () => {
-    const priceBeforeProDiscount = deliveryFeeBeforeProDiscount;
-    const proDiscount = quotedProDeliverySavings;
-    const billedPrice = quotedDeliveryCharge;
+    const priceBeforeProDiscount =
+      (deliveryFeeBeforeProDiscount * seriesMultiplier) / rowDivisor;
+    const proDiscount = (quotedProDeliverySavings * seriesMultiplier) / rowDivisor;
+    const billedPrice = (quotedDeliveryCharge * seriesMultiplier) / rowDivisor;
 
     if (
       proDeliveryBenefitActive &&
@@ -481,22 +519,6 @@ const OrderCalculation = (props) => {
     );
   };
 
-  const handleCouponDiscount = () => {
-    let couponDiscountValue = getCouponDiscount(
-      couponDiscount,
-      storeData,
-      cartList,
-      eligibilityDiscountAmount,
-    );
-
-    if (couponDiscount && couponDiscount.coupon_type === "free_delivery") {
-      setFreeDelivery("true");
-      return 0;
-    } else {
-      return getAmountWithSign(couponDiscountValue);
-    }
-  };
-
   const totalAmountForRefer = couponDiscount
     ? handlePurchasedAmount(cartList) -
       getProductDiscount(cartList, storeData) -
@@ -513,6 +535,40 @@ const OrderCalculation = (props) => {
     customerData?.data?.discount_amount,
     customerData?.data?.discount_amount_type,
   );
+
+  const isFreeDeliveryCoupon = couponDiscount?.coupon_type === "free_delivery";
+  const singleCouponDiscountAmount =
+    couponDiscount && !isFreeDeliveryCoupon
+      ? Number(
+          getCouponDiscount(
+            couponDiscount,
+            storeData,
+            cartList,
+            eligibilityDiscountAmount,
+          ),
+        ) || 0
+      : 0;
+  const seriesCouponDiscountAmount =
+    couponDiscount && !isFreeDeliveryCoupon && isRepeatSeries
+      ? Number(
+          getCouponDiscount(
+            couponDiscount,
+            storeData,
+            cartList.map((item) => ({
+              ...item,
+              quantity: (item?.quantity || 0) * seriesMultiplier,
+            })),
+            eligibilityDiscountAmount * seriesMultiplier,
+          ),
+        ) || 0
+      : singleCouponDiscountAmount * seriesMultiplier;
+  const seriesReferDiscount = isRepeatSeries
+    ? getReferDiscount(
+        totalAmountForRefer * seriesMultiplier,
+        customerData?.data?.discount_amount,
+        customerData?.data?.discount_amount_type,
+      )
+    : referDiscount * seriesMultiplier;
 
   const computeTotalAmount = () => {
     let totalAmount = getCalculatedTotal(
@@ -535,7 +591,9 @@ const OrderCalculation = (props) => {
       checkoutSummary?.tax?.tax_amount,
       surgePrice,
       // Already Pro-discounted and free-delivery-adjusted by the server.
-      orderType === "delivery" ? quotedDeliveryCharge : 0,
+      orderType === "delivery" || orderType === "schedule_order"
+        ? quotedDeliveryCharge
+        : 0,
       eligibilityDiscountAmount,
     );
     totalAmount = Number(totalAmount) + cappedDeliveryOptionSurcharge;
@@ -557,10 +615,29 @@ const OrderCalculation = (props) => {
 
   const computedTotalAmount = computeTotalAmount();
 
+  const orderAmountCouponCorrection = isRepeatSeries
+    ? singleCouponDiscountAmount * seriesMultiplier - seriesCouponDiscountAmount
+    : 0;
+  const orderAmountProCorrection =
+    isRepeatSeries && proOrderDiscountActive && proOrderDiscountAmount > 0
+      ? proOrderDiscountAmount * seriesMultiplier - seriesProOrderDiscountAmount
+      : 0;
+  const orderAmountReferCorrection =
+    isRepeatSeries && profileInfo?.is_valid_for_discount
+      ? referDiscount * seriesMultiplier - seriesReferDiscount
+      : 0;
+  const perOrderComputedTotalAmount = isRepeatSeries
+    ? computedTotalAmount +
+      (orderAmountCouponCorrection +
+        orderAmountProCorrection +
+        orderAmountReferCorrection) /
+        repeatCount
+    : computedTotalAmount;
+
   useEffect(() => {
-    setPayableAmount(computedTotalAmount);
-    dispatch(setTotalAmount(computedTotalAmount));
-  }, [computedTotalAmount]);
+    setPayableAmount(perOrderComputedTotalAmount);
+    dispatch(setTotalAmount(perOrderComputedTotalAmount));
+  }, [perOrderComputedTotalAmount]);
 
   let diffDiscount = {
     value: 0,
@@ -585,6 +662,40 @@ const OrderCalculation = (props) => {
   const finalTotalAmount = profileInfo?.is_valid_for_discount
     ? computedTotalAmount - referDiscount
     : computedTotalAmount;
+
+  const couponSeriesCorrection = isRepeatSeries
+    ? singleCouponDiscountAmount * seriesMultiplier - seriesCouponDiscountAmount
+    : 0;
+  const proSeriesCorrection =
+    isRepeatSeries && proOrderDiscountActive && proOrderDiscountAmount > 0
+      ? proOrderDiscountAmount * seriesMultiplier - seriesProOrderDiscountAmount
+      : 0;
+  const referSeriesCorrection =
+    isRepeatSeries && profileInfo?.is_valid_for_discount
+      ? referDiscount * seriesMultiplier - seriesReferDiscount
+      : 0;
+  const seriesTotal = isRepeatSeries
+    ? finalTotalAmount * seriesMultiplier +
+      couponSeriesCorrection +
+      proSeriesCorrection +
+      referSeriesCorrection
+    : finalTotalAmount;
+  const dTotal = seriesTotal / rowDivisor;
+  const dItemPrice = (getSubTotalPrice(cartList) * seriesMultiplier) / rowDivisor;
+  const dDiscount = (discountedPrice * seriesMultiplier) / rowDivisor;
+  const dCouponDiscount = isRepeatSeries
+    ? seriesCouponDiscountAmount / rowDivisor
+    : singleCouponDiscountAmount;
+  const dReferDiscount = isRepeatSeries
+    ? seriesReferDiscount / rowDivisor
+    : referDiscount;
+  const dProOrderDiscountAmount = isRepeatSeries
+    ? seriesProOrderDiscountAmount / rowDivisor
+    : proOrderDiscountAmount;
+  const dTax =
+    (Number(checkoutSummary?.tax?.tax_amount) * seriesMultiplier) / rowDivisor;
+  const dAdditionalCharge =
+    (Number(configData?.additional_charge) * seriesMultiplier) / rowDivisor;
 
   const text1 = t("After completing the order, you will receive a");
   const text2 = t(
@@ -692,13 +803,44 @@ const OrderCalculation = (props) => {
           </Stack>
         </Grid>
       )}
+      {isRepeatSeries && (
+        <Grid
+          container
+          item
+          xs={12}
+          justifyContent="space-between"
+          alignItems="center"
+          mt="1rem"
+        >
+          <Grid item>
+            <Typography sx={{ fontSize: "14px", color: theme.palette.text.secondary }}>
+              {showSingleOrder
+                ? t("Per order")
+                : `${t("Total for")} ${repeatCount} ${t("orders")}`}
+            </Typography>
+          </Grid>
+          <Grid item>
+            <Typography
+              onClick={() => setShowSingleOrder((prev) => !prev)}
+              sx={{
+                fontSize: "14px",
+                fontWeight: 600,
+                color: theme.palette.primary.main,
+                cursor: "pointer",
+              }}
+            >
+              {showSingleOrder ? t("View total") : t("View single order")}
+            </Typography>
+          </Grid>
+        </Grid>
+      )}
       <CalculationGrid container item xs={12} spacing={1} mt="1rem">
         <Grid item md={8} xs={8}>
           {cartList.length > 1 ? t("Items Price") : t("Item Price")}
         </Grid>
         <Grid item md={4} xs={4} align="right">
           <Typography textTransform="capitalize" align="right">
-            {getAmountWithSign(getSubTotalPrice(cartList))}
+            {getAmountWithSign(dItemPrice)}
           </Typography>
         </Grid>
         <Grid item md={8} xs={8}>
@@ -728,9 +870,11 @@ const OrderCalculation = (props) => {
             spacing={0.5}
           >
             <Typography>{"(-)"}</Typography>
-            <Typography>
-              {storeData ? getAmountWithSign(discountedPrice) : null}
-            </Typography>
+            {storeData ? (
+              <Typography>{getAmountWithSign(dDiscount)}</Typography>
+            ) : (
+              <Skeleton width={50} height={20} variant="text" />
+            )}
           </Stack>
         </Grid>
         {couponDiscount ? (
@@ -780,7 +924,7 @@ const OrderCalculation = (props) => {
                 >
                   <Typography>{"(-)"}</Typography>
                   <Typography>
-                    {storeData && cartList && handleCouponDiscount()}
+                    {storeData && cartList && getAmountWithSign(dCouponDiscount)}
                   </Typography>
                 </Stack>
               )}
@@ -801,7 +945,7 @@ const OrderCalculation = (props) => {
                 spacing={0.5}
               >
                 <Typography>{"(-)"}</Typography>
-                <Typography>{getAmountWithSign(referDiscount)}</Typography>
+                <Typography>{getAmountWithSign(dReferDiscount)}</Typography>
               </Stack>
             </Grid>
           </>
@@ -841,9 +985,13 @@ const OrderCalculation = (props) => {
                 spacing={0.5}
               >
                 <Typography>{"(-)"}</Typography>
-                <Typography>
-                  {getAmountWithSign(proOrderDiscountAmount)}
-                </Typography>
+                {seriesProLoading ? (
+                  <Skeleton variant="text" width="50px" />
+                ) : (
+                  <Typography>
+                    {getAmountWithSign(dProOrderDiscountAmount)}
+                  </Typography>
+                )}
               </Stack>
             </Grid>
           </>
@@ -863,14 +1011,15 @@ const OrderCalculation = (props) => {
               >
                 <Typography>
                   {checkoutSummary?.tax?.tax_included === 0 && <>{"(+)"}</>}
-                  {getAmountWithSign(checkoutSummary?.tax?.tax_amount)}
+                  {getAmountWithSign(dTax)}
                 </Typography>
               </Stack>
             </Grid>
           </>
         ) : null}
         {orderType === "delivery" || orderType === "schedule_order" ? (
-          Number.parseInt(configData?.dm_tips_status) === 1 ? (
+          Number.parseInt(configData?.dm_tips_status) === 1 &&
+          Number(deliveryTip) > 0 ? (
             <>
               <Grid item md={8} xs={8} sx={{ textTransform: "capitalize" }}>
                 {t("Deliveryman tips")}
@@ -912,9 +1061,26 @@ const OrderCalculation = (props) => {
                 spacing={0.5}
               >
                 <Typography>{"(+)"}</Typography>
-                <Typography>
-                  {getAmountWithSign(configData?.additional_charge)}
-                </Typography>
+                <Typography>{getAmountWithSign(dAdditionalCharge)}</Typography>
+              </Stack>
+            </Grid>
+          </>
+        ) : null}
+
+        {isPackaging && packagingCharge > 0 ? (
+          <>
+            <Grid item xs={8}>
+              {t("Extra Packaging")}
+            </Grid>
+            <Grid item xs={4} align="right">
+              <Stack
+                direction="row"
+                alignItems="center"
+                justifyContent="flex-end"
+                spacing={0.5}
+              >
+                <Typography>{"(+)"}</Typography>
+                <Typography>{getAmountWithSign(packagingCharge)}</Typography>
               </Stack>
             </Grid>
           </>
@@ -987,14 +1153,21 @@ const OrderCalculation = (props) => {
                       </Stack>
                     </Grid>
                     <Grid item xs={4} align="right">
-                      {couponDiscount ? (
+                      {!storeData ? (
+                        <Skeleton
+                          width={50}
+                          height={20}
+                          variant="text"
+                          style={{ marginLeft: "auto" }}
+                        />
+                      ) : couponDiscount ? (
                         couponDiscount?.coupon_type === "free_delivery" ? (
                           <Typography>{t("Free")}</Typography>
                         ) : (
-                          storeData && handleDeliveryFee()
+                          handleDeliveryFee()
                         )
                       ) : (
-                        storeData && handleDeliveryFee()
+                        handleDeliveryFee()
                       )}
                     </Grid>
                   </>
@@ -1006,7 +1179,7 @@ const OrderCalculation = (props) => {
 
         {selectedDeliveryOption &&
           selectedDeliveryOption.deliveryType !== "standard" &&
-          orderType === "delivery" &&
+          (orderType === "delivery" || orderType === "schedule_order") &&
           couponDiscount?.coupon_type !== "free_delivery" &&
           cappedDeliveryOptionSurcharge !== 0 && (
             <>
@@ -1050,9 +1223,9 @@ const OrderCalculation = (props) => {
           </Grid>
         )} */}
 
-        <CustomDivider border="1px" />
+        <CustomDivider border="1px" paddingTop="1rem" />
         <TotalGrid container md={12} xs={12} mt="1rem">
-          {isLoading ? (
+          {isLoading || seriesProLoading ? (
             <CustomStackFullWidth
               direction="row"
               alignItems="center"
@@ -1099,12 +1272,13 @@ const OrderCalculation = (props) => {
                   justifyContent="flex-end"
                   spacing={0.5}
                 >
-                  <Typography color={theme.palette.primary.main} align="right">
-                    {" "}
-                    {storeData &&
-                      cartList &&
-                      getAmountWithSign(finalTotalAmount)}
-                  </Typography>
+                  {storeData && cartList ? (
+                    <Typography color={theme.palette.primary.main} align="right">
+                      {getAmountWithSign(dTotal)}
+                    </Typography>
+                  ) : (
+                    <Skeleton width={50} height={20} variant="text" />
+                  )}
                 </Stack>
               </Grid>
             </>
@@ -1133,10 +1307,9 @@ const OrderCalculation = (props) => {
           <Grid item xs={12}>
             <Box
               borderRadius={"5px"}
-              borderLeft={`2px solid ${theme.palette.primary.main}`}
               padding={"0.3rem"}
               paddingLeft={"0.7rem"}
-              backgroundColor={alpha(theme.palette.primary.main, 0.051)}
+              backgroundColor={theme.palette.info.tertiary}
               fontSize={{ xs: "0.7rem" }}
             >
               {cashbackAmount?.cashback_amount > 0

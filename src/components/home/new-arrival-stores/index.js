@@ -217,7 +217,7 @@ const NewArrivalStores = () => {
                   items={newArrivalStores ?? []}
                   getKey={(item, index) => index}
                   renderItem={(item) => (
-                    <Link href={getStoreRedirectURL(item)}>
+                    <Link href={getStoreRedirectURL(item) || "#"}>
                       <FoodNewArrivalCard>
                         <FoodNewArrivalImageBox>
                           <NextImage
@@ -309,7 +309,7 @@ const NewArrivalStores = () => {
                   items={popularData?.stores ?? []}
                   getKey={(item, index) => index}
                   renderItem={(item) => (
-                    <Link href={getStoreRedirectURL(item)}>
+                    <Link href={getStoreRedirectURL(item) || "#"}>
                       <FoodNewArrivalCard>
                         <FoodNewArrivalImageBox>
                           <NextImage

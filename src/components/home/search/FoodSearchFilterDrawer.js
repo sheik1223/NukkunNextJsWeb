@@ -339,6 +339,10 @@ const FilterContent = ({
   showFilterBy,
   showSortBy,
   showQuickAction,
+  showSubCategory,
+  subCategoryOptions,
+  subCategoryId,
+  setSubCategoryId,
   showCategories,
   showType,
   showPriceRange,
@@ -525,7 +529,53 @@ const FilterContent = ({
 
         {showQuickAction && <RowDivider />}
 
-        {/* 3. Price Range */}
+        {/* 3. Sub Category */}
+        {showSubCategory && subCategoryOptions?.length > 0 && (
+          <>
+            <Box sx={{ px: "20px", py: "20px" }}>
+              <SectionLabel>{t("Sub Category")}</SectionLabel>
+              <RadioGroup
+                value={subCategoryId ?? ""}
+                onChange={(e) => setSubCategoryId(e.target.value || null)}
+              >
+                {subCategoryOptions.map((opt) => (
+                  <Stack
+                    key={opt.id ?? "all"}
+                    direction="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    sx={{ py: "6px", cursor: "pointer" }}
+                    onClick={() => setSubCategoryId(opt.id)}
+                  >
+                    <Typography
+                      sx={{
+                        fontSize: "15px",
+                        fontWeight: 400,
+                        color: "neutral.1050",
+                        letterSpacing: "-0.3px",
+                      }}
+                    >
+                      {opt.name}
+                    </Typography>
+                    <Radio
+                      value={opt.id ?? ""}
+                      checked={(subCategoryId ?? null) === opt.id}
+                      size="small"
+                      sx={{
+                        p: 0,
+                        color: theme.palette.neutral[400],
+                        "&.Mui-checked": { color: "primary.main" },
+                      }}
+                    />
+                  </Stack>
+                ))}
+              </RadioGroup>
+            </Box>
+            <RowDivider />
+          </>
+        )}
+
+        {/* 4. Price Range */}
         {showPriceRange && (
           <Box sx={{ px: "20px", py: "20px" }}>
             <SectionLabel>
@@ -816,6 +866,10 @@ const FoodSearchFilterDrawer = ({
   showFilterBy = false,
   showSortBy = true,
   showQuickAction = true,
+  showSubCategory = false,
+  subCategories = [],
+  activeSubCategoryId = null,
+  onSubCategoryChange,
   showCategories = true,
   showType = true,
   showPriceRange = true,
@@ -845,6 +899,7 @@ const FoodSearchFilterDrawer = ({
   const [selectedTypes, setSelectedTypes] = useState([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState([]);
   const [rating, setRating] = useState("");
+  const [subCategoryId, setSubCategoryId] = useState(null);
 
   // Sync state from filterValue when drawer opens
   useEffect(() => {
@@ -857,6 +912,7 @@ const FoodSearchFilterDrawer = ({
     setSelectedTypes(s.selectedTypes);
     setSelectedCategoryIds(s.selectedCategoryIds);
     setRating(s.rating);
+    setSubCategoryId(activeSubCategoryId ?? null);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const currentState = {
@@ -896,14 +952,21 @@ const FoodSearchFilterDrawer = ({
     setSelectedTypes([]);
     setSelectedCategoryIds([]);
     setRating("");
+    setSubCategoryId(null);
     onApply?.({});
+    onSubCategoryChange?.(null);
     onClose();
   };
 
   const handleApply = () => {
     onApply?.(buildOutput(currentState));
+    onSubCategoryChange?.(subCategoryId);
     onClose();
   };
+
+  const subCategoryOptions = showSubCategory && isMobile
+    ? [{ id: null, name: t("All") }, ...subCategories.map((s) => ({ id: s?.id, name: s?.name }))]
+    : [];
 
   const selectedCount = countSelected(currentState);
 
@@ -925,6 +988,10 @@ const FoodSearchFilterDrawer = ({
     showFilterBy,
     showSortBy,
     showQuickAction,
+    showSubCategory,
+    subCategoryOptions,
+    subCategoryId,
+    setSubCategoryId,
     showCategories,
     showType,
     showPriceRange,

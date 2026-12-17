@@ -175,7 +175,7 @@ const DeliveryManTip = ({
         backgroundColor: theme.palette.background.paper,
         borderRadius: "16px",
         boxShadow: "none",
-        padding: { xs: "16px", md: "20px" },
+        padding: "20px",
       }}
     >
       <Stack spacing={0.5}>
@@ -205,7 +205,7 @@ const DeliveryManTip = ({
           direction="row"
           alignItems="flex-start"
           gap={{ xs: 0.75, md: 1 }}
-          mt={{ xs: 1, md: 1.5 }}
+          mt={2.5}
           sx={{
             flexWrap: { xs: "nowrap", md: "wrap" },
             overflowX: { xs: "auto", md: "visible" },
@@ -244,7 +244,7 @@ const DeliveryManTip = ({
           width="100%"
           direction="row"
           spacing={1.8}
-          mt={{ xs: 1, md: 1.5 }}
+          mt={2.5}
         >
           <CustomTextField
             type="number"

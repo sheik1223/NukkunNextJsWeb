@@ -1,12 +1,40 @@
 import { Typography } from "@mui/material";
 import { Stack } from "@mui/system";
+import { useTranslation } from "react-i18next";
 import {
 	getAmountWithSign,
 	getDiscountedAmount,
 } from "../../../helper-functions/CardHelpers";
 
 const PricePreviewWithStock = (props) => {
-	const { state, theme, productDetailsData } = props;
+	const { state, theme, productDetailsData, hideUnit } = props;
+	const { t } = useTranslation();
+	const item = state.modalData[0];
+	const isPharmacy =
+		item?.module_type === "pharmacy" ||
+		item?.module?.module_type === "pharmacy";
+
+	const priceSx = isPharmacy
+		? {
+				fontSize: { xs: "24px", md: "32px" },
+				lineHeight: 1.1,
+				letterSpacing: "-0.02em",
+				color: "neutral.1050",
+				flexWrap: "wrap",
+				gap: "4px",
+				py: "2px",
+				marginTop: 0,
+		  }
+		: { fontSize: { xs: "15px", sm: "24px", md: "32px" }, color: "neutral.1050" };
+	const oldPriceSx = isPharmacy
+		? {
+				fontSize: { xs: "14px", md: "18px" },
+				lineHeight: 1.2,
+				letterSpacing: "-0.03em",
+				color: "customColor.textDefaultSecondary",
+				marginLeft: 0,
+		  }
+		: { fontSize: { xs: "13px", sm: "16px", md: "18px" } };
 
 	const priceWithOrWithoutDiscount = (price) => {
 		return (
@@ -15,7 +43,7 @@ const PricePreviewWithStock = (props) => {
 				display="flex"
 				alignItems="center"
 				fontWeight="700"
-				sx={{ fontSize: { xs: "15px", sm: "24px", md: "32px" }, color: "neutral.1050" }}
+				sx={priceSx}
 				component="h2"
 			>
 				{price ===
@@ -43,7 +71,7 @@ const PricePreviewWithStock = (props) => {
 									marginLeft="8px"
 									fontWeight="400"
 									color={theme.palette.customColor.textGray}
-									sx={{ fontSize: { xs: "13px", sm: "16px", md: "18px" } }}
+									sx={oldPriceSx}
 								>
 									<del>{getAmountWithSign(price)}</del>
 								</Typography>
@@ -63,7 +91,7 @@ const PricePreviewWithStock = (props) => {
 				display="flex"
 				alignItems="center"
 				fontWeight="700"
-				sx={{ fontSize: { xs: "15px", sm: "24px", md: "32px" }, color: "neutral.1050" }}
+				sx={priceSx}
 			>
 				{Number(state?.modalData?.[0]?.discount ?? 0) === 0 ? (
 					<>
@@ -106,7 +134,7 @@ const PricePreviewWithStock = (props) => {
 							marginLeft="8px"
 							fontWeight="400"
 							color={theme.palette.customColor.textGray}
-							sx={{ fontSize: { xs: "13px", sm: "16px", md: "18px" } }}
+							sx={oldPriceSx}
 						>
 							<del>
 								{`${getAmountWithSign(minPrice)} - ${getAmountWithSign(
@@ -147,7 +175,25 @@ const PricePreviewWithStock = (props) => {
 		}
 	};
 
-	return <>{handlePrice()}</>;
+	if (!isPharmacy) return <>{handlePrice()}</>;
+
+	return (
+		<Stack>
+			{handlePrice()}
+			{item?.unit_type && !hideUnit && (
+				<Typography
+					sx={{
+						fontSize: "16px",
+						lineHeight: 1.2,
+						letterSpacing: "-0.03em",
+						color: "customColor.textDefaultSecondary",
+					}}
+				>
+					{t("Per")} {item.unit_type}
+				</Typography>
+			)}
+		</Stack>
+	);
 };
 
 PricePreviewWithStock.propTypes = {};

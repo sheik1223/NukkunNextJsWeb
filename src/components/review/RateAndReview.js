@@ -33,7 +33,7 @@ const parseJson = (raw) => {
 // Expands bogo/bundle rows into their nested items, deduped by item_id, and
 // skips any item_id that already has an entry in the order's `reviews` array
 // (the order-details endpoint doesn't know per-item review state itself).
-const extractReviewableItems = (rows = [], reviewedItemIds = new Set()) => {
+export const extractReviewableItems = (rows = [], reviewedItemIds = new Set()) => {
   const seenItemIds = new Set();
   const result = [];
 
@@ -74,7 +74,7 @@ const extractReviewableItems = (rows = [], reviewedItemIds = new Set()) => {
   return result;
 };
 
-const extractReviewableServiceItems = (details = []) => {
+export const extractReviewableServiceItems = (details = []) => {
   const idByName = new Map();
   details.forEach((row) => {
     if (row?.service_id != null && row?.service_name) {

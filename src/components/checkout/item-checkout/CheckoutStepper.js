@@ -22,6 +22,8 @@ const CheckoutStepper = ({
   storeData,
   homeHref,
   storeHref: storeHrefOverride,
+  hideStoreBreadcrumb = false,
+  titleColor,
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -41,11 +43,12 @@ const CheckoutStepper = ({
   const sourceMatchesStore =
     !queryStoreId || String(sourceItem?.store_id) === queryStoreId;
 
-  const storeName =
-    storeData?.name ||
-    (sourceMatchesStore
-      ? sourceItem?.store_name || sourceItem?.store?.name
-      : null);
+  const storeName = hideStoreBreadcrumb
+    ? null
+    : storeData?.name ||
+      (sourceMatchesStore
+        ? sourceItem?.store_name || sourceItem?.store?.name
+        : null);
   const storeId =
     storeData?.id ||
     queryStoreId ||
@@ -68,7 +71,9 @@ const CheckoutStepper = ({
       ? router.query.store_slug
       : null);
   const storeLinkId = storeSlug || storeId;
-  const computedStoreHref = storeLinkId
+  const isValidStoreLinkId =
+    typeof storeLinkId === "string" || typeof storeLinkId === "number";
+  const computedStoreHref = isValidStoreLinkId
     ? queryModule
       ? `/store/${storeLinkId}?module=${queryModule}`
       : `/store/${storeLinkId}`
@@ -83,7 +88,7 @@ const CheckoutStepper = ({
           display: { xs: "none", md: "block" },
           fontWeight: 700,
           fontSize: { xs: "1.5rem", md: "2rem" },
-          color: theme.palette.neutral[1000],
+          color: titleColor ?? theme.palette.neutral[1000],
         }}
       >
         {currentLabel}
@@ -92,7 +97,10 @@ const CheckoutStepper = ({
         separator={
           <NavigateNextIcon
             fontSize="small"
-            sx={{ color: theme.palette.text.secondary }}
+            sx={{
+              color: theme.palette.text.secondary,
+              transform: theme.direction === "rtl" ? "scaleX(-1)" : "none",
+            }}
           />
         }
         aria-label="breadcrumb"
@@ -141,7 +149,7 @@ const CheckoutStepper = ({
         <Typography
           sx={{
             fontSize: { xs: "0.8rem", md: "0.875rem" },
-            color: theme.palette.text.primary,
+            color: titleColor ?? theme.palette.text.primary,
             fontWeight: 500,
           }}
         >

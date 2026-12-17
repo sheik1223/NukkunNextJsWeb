@@ -6,6 +6,10 @@ import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import { ModuleTypes } from "helper-functions/moduleTypes";
 import { getApiList } from "../../../getApiContent";
 
+// Orders carry their store; rental trips call it the provider.
+const orderStoreIdOf = (order) =>
+  order?.store?.id ?? order?.store_id ?? order?.provider?.id ?? order?.provider_id;
+
 const getData = async (store_id) => {
   const currentModule = getCurrentModuleType();
   const dynamicUrl =
@@ -27,8 +31,17 @@ const useGetLastOrders = ({ store_id } = {}) => {
       select: (res) => {
         const list = res?.trips ?? res?.orders ?? res ?? [];
         if (!Array.isArray(list)) return [];
-        if (currentModule === ModuleTypes.RENTAL) return list;
-        return list.filter((o) => o?.can_reorder);
+        // On a store's page, only that store's orders, whatever the API returns.
+        const storeOrders = store_id
+          ? list.filter((o) => {
+              const orderStoreId = orderStoreIdOf(o);
+              return (
+                orderStoreId == null || String(orderStoreId) === String(store_id)
+              );
+            })
+          : list;
+        if (currentModule === ModuleTypes.RENTAL) return storeOrders;
+        return storeOrders.filter((o) => o?.can_reorder);
       },
       onError: onSingleErrorResponse,
     },

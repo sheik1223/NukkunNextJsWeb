@@ -7,12 +7,13 @@ import { t } from "i18next";
 import { useRouter } from "next/router";
 import { Stack } from "@mui/system";
 import { hasChatAndReview, StoreChatButton } from "./StoreDetails";
-import { getToken } from "../../../../helper-functions/getToken";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 
 const DeliveryManInfo = ({ configData, deliveryManData, storeData, isBooking, isServiceman }) => {
   const router = useRouter();
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("md"));
+  const isLoggedIn = useIsLoggedIn();
 
   const handleClick = () => {
     router.push({
@@ -53,7 +54,7 @@ const DeliveryManInfo = ({ configData, deliveryManData, storeData, isBooking, is
               fromDelivery="true"
               isServiceman={isServiceman}
             />
-            {!isServiceman && getToken() && hasChatAndReview(storeData)?.isChat === 1 && (
+            {!isServiceman && isLoggedIn && hasChatAndReview(storeData)?.isChat === 1 && (
               <StoreChatButton
                 variant="contained"
                 startIcon={!isSmall && <MessageSvg />}

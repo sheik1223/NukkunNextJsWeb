@@ -22,6 +22,7 @@ const ContactLists = ({
 	activeTab,
 	setResetState,
 	notAdmin,
+	fillHeight,
 }) => {
 	const { configData } = useSelector((state) => state.configData);
 
@@ -99,10 +100,14 @@ const ContactLists = ({
 	};
 
 	return (
-		<CustomStackFullWidth>
+		<CustomStackFullWidth sx={fillHeight ? { height: "100%" } : undefined}>
 			{channelList?.length > 0 && (
 				<SimpleBar
-					style={{ maxHeight: selectedId ? "430px" : "270px" }}
+					style={
+						fillHeight
+							? { height: "100%" }
+							: { maxHeight: selectedId ? "430px" : "270px" }
+					}
 				>
 					<List disablePadding>
 						{channelList?.map(

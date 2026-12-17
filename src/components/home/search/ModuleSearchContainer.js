@@ -63,7 +63,11 @@ const ModuleSearchContainer = ({
   const rawBrandId = router.query.brand_id;
   const brand_id = Array.isArray(rawBrandId) ? rawBrandId[0] : rawBrandId;
 
-  const activeTab = router.query.data_type_tab || "all";
+  const requestedTab = router.query.data_type_tab || "all";
+  const activeTab =
+    moduleType === ModuleTypes.PHARMACY && requestedTab === "all"
+      ? "items"
+      : requestedTab;
 
   const { selectedBrands } = useSelector((state) => state.categoryIds);
 

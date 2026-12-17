@@ -12,6 +12,7 @@ import { Stack } from "@mui/system";
 import CustomContainer from "components/container";
 import DollarSignHighlighter from "components/DollarSignHighlighter";
 import { t } from "i18next";
+import { useEffect, useState } from "react";
 import { filterOutRiderShareModules } from "helper-functions/moduleFilter";
 
 const ComponentTwoContainer = styled(Box)(
@@ -24,7 +25,10 @@ const ComponentTwoContainer = styled(Box)(
 );
 const AvailableZoneSection = ({ zoneSection }) => {
 	const theme = useTheme();
-	const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
+	const isSmallQuery = useMediaQuery(theme.breakpoints.down("sm"));
+	const [mounted, setMounted] = useState(false);
+	useEffect(() => setMounted(true), []);
+	const isSmall = mounted && isSmallQuery;
 	const toolTipsContent = (zone) => {
 		const filteredModules = filterOutRiderShareModules(zone?.modules);
 		return (
@@ -91,7 +95,7 @@ const AvailableZoneSection = ({ zoneSection }) => {
 									borderRadius: "3px",
 								},
 								"&::-webkit-scrollbar-thumb:hover": {
-									backgroundColor: "#003638",
+									backgroundColor: "#B45309",
 								},
 							}}
 						>
@@ -104,6 +108,7 @@ const AvailableZoneSection = ({ zoneSection }) => {
 								<DollarSignHighlighter text={zoneSection?.available_zone_title} theme={theme} />
 							</Typography>
 							<Typography
+								component="div"
 								fontSize={{ xs: "12px", md: "16px" }}
 								fontWeight={{ xs: "400", }}
 								color={theme.palette.neutral[400]}
@@ -147,7 +152,7 @@ const AvailableZoneSection = ({ zoneSection }) => {
 										borderRadius: "3px",
 									},
 									"&::-webkit-scrollbar-thumb:hover": {
-										backgroundColor: "#003638",
+										backgroundColor: "#B45309",
 									},
 									alignItems: "center",
 									justifyContent: "center",

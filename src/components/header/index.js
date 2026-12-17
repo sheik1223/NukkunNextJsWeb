@@ -1,4 +1,3 @@
-/* Release BBF20469D62294E2C8364243 */
 import { AppBarStyle } from "./NavBar.style";
 
 import { NoSsr, useMediaQuery, useTheme } from "@mui/material";
@@ -7,6 +6,7 @@ import { useSelector } from "react-redux";
 import NewNavBar from "./new-navbar/NewNavBar";
 import useGetZoneId from "api-manage/hooks/react-query/google-api/useGetZone";
 import { useEffect, useState } from "react";
+import { setZoneId } from "utils/zoneIdStorage";
 
 const HeaderComponent = () => {
   const { configData } = useSelector((state) => state.configData);
@@ -30,7 +30,7 @@ const HeaderComponent = () => {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (zoneData?.zone_id) {
-      localStorage.setItem("zoneid", zoneData.zone_id);
+      setZoneId(zoneData.zone_id);
     }
   }, [zoneData]);
 

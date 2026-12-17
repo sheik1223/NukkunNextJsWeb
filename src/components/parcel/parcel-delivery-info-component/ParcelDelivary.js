@@ -11,6 +11,7 @@ import { useGeolocated } from "react-geolocated";
 import toast from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import { setParcelData } from "redux/slices/parcelDeliveryInfo";
+import { setOpenSignInModal } from "redux/slices/utils";
 import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
 import GuestCheckoutModal from "../../cards/GuestCheckoutModal";
 import ParcelInfo from "./ParcelInfo";
@@ -520,6 +521,7 @@ const PercelDelivery = ({ configData }) => {
                     onSubscribe={() => {
                       if (!hasToken) {
                         toast.error(t("Please login to use this feature"));
+                        dispatch(setOpenSignInModal(true));
                         return;
                       }
                       setProModalOpen(true);
@@ -669,6 +671,7 @@ const PercelDelivery = ({ configData }) => {
           disableAutoFocus
           fromStore
           fromparcel
+          variant="pick"
         />
       )}
       {proFeatureEnabled && proModalOpen && (

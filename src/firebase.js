@@ -77,7 +77,18 @@ export const fetchToken = async (setTokenFound, setFcmToken) => {
   }
 };
 
-// onMessageListener function
+// Subscribes to foreground messages and returns the unsubscribe function
+// so callers can stop listening on unmount instead of leaking listeners.
+export const subscribeToMessages = async (onPayload) => {
+  const messaging = await getMessagingObject();
+  if (!messaging) return undefined;
+
+  return onMessage(messaging, (payload) => {
+    onPayload(payload);
+  });
+};
+
+// onMessageListener function (kept for compatibility with older callers)
 export const onMessageListener = async () =>
   new Promise(async (resolve, reject) => {
     try {

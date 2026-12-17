@@ -5,7 +5,10 @@ import HourglassEmptyOutlinedIcon from "@mui/icons-material/HourglassEmptyOutlin
 import { t } from "i18next";
 import { Box } from "@mui/system";
 import { getReachedTime } from "components/home/module-wise-components/rental/components/trip-status/tripstatusHelper";
-import moment from "moment";
+import dayjs from "dayjs";
+import customParseFormat from "dayjs/plugin/customParseFormat";
+
+dayjs.extend(customParseFormat);
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import { formatDistanceWithUnit } from "helper-functions/formatDistanceWithUnit";
 import { useSelector } from "react-redux";
@@ -140,11 +143,11 @@ const getStatusConfig = (tripDetails, configData) => ({
           </Typography>
         </Typography>
         <Typography component="span">
-          {moment(tripDetails?.schedule_at, "YYYY-MM-DD HH:mm:ss").format(
+          {dayjs(tripDetails?.schedule_at, "YYYY-MM-DD HH:mm:ss").format(
             "DD MMM, YYYY, hh:mm a"
           )}{" "}
           -{" "}
-          {moment(tripDetails?.completed, "YYYY-MM-DD HH:mm:ss").format(
+          {dayjs(tripDetails?.completed, "YYYY-MM-DD HH:mm:ss").format(
             "DD MMM, YYYY, hh:mm a"
           )}
         </Typography>
@@ -195,14 +198,15 @@ const getStatusConfig = (tripDetails, configData) => ({
             >
               <HourglassEmptyOutlinedIcon sx={{ fontSize: "18px" }} />
               <Typography>{t("Total")} - </Typography>
-              {tripDetails?.trip_type === "day_wise" ? <Typography fontWeight="700">
-                {tripDetails?.estimated_hours/24} days
-              </Typography>: <Typography fontWeight="700">
-                {formatDistanceWithUnit(
-                  tripDetails?.distance,
-                  configData
-                )}
-              </Typography>}
+              {tripDetails?.trip_type === "day_wise" ? (
+                <Typography fontWeight="700">
+                  {tripDetails?.estimated_hours / 24} days
+                </Typography>
+              ) : (
+                <Typography fontWeight="700">
+                  {formatDistanceWithUnit(tripDetails?.distance, configData)}
+                </Typography>
+              )}
             </Stack>
           </Stack>
         )}
@@ -246,7 +250,7 @@ const getStatusConfig = (tripDetails, configData) => ({
               15 - 20 <span>{t("mins")}</span>
             </>
           ) : (
-            moment(
+            dayjs(
               tripDetails?.estimated_trip_end_time,
               "YYYY-MM-DD HH:mm:ss"
             ).format("DD MMM, YYYY, hh:mm a")
@@ -334,11 +338,12 @@ const TripStatusActivity = ({ status = "destination", tripDetails }) => {
         </>
       ) : (
         <>
-        
           <Box sx={{ textAlign: { xs: "center", md: "left" } }}>
-          <Typography fontSize="14px" fontWeight="600">{t("Trip Id")} : {tripDetails?.id}</Typography>
+            <Typography fontSize="14px" fontWeight="600">
+              {t("Trip Id")} : {tripDetails?.id}
+            </Typography>
             {text}
-            </Box>
+          </Box>
           <Box sx={{ marginInline: { xs: "auto", md: "inherit" } }}>
             {content}
           </Box>

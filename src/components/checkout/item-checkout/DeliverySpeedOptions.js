@@ -1,17 +1,32 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  Box,
-  Radio,
-  Stack,
-  Typography,
-  alpha,
-  useMediaQuery,
-  useTheme,
-} from "@mui/material";
+import { Box, Radio, Stack, Typography, alpha, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
 import { getAmountWithSign } from "../../../helper-functions/CardHelpers";
 import { getInfoFromZoneData } from "../../../utils/CustomFunctions";
+
+// Shared with DeliveryDetails so it can skip the card around this component
+// when a store-wise prescription checkout has no speed options to show.
+export const hasDeliverySpeedOptions = ({
+  zoneData,
+  deliveryOptions,
+  deliveryFee,
+  deliveryFeeBeforeProDiscount,
+  minDeliveryCharge,
+}) => {
+  const chargeInfo = getInfoFromZoneData(zoneData);
+  const minimumDeliveryCharge =
+    minDeliveryCharge != null
+      ? Number(minDeliveryCharge)
+      : Number(chargeInfo?.pivot?.minimum_delivery_charge) || 0;
+  const feeForGating =
+    Number(deliveryFeeBeforeProDiscount) || Number(deliveryFee) || 0;
+  return (
+    Array.isArray(deliveryOptions) &&
+    deliveryOptions.length > 0 &&
+    feeForGating >= minimumDeliveryCharge
+  );
+};
 
 // ── Component ────────────────────────────────────────────────────────────────
 const DeliverySpeedOptions = ({
@@ -23,10 +38,11 @@ const DeliverySpeedOptions = ({
   minDeliveryCharge,
   selectedDeliveryOption,
   setSelectedDeliveryOption,
+  onEditClick,
+  isStoreWisePrescriptionCheckout = false,
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
-  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
   const [selectedDeliverySpeed, setSelectedDeliverySpeed] = useState(null);
 
   const chargeInfo = useMemo(() => getInfoFromZoneData(zoneData), [zoneData]);
@@ -66,7 +82,7 @@ const DeliverySpeedOptions = ({
 
   const feeForGating =
     Number(deliveryFeeBeforeProDiscount) || Number(deliveryFee) || 0;
-  const canShowDeliverySpeedOptions = feeForGating > minimumDeliveryCharge;
+  const canShowDeliverySpeedOptions = feeForGating >= minimumDeliveryCharge;
 
   const handleSelect = (option) => {
     setSelectedDeliverySpeed(option?.key);
@@ -134,68 +150,91 @@ const DeliverySpeedOptions = ({
     return `${sign}${getAmountWithSign(Math.abs(s))}`;
   };
 
-  // Gate: enabled at zone level, on delivery order type, with a usable fee,
-  // and at least one option returned.
-  if (
-    !(
-      orderType === "delivery" &&
-      // additionalDeliveryOptionStatus &&
-      canShowDeliverySpeedOptions &&
-      deliverySpeedOptions.length > 0
-    )
-  ) {
+  const hasSpeedOptions =
+    // additionalDeliveryOptionStatus &&
+    canShowDeliverySpeedOptions && deliverySpeedOptions.length > 0;
+
+  if (orderType !== "delivery") {
     return null;
   }
 
-  // The final, post-everything delivery charge — admin free delivery, store
-  // offer, Pro benefit, coupon, whatever combination applied it — doesn't
-  // matter which; only whether the amount actually charged is 0. Picking a
-  // paid speed option (Express) on top of a free delivery would silently
-  // undo that free delivery, so the options are disabled rather than hidden.
+  if (isStoreWisePrescriptionCheckout && !hasSpeedOptions) {
+    return null;
+  }
+
+  const selectedSpeedOption = deliverySpeedOptions.find(
+    (option) => option.key === selectedDeliverySpeed,
+  );
+
   const isFreeDelivery = Number(deliveryFee) === 0;
 
   return (
-    <Box
-      sx={{
-        width: "100%",
-        mt: 1,
-        backgroundColor: theme.palette.background.paper,
-        borderRadius: { xs: "10px", md: "14px" },
-        boxShadow: `0 1px 4px ${alpha("#000", 0.06)}`,
-        px: { xs: 2, md: 3 },
-        py: { xs: 1.5, md: 2 },
-      }}
-    >
+    <Box sx={{ width: "100%" }}>
       <Stack
         direction="column"
         alignItems="stretch"
         justifyContent="space-between"
-        gap={{ xs: 1.5, md: 2 }}
+        gap={2.5}
         width="100%"
       >
-        <Stack spacing={0.25}>
-          <Typography
-            sx={{
-              fontWeight: 700,
-              fontSize: { xs: "14px", md: "16px" },
-              color: theme.palette.text.primary,
-            }}
+        <Stack spacing={0.5} minWidth={0}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            gap={1}
           >
-            {t("Instant Delivery")}
-          </Typography>
-          <Typography
-            sx={{
-              fontSize: { xs: "11px", md: "12px" },
-              color: theme.palette.text.secondary,
-            }}
-          >
-            {t(
-              "You can have it delivered now or pick a time for scheduled delivery!",
+            <Typography
+              sx={{
+                fontWeight: 700,
+                fontSize: "18px",
+                letterSpacing: "-0.54px",
+                color: theme.palette.neutral[1050],
+              }}
+            >
+              {t("Instant Delivery")} &nbsp;
+              {isStoreWisePrescriptionCheckout && selectedSpeedOption ? (
+                <span style={{ fontWeight: "normal" }}>
+                  ({t(selectedSpeedOption.title)})
+                </span>
+              ) : null}
+            </Typography>
+            {onEditClick && (
+              <Stack
+                alignItems="center"
+                justifyContent="center"
+                onClick={onEditClick}
+                sx={{ flexShrink: 0, cursor: "pointer" }}
+              >
+                <i
+                  className="fi fi-rr-pencil"
+                  style={{
+                    display: "flex",
+                    lineHeight: 1,
+                    fontSize: "16px",
+                    color: theme.palette.info.main,
+                  }}
+                />
+              </Stack>
             )}
+          </Stack>
+          <Typography
+            sx={{
+              fontSize: "14px",
+              color: theme.palette.neutral[500],
+            }}
+          >
+            {isStoreWisePrescriptionCheckout
+              ? t(
+                  "Get your order delivered as soon as possible with standard delivery.",
+                )
+              : t(
+                  "You can have it delivered now or pick a time for scheduled delivery!",
+                )}
           </Typography>
         </Stack>
 
-        {isFreeDelivery && (
+        {hasSpeedOptions && isFreeDelivery && (
           <Stack
             direction="row"
             alignItems="flex-start"
@@ -211,7 +250,7 @@ const DeliverySpeedOptions = ({
             <i
               className="fi fi-rr-info"
               style={{
-                fontSize: isSmall ? "12px" : "13px",
+                fontSize: "13px",
                 lineHeight: 1,
                 display: "flex",
                 marginTop: "2px",
@@ -227,120 +266,129 @@ const DeliverySpeedOptions = ({
               }}
             >
               {t(
-                "Free delivery applies to this order amount, so delivery type charge options are disabled.",
+                "Free delivery applies to this order, so your delivery fee stays free no matter which speed option you choose.",
               )}
             </Typography>
           </Stack>
         )}
 
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          alignItems="stretch"
-          gap={{ xs: 1, md: 1.5 }}
-          sx={{
-            flex: 1,
-            width: "100%",
-            overflow: "hidden",
-            ...(isFreeDelivery && {
-              opacity: 0.45,
-              pointerEvents: "none",
-              userSelect: "none",
-            }),
-          }}
-        >
-          {deliverySpeedOptions.map((option) => {
-            const isSelected = selectedDeliverySpeed === option.key;
-            const surchargeLabel = getSurchargeLabel(option.surcharge);
-            return (
-              <Box
-                key={option.key}
-                role="button"
-                onClick={() => handleSelect(option)}
-                sx={{
-                  flex: 1,
-                  minWidth: 0,
-                  width: { xs: "100%", sm: "auto" },
-                  cursor: "pointer",
-                  border: `1px solid ${
-                    isSelected
-                      ? theme.palette.primary.main
-                      : theme.palette.divider
-                  }`,
-                  borderRadius: "10px",
-                  px: { xs: 1.25, md: 1.5 },
-                  py: { xs: 1, md: 1.25 },
-                  backgroundColor: theme.palette.background.paper,
-                  transition: "border-color 0.15s ease",
-                  display: "flex",
-                  flexDirection: "column",
-                }}
-              >
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  justifyContent="space-between"
-                  gap={1}
-                  sx={{ height: "100%" }}
+        {hasSpeedOptions && (
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            alignItems="stretch"
+            gap={2}
+            sx={{
+              flex: 1,
+              width: "100%",
+              overflow: "hidden",
+            }}
+          >
+            {deliverySpeedOptions.map((option) => {
+              const isSelected = selectedDeliverySpeed === option.key;
+              const surchargeLabel = getSurchargeLabel(option.surcharge);
+              return (
+                <Box
+                  key={option.key}
+                  role="button"
+                  onClick={() => handleSelect(option)}
+                  sx={{
+                    flex: 1,
+                    minWidth: 0,
+                    width: { xs: "100%", sm: "auto" },
+                    cursor: "pointer",
+                    border: isSelected
+                      ? `2px solid ${theme.palette.neutral[400]}`
+                      : `1px solid ${theme.palette.divider}`,
+                    borderRadius: "8px",
+                    px: 2,
+                    py: 1.5,
+                    backgroundColor: theme.palette.background.paper,
+                    transition: "border-color 0.15s ease",
+                    display: "flex",
+                    flexDirection: "column",
+                  }}
                 >
-                  <Stack spacing={0.25} minWidth={0} flex={1}>
-                    <Typography
-                      sx={{
-                        fontWeight: 600,
-                        fontSize: { xs: "13px", md: "14px" },
-                        color: theme.palette.text.primary,
-                        wordBreak: "break-word",
-                      }}
-                    >
-                      {option.title}
-                    </Typography>
-                    {option.time && (
-                      <Typography
-                        sx={{
-                          fontSize: { xs: "11px", md: "12px" },
-                          color: theme.palette.text.secondary,
-                        }}
-                      >
-                        {option.time}
-                      </Typography>
-                    )}
-                  </Stack>
                   <Stack
                     direction="row"
                     alignItems="center"
-                    gap={0.5}
-                    flexShrink={0}
+                    justifyContent="space-between"
+                    gap={1.5}
+                    sx={{ height: "100%" }}
                   >
-                    {surchargeLabel && (
+                    <Stack spacing={0.5} minWidth={0} flex={1}>
                       <Typography
                         sx={{
-                          fontWeight: 600,
-                          fontSize: { xs: "12px", md: "13px" },
-                          color: theme.palette.text.primary,
-                          whiteSpace: "nowrap",
+                          fontWeight: isSelected ? 700 : 500,
+                          fontSize: "16px",
+                          lineHeight: 1.1,
+                          letterSpacing: "-0.48px",
+                          color: theme.palette.neutral[1050],
+                          wordBreak: "break-word",
                         }}
                       >
-                        {surchargeLabel}
+                        {option.title}
                       </Typography>
-                    )}
-                    <Radio
-                      checked={isSelected}
-                      value={option.key}
-                      onChange={() => handleSelect(option)}
-                      size={isSmall ? "small" : "medium"}
-                      sx={{
-                        padding: 0,
-                        color: theme.palette.divider,
-                        "&.Mui-checked": {
-                          color: theme.palette.primary.main,
-                        },
-                      }}
-                    />
+                      {option.time && (
+                        <Typography
+                          sx={{
+                            fontSize: "14px",
+                            lineHeight: 1.2,
+                            color: theme.palette.neutral[500],
+                          }}
+                        >
+                          {option.time}
+                        </Typography>
+                      )}
+                    </Stack>
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      gap={1}
+                      flexShrink={0}
+                    >
+                      {surchargeLabel && (
+                        <Box
+                          sx={{
+                            height: "24px",
+                            px: 1,
+                            display: "flex",
+                            alignItems: "center",
+                            borderRadius: "8px",
+                            backgroundColor: theme.palette.background.secondary,
+                          }}
+                        >
+                          <Typography
+                            sx={{
+                              fontSize: "14px",
+                              color: theme.palette.neutral[1000],
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {surchargeLabel}
+                          </Typography>
+                        </Box>
+                      )}
+                      <Radio
+                        checked={isSelected}
+                        value={option.key}
+                        onChange={() => handleSelect(option)}
+                        size="small"
+                        sx={{
+                          padding: 0,
+                          color: theme.palette.neutral[400],
+                          "& .MuiSvgIcon-root": { fontSize: "20px" },
+                          "&.Mui-checked": {
+                            color: theme.palette.primary.main,
+                          },
+                        }}
+                      />
+                    </Stack>
                   </Stack>
-                </Stack>
-              </Box>
-            );
-          })}
-        </Stack>
+                </Box>
+              );
+            })}
+          </Stack>
+        )}
       </Stack>
     </Box>
   );

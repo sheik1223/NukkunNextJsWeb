@@ -17,20 +17,20 @@ const parseAttachments = (raw) => {
   }
 };
 
-const Thumbs = ({ items }) => {
+const Thumbs = ({ items, radius = "6px", gap = 1 }) => {
   if (!items?.length) return null;
   return (
-    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+    <Stack direction="row" spacing={gap} flexWrap="wrap" useFlexGap>
       {items.slice(0, 4).map((src, idx) => (
         <Box
           key={idx}
           sx={{
-            width: 44,
-            height: 44,
-            borderRadius: "6px",
+            width: 40,
+            height: 40,
+            borderRadius: radius,
             overflow: "hidden",
-            border: (theme) =>
-              `1px solid ${alpha(theme.palette.text.primary, 0.08)}`,
+            boxSizing: "border-box",
+            border: (theme) => `1px solid ${theme.palette.customColor.tagBg}`,
           }}
         >
           <Box
@@ -66,194 +66,227 @@ const ReviewItem = ({ review, storename }) => {
   const attachments = parseAttachments(review?.attachment);
   const replyAttachments = parseAttachments(review?.reply_attachment);
 
+  const dateSx = {
+    fontSize: "12px",
+    fontWeight: 600,
+    lineHeight: 1.2,
+    letterSpacing: "-0.02em",
+    textAlign: "right",
+    color: theme.palette.customColor.ratingCount,
+    flexShrink: 0,
+  };
+
+  const bodySx = {
+    fontSize: "14px",
+    fontWeight: 400,
+    lineHeight: 1.3,
+    color: theme.palette.customColor.textSecondary,
+  };
+
+  const toggleReply = () => setShowReply((v) => !v);
+
   return (
-    <Stack spacing={1.25}>
-      <Stack
-        direction="row"
-        alignItems="flex-start"
-        justifyContent="space-between"
-        spacing={1}
-      >
-        <Stack direction="row" spacing={1.25} alignItems="center" minWidth={0}>
-          <Avatar
-            src={review?.customer_image}
-            sx={{ width: 36, height: 36 }}
-            alt={customerName}
-          />
-          <Stack spacing={0.25} minWidth={0}>
-            <Typography
+    <Stack>
+      <Stack spacing={1}>
+        <Stack direction="row" alignItems="flex-start" spacing={1.25}>
+          <Stack
+            direction="row"
+            spacing={1}
+            alignItems="flex-start"
+            flexGrow={1}
+            minWidth={0}
+          >
+            <Avatar
+              src={review?.customer_image}
+              alt={customerName}
               sx={{
-                fontWeight: 700,
-                fontSize: { xs: "13px", md: "14px" },
-                color: theme.palette.text.primary,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
+                width: 36,
+                height: 36,
+                flexShrink: 0,
+                boxSizing: "border-box",
+                backgroundColor: theme.palette.background.paper,
+                border: `1px solid ${theme.palette.customColor.tagBg}`,
               }}
-            >
-              {customerName}
-            </Typography>
-            <Stack direction="row" alignItems="center" spacing={0.5}>
-              <i
-                className="fi fi-sr-star"
-                style={{
-                  color: theme.palette.warning.main,
-                  fontSize: "12px",
-                  display: "flex",
-                  lineHeight: 1,
-                }}
-              />
+            />
+            <Stack spacing="3px" minWidth={0}>
               <Typography
                 sx={{
-                  fontSize: { xs: "12px", md: "13px" },
-                  fontWeight: 600,
-                  color: theme.palette.text.primary,
+                  fontWeight: 700,
+                  fontSize: "14px",
+                  lineHeight: 1.1,
+                  letterSpacing: "-0.03em",
+                  textTransform: "capitalize",
+                  color: theme.palette.neutral[1050],
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
                 }}
               >
-                {Number(review?.rating)?.toFixed?.(1) ?? review?.rating}
+                {customerName}
               </Typography>
-            </Stack>
-          </Stack>
-        </Stack>
-        <Typography
-          sx={{
-            fontSize: { xs: "11px", md: "12px" },
-            color: theme.palette.text.secondary,
-            flexShrink: 0,
-            mt: 0.25,
-          }}
-        >
-          {getDateFormat(review?.created_at || review?.updated_at)}
-        </Typography>
-      </Stack>
-
-      {comment && (
-        <Typography
-          sx={{
-            fontSize: { xs: "13px", md: "14px" },
-            color: theme.palette.text.secondary,
-            lineHeight: 1.55,
-            whiteSpace: "pre-wrap",
-          }}
-        >
-          {displayed}
-          {isLong && (
-            <>
-              {!showFull && "… "}
-              <Box
-                component="span"
-                role="button"
-                tabIndex={0}
-                onClick={() => setShowFull((v) => !v)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setShowFull((v) => !v);
-                  }
-                }}
-                sx={{
-                  color: theme.palette.primary.main,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  ml: 0.5,
-                  "&:hover": { textDecoration: "underline" },
-                }}
-              >
-                {showFull ? t("See Less") : t("See More")}
-              </Box>
-            </>
-          )}
-        </Typography>
-      )}
-
-      <Thumbs items={attachments} />
-
-      {review?.reply && (
-        <Box>
-          {showReply && (
-            <Box
-              sx={{
-                backgroundColor: alpha(
-                  theme.palette.neutral?.[400] || theme.palette.text.secondary,
-                  0.1
-                ),
-                borderRadius: "10px",
-                p: 1.5,
-                ml: { xs: 0, md: 4.5 },
-              }}
-            >
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                spacing={1}
-              >
-                <Stack direction="row" alignItems="center" spacing={0.75}>
-                  <i
-                    className="fi fi-rr-comment-alt-middle"
-                    style={{
-                      fontSize: "12px",
-                      display: "flex",
-                      lineHeight: 1,
-                      color: theme.palette.text.secondary,
-                    }}
-                  />
-                  <Typography
-                    sx={{
-                      fontWeight: 600,
-                      fontSize: { xs: "12px", md: "13px" },
-                      color: theme.palette.text.primary,
-                    }}
-                  >
-                    {t("Reply By")} {storename}
-                  </Typography>
-                </Stack>
+              <Stack direction="row" alignItems="center" spacing={0.5}>
+                <i
+                  className="fi fi-sr-star"
+                  style={{
+                    color: theme.palette.customColor.ratingStar,
+                    fontSize: "14px",
+                    display: "flex",
+                    lineHeight: 1,
+                  }}
+                />
                 <Typography
                   sx={{
-                    fontSize: { xs: "11px", md: "12px" },
-                    color: theme.palette.text.secondary,
+                    fontSize: "14px",
+                    fontWeight: 500,
+                    lineHeight: 1.1,
+                    letterSpacing: "-0.03em",
+                    color: theme.palette.customColor.textSecondary,
                   }}
                 >
-                  {getDateFormat(review?.updated_at)}
+                  {Number(review?.rating)?.toFixed?.(1) ?? review?.rating}
                 </Typography>
               </Stack>
-              <Typography
-                sx={{
-                  mt: 0.5,
-                  fontSize: { xs: "12px", md: "13px" },
-                  color: theme.palette.text.secondary,
-                  lineHeight: 1.5,
-                }}
-              >
-                {review?.reply}
-              </Typography>
-              {replyAttachments.length > 0 && (
-                <Box mt={1}>
-                  <Thumbs items={replyAttachments} />
+            </Stack>
+          </Stack>
+          <Typography sx={dateSx}>
+            {getDateFormat(review?.created_at || review?.updated_at)}
+          </Typography>
+        </Stack>
+
+        {comment && (
+          <Typography sx={{ ...bodySx, whiteSpace: "pre-wrap" }}>
+            {displayed}
+            {isLong && (
+              <>
+                {!showFull && "… "}
+                <Box
+                  component="span"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setShowFull((v) => !v)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setShowFull((v) => !v);
+                    }
+                  }}
+                  sx={{
+                    color: theme.palette.text.info,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    ml: 0.5,
+                    "&:hover": { textDecoration: "underline" },
+                  }}
+                >
+                  {showFull ? t("See Less") : t("See More")}
                 </Box>
-              )}
-            </Box>
+              </>
+            )}
+          </Typography>
+        )}
+
+        <Thumbs items={attachments} />
+      </Stack>
+
+      {review?.reply && (
+        <>
+          {showReply && (
+            <Stack direction="row" sx={{ pl: "4px" }}>
+              <Box
+                aria-hidden
+                sx={{
+                  width: 20,
+                  height: 63,
+                  flexShrink: 0,
+                  boxSizing: "border-box",
+                  borderLeft: `2px dashed ${theme.palette.customColor.tagBg}`,
+                  borderBottom: `2px dashed ${theme.palette.customColor.tagBg}`,
+                  borderBottomLeftRadius: "8px",
+                }}
+              />
+              <Box sx={{ flexGrow: 1, minWidth: 0, pt: "12px" }}>
+                <Stack
+                  spacing="15px"
+                  sx={{
+                    p: 2,
+                    borderRadius: "6px",
+                    backgroundColor: theme.palette.background.default,
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    alignItems="flex-start"
+                    justifyContent="space-between"
+                    spacing="15px"
+                  >
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      spacing="5px"
+                      minWidth={0}
+                    >
+                      <i
+                        className="fi fi-rr-comments"
+                        style={{
+                          fontSize: "16px",
+                          display: "flex",
+                          lineHeight: 1,
+                          color: theme.palette.customColor.textSecondary,
+                        }}
+                      />
+                      <Typography
+                        sx={{
+                          fontWeight: 500,
+                          fontSize: "14px",
+                          lineHeight: 1.1,
+                          letterSpacing: "-0.03em",
+                          textTransform: "capitalize",
+                          color: theme.palette.neutral[1050],
+                        }}
+                      >
+                        {t("Reply By")} {storename}
+                      </Typography>
+                    </Stack>
+                    <Typography sx={dateSx}>
+                      {getDateFormat(review?.updated_at)}
+                    </Typography>
+                  </Stack>
+                  <Stack spacing={1}>
+                    <Typography sx={bodySx}>{review?.reply}</Typography>
+                    <Thumbs items={replyAttachments} radius="4px" gap="10px" />
+                  </Stack>
+                </Stack>
+              </Box>
+            </Stack>
           )}
-          <Stack alignItems="center" mt={1}>
+          <Stack alignItems="center">
             <Box
               role="button"
               tabIndex={0}
-              onClick={() => setShowReply((v) => !v)}
+              onClick={toggleReply}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  setShowReply((v) => !v);
+                  toggleReply();
                 }
               }}
               sx={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 0.5,
-                color: theme.palette.primary.main,
+                justifyContent: "center",
+                gap: "6px",
+                px: 2,
+                py: 1,
+                borderRadius: "8px",
+                color: theme.palette.text.info,
                 fontWeight: 600,
-                fontSize: { xs: "12px", md: "13px" },
+                fontSize: "14px",
+                lineHeight: 1.2,
+                letterSpacing: "-0.03em",
                 cursor: "pointer",
-                "&:hover": { textDecoration: "underline" },
+                "&:hover": {
+                  backgroundColor: alpha(theme.palette.text.info, 0.08),
+                },
               }}
             >
               {showReply ? t("Hide Reply") : t("Show Reply")}
@@ -264,22 +297,135 @@ const ReviewItem = ({ review, storename }) => {
                     : "fi fi-rs-angle-small-down"
                 }
                 style={{
-                  fontSize: "14px",
+                  fontSize: "16px",
                   display: "flex",
                   lineHeight: 1,
                 }}
               />
             </Box>
           </Stack>
-        </Box>
+        </>
+      )}
+    </Stack>
+  );
+};
+
+// The "Reviews" card: every review with its rating, photos and the store's
+// reply. Shared by product pages and the rental vehicle page. With
+// `collapsedCount`, only that many show until "See More" opens the rest;
+// `totalCount` counts reviews not loaded yet, which `onExpand` can fetch.
+export const ReviewsSection = ({
+  reviews,
+  storename,
+  id,
+  collapsedCount,
+  totalCount,
+  onExpand,
+}) => {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+
+  if (!reviews?.length) return null;
+
+  const canCollapse =
+    collapsedCount > 0 &&
+    Math.max(totalCount ?? 0, reviews.length) > collapsedCount;
+  const shown =
+    canCollapse && !expanded ? reviews.slice(0, collapsedCount) : reviews;
+  const toggleExpanded = () => {
+    if (!expanded) onExpand?.();
+    setExpanded((value) => !value);
+  };
+
+  return (
+    <Stack
+      id={id}
+      spacing={2}
+      sx={{
+        width: "100%",
+        scrollMarginTop: { xs: "70px", md: "100px" },
+        backgroundColor: theme.palette.background.paper,
+        borderRadius: "12px",
+        p: { xs: 2, md: 2.5 },
+      }}
+    >
+      <Typography
+        component="h2"
+        sx={{
+          fontWeight: 700,
+          fontSize: { xs: "18px", md: "24px" },
+          lineHeight: 1.1,
+          letterSpacing: { xs: "-0.03em", md: "-0.05em" },
+          color: theme.palette.neutral[1050],
+        }}
+      >
+        {t("Reviews")}
+      </Typography>
+
+      <Stack
+        spacing={2.5}
+        divider={
+          <Box
+            sx={{
+              height: "1px",
+              backgroundColor: theme.palette.customColor.tagBg,
+            }}
+          />
+        }
+      >
+        {shown.map((review) => (
+          <ReviewItem key={review?.id} review={review} storename={storename} />
+        ))}
+      </Stack>
+
+      {canCollapse && (
+        <Stack alignItems="center">
+          <Box
+            role="button"
+            tabIndex={0}
+            aria-expanded={expanded}
+            onClick={toggleExpanded}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                toggleExpanded();
+              }
+            }}
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "6px",
+              px: 2,
+              py: 1,
+              borderRadius: "8px",
+              color: theme.palette.text.info,
+              fontWeight: 600,
+              fontSize: "14px",
+              lineHeight: 1.2,
+              letterSpacing: "-0.03em",
+              cursor: "pointer",
+              "&:hover": {
+                backgroundColor: alpha(theme.palette.text.info, 0.08),
+              },
+            }}
+          >
+            {expanded ? t("See Less") : t("See More")}
+            <i
+              className={
+                expanded ? "fi fi-rs-angle-small-up" : "fi fi-rs-angle-small-down"
+              }
+              style={{ fontSize: "16px", display: "flex", lineHeight: 1 }}
+            />
+          </Box>
+        </Stack>
       )}
     </Stack>
   );
 };
 
 const ProductReviewsSection = ({ productId, storename }) => {
-  const theme = useTheme();
-  const { t } = useTranslation();
   const [offSet] = useState(1);
   const [page_limits] = useState(10);
 
@@ -297,46 +443,12 @@ const ProductReviewsSection = ({ productId, storename }) => {
 
   const reviews = useMemo(() => data?.reviews ?? [], [data]);
 
-  if (!reviews?.length) return null;
-
   return (
-    <Box
-      sx={{
-        width: "100%",
-        backgroundColor: theme.palette.background.paper,
-        borderRadius: "12px",
-        border: `1px solid ${theme.palette.divider}`,
-        p: { xs: 1.5, md: 2.5 },
-      }}
-    >
-      <Typography
-        component="h2"
-        sx={{
-          fontWeight: 700,
-          fontSize: { xs: "16px", md: "18px" },
-          color: theme.palette.text.primary,
-          mb: { xs: 1.25, md: 1.75 },
-        }}
-      >
-        {t("Reviews")}
-      </Typography>
-
-      <Stack
-        divider={
-          <Box
-            sx={{
-              height: "1px",
-              backgroundColor: alpha(theme.palette.text.primary, 0.08),
-              my: { xs: 1.5, md: 2 },
-            }}
-          />
-        }
-      >
-        {reviews.map((review) => (
-          <ReviewItem key={review?.id} review={review} storename={storename} />
-        ))}
-      </Stack>
-    </Box>
+    <ReviewsSection
+      id="product-reviews-section"
+      reviews={reviews}
+      storename={storename}
+    />
   );
 };
 

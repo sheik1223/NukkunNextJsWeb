@@ -1,20 +1,24 @@
-import { Box, Grid } from "@mui/material";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
-import CustomContainer from "components/container";
-import VehicleDetailsReview from "./VehicleDetailsReview";
-import VisitVendor from "./VisitVendor";
-import VehicleDetailsTopSection from "./VehicleDetailsTopSection";
-import VehicleFromThisVendor from "./VehicleFromThisVendor";
-import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
-import { useRouter } from "next/router";
-import { useGetVehicleDetails } from "../../rental-api-manage/hooks/react-query/details/useGetVehicleDetails";
-import { useEffect, useState } from "react";
-import { useSelector } from "react-redux";
+import { Box } from "@mui/material";
 import { Stack } from "@mui/system";
-import { useTranslation } from "react-i18next";
 import useScrollToTop from "api-manage/hooks/custom-hooks/useScrollToTop";
-import useGetVehicleReview from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/details/useGetVehicleReview";
 import CustomPageBreadCrumb from "components/common/CustomPageBreadCrumb";
+import CustomContainer from "components/container";
+import { useRouter } from "next/router";
+import { useEffect, useState } from "react";
+import dayjs from "dayjs";
+import { useTranslation } from "react-i18next";
+import { useSelector } from "react-redux";
+import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
+import { useGetVehicleDetails } from "../../rental-api-manage/hooks/react-query/details/useGetVehicleDetails";
+import PopularProviders from "../global/PopularProviders";
+import VehicleDetailsReview from "./VehicleDetailsReview";
+import VehicleFeatures from "./VehicleFeatures";
+import VehicleFromThisVendor from "./VehicleFromThisVendor";
+import VehicleRentalRules from "./VehicleRentalRules";
+import VisitVendor from "./VisitVendor";
+import VehicleDetailsTopSection from "./top-section/VehicleDetailsTopSection";
+import { rentalSearchHref } from "../utils/rentalSearchUrl";
 
 const VehicleDetailsPage = ({ vehicleDetailsData }) => {
   useScrollToTop();
@@ -23,19 +27,44 @@ const VehicleDetailsPage = ({ vehicleDetailsData }) => {
   const { id, from } = router.query;
   const { cartList } = useSelector((state) => state.cart);
   const rentalSearch = useSelector(
-    (state) => state?.rentalSearch?.rentalSearch,
+    (state) => state?.rentalSearch?.rentalSearch
   );
 
   const [selectedPricing, setSelectedPricing] = useState("hourly");
   const [typeWisePrice, setTypeWisePrice] = useState(null);
+  // Driving option picked in the top section; rules and banners follow it.
+  const [selectedDriveType, setSelectedDriveType] = useState(null);
   const { data: vehicleDetailsQuery } = useGetVehicleDetails(id, {
     enabled: !vehicleDetailsData && Boolean(id),
   });
-  const vehicleDetails = vehicleDetailsData || vehicleDetailsQuery;
+  // From a search, ask whether the provider is open at the searched pickup
+  // time (opening hours are checked at pickup only, QA HS-RW-116).
+  const searchedPickup =
+    from === "from_search" && rentalSearch?.selectedDate
+      ? dayjs(rentalSearch.selectedDate).format("YYYY-MM-DD HH:mm:ss")
+      : null;
+  const { data: datedDetails } = useGetVehicleDetails(
+    id,
+    { enabled: Boolean(id && searchedPickup), onError: () => {} },
+    searchedPickup
+  );
+  const baseDetails = vehicleDetailsData || vehicleDetailsQuery;
+  // Without a date the API's `is_open` is about right now, which says nothing
+  // about a trip that hasn't got a time yet: "closed at the selected time" may
+  // only follow from a time the customer actually selected.
+  const vehicleDetails = baseDetails
+    ? {
+        ...baseDetails,
+        provider: {
+          ...baseDetails.provider,
+          is_open: datedDetails?.provider?.is_open,
+        },
+      }
+    : baseDetails;
 
   const isProductExist = () => {
     return cartList?.carts?.find(
-      (item) => item.vehicle?.id === vehicleDetails?.id,
+      (item) => item.vehicle?.id === vehicleDetails?.id
     );
   };
 
@@ -93,7 +122,17 @@ const VehicleDetailsPage = ({ vehicleDetailsData }) => {
       icon: <HomeOutlinedIcon style={{ fontSize: "14px" }} />,
       onRedirect: homeHref,
     },
-    ...(providerName
+    // From search: Home > Search > vehicle; Search reopens the same results
+    // (the search lives in the store) (QA HS-RW-042).
+    ...(from === "from_search"
+      ? [
+          {
+            key: "search",
+            label: t("Search"),
+            onRedirect: rentalSearchHref(moduleParam, rentalSearch),
+          },
+        ]
+      : providerName
       ? [
           {
             key: "provider",
@@ -111,14 +150,27 @@ const VehicleDetailsPage = ({ vehicleDetailsData }) => {
   return (
     <CustomContainer>
       <CustomStackFullWidth>
-        <Box sx={{ mt: { xs: 2, md: 1 }, pt: { xs: 1, md: 0 } }}>
+        <Box
+          sx={{
+            mt: { xs: "16px", md: "calc(24px - (5.4rem - 64px))" },
+            mb: "12px",
+          }}
+        >
           <CustomPageBreadCrumb items={breadcrumbItems} />
         </Box>
-        <Grid container spacing={2.5} sx={{ mt: { xs: "8px", md: "5px" } }}>
-          <Grid item xs={12} lg={9}>
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: { xs: "column", lg: "row" },
+            alignItems: { lg: "flex-start" },
+            gap: "32px",
+          }}
+        >
+          <Box sx={{ flex: { lg: "1 1 0" }, minWidth: 0, width: "100%" }}>
             <Stack sx={{ position: "sticky", top: "100px" }}>
               <VehicleDetailsTopSection
                 vehicleDetails={vehicleDetails}
+                onDriveTypeResolved={setSelectedDriveType}
                 // handleSelect={handleSelect}
                 selectedPricing={selectedPricing}
                 tripHours={rentalSearch?.duration}
@@ -131,16 +183,39 @@ const VehicleDetailsPage = ({ vehicleDetailsData }) => {
                 vehicleDetails={vehicleDetails}
                 borderRadius="10px"
               />
+              <VehicleFeatures
+                vehicleDetails={vehicleDetails}
+                sx={{ mt: { xs: "16px", md: "24px" } }}
+              />
+              <VehicleRentalRules
+                vehicleDetails={vehicleDetails}
+                driveType={selectedDriveType}
+                sx={{ mt: { xs: "16px", md: "24px" } }}
+              />
             </Stack>
-          </Grid>
-          <Grid item xs={12} lg={3}>
+          </Box>
+          <Box
+            sx={{
+              width: "100%",
+              maxWidth: { lg: "416px" },
+              flexShrink: { lg: 0 },
+            }}
+          >
             <Stack sx={{ position: "sticky", top: "100px" }}>
               <VisitVendor vehicleDetails={vehicleDetails} />
               <VehicleFromThisVendor vehicleDetails={vehicleDetails} />
             </Stack>
-          </Grid>
-        </Grid>
-        {/*<VehicleDetailsRentThisCar vehicleDetails={vehicleDetails} />*/}
+          </Box>
+        </Box>
+
+        <Box
+          sx={{
+            mt: { xs: "24px", md: "40px" },
+            mb: { xs: "24px", md: "40px" },
+          }}
+        >
+          <PopularProviders />
+        </Box>
       </CustomStackFullWidth>
     </CustomContainer>
   );

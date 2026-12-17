@@ -1,6 +1,9 @@
 import React from "react";
 import { Button, Stack, Typography, alpha, useTheme } from "@mui/material";
-import moment from "moment";
+import dayjs from "dayjs";
+import customParseFormat from "dayjs/plugin/customParseFormat";
+
+dayjs.extend(customParseFormat);
 import Loading from "../../custom-loading/Loading";
 
 const AddOrderToCart = (props) => {
@@ -78,9 +81,9 @@ const AddOrderToCart = (props) => {
         >
           <Typography fontSize="12px">{t("Available will be")}</Typography>
           <Typography fontSize="12px" fontWeight={600}>
-            {`${moment(product?.available_time_starts, ["HH:mm"]).format(
+            {`${dayjs(product?.available_time_starts, ["HH:mm"]).format(
               "hh:mm a"
-            )} - ${moment(product?.available_time_ends, ["HH:mm"]).format(
+            )} - ${dayjs(product?.available_time_ends, ["HH:mm"]).format(
               "hh:mm a"
             )}`}
           </Typography>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -45,6 +45,7 @@ const ProPlanSubscriptionModal = dynamic(() =>
 const ProPlanPaymentModal = dynamic(() =>
   import("components/pro-plan/ProPlanPaymentModal"),
 );
+const AuthModal = dynamic(() => import("components/auth/AuthModal"));
 import useGetAllCartList from "api-manage/hooks/react-query/add-cart/useGetAllCartList";
 import dynamic from "next/dynamic";
 import CustomImageContainer from "components/CustomImageContainer";
@@ -52,7 +53,7 @@ import locationImage from "../../../public/static/fi_854878.svg";
 import CloseIcon from "@mui/icons-material/Close";
 import { useTranslation } from "react-i18next";
 import { getSelectedVariations } from "components/header/second-navbar/SecondNavbar";
-import { setCartList, setStoreCartList } from "redux/slices/cart";
+import { setStoreCartList } from "redux/slices/cart";
 import { saveModuleParam } from "utils/moduleParamManager";
 import CartDiscountEligibilityBanner from "components/added-cart-view/CartDiscountEligibilityBanner";
 
@@ -86,6 +87,13 @@ const StoreDetails = ({ storeDetails, configData }) => {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setExpanded(false);
+    }, 3000);
+    return () => window.clearTimeout(timeoutId);
+  }, []);
   const [openReviewModal, setOpenReviewModal] = useState(false);
   const [openStoreZoneModal, setOpenStoreZoneModal] = useState(false);
   const [openMapModal, setOpenMapModal] = useState(false);
@@ -103,10 +111,14 @@ const StoreDetails = ({ storeDetails, configData }) => {
   const [proModalOpen, setProModalOpen] = useState(false);
   const [proPaymentOpen, setProPaymentOpen] = useState(false);
   const [proSelectedPlan, setProSelectedPlan] = useState(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [modalFor, setModalFor] = useState("sign-in");
   const subscribeProMutation = useSubscribeProPlan();
   const handleProSubscribeClick = () => {
     if (!hasToken) {
       toast.error(t("Please login to subscribe"));
+      setModalFor("sign-in");
+      setAuthOpen(true);
       return;
     }
     setProModalOpen(true);
@@ -166,6 +178,23 @@ const StoreDetails = ({ storeDetails, configData }) => {
 
   const showCartOriginalSubtotal =
     cartOriginalSubtotal && Number(cartOriginalSubtotal) > Number(cartSubtotal);
+
+  const bottomCartBarRef = useRef(null);
+  useEffect(() => {
+    const el = bottomCartBarRef.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(([entry]) => {
+      const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+      root.style.setProperty("--store-cart-bar-height", `${height}px`);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.setProperty("--store-cart-bar-height", "0px");
+    };
+  }, [storeDetails?.id]);
+
   const bannerCover = storeDetails?.cover_photo_full_url;
   const ownCategories = storeDetails?.category_ids;
   const logo = storeDetails?.logo_full_url;
@@ -190,10 +219,21 @@ const StoreDetails = ({ storeDetails, configData }) => {
     isLoading,
   } = useGetStoreBanners(storeDetails?.id);
   const { data: moduleDataFromApi, refetch: refetchModule } = useGetModule();
-  const guestId =
-    typeof window !== "undefined"
-      ? localStorage.getItem("guest_id")
-      : undefined;
+
+  const [guestId, setGuestId] = useState(undefined);
+  const [currentLatLng, setCurrentLatLng] = useState(null);
+  const [zoneid, setZoneid] = useState(undefined);
+  useEffect(() => {
+    setGuestId(localStorage.getItem("guest_id"));
+    setZoneid(localStorage.getItem("zoneid"));
+    try {
+      setCurrentLatLng(
+        JSON.parse(localStorage.getItem("currentLatLng") || "null"),
+      );
+    } catch {
+      setCurrentLatLng(null);
+    }
+  }, []);
 
   const moduleType = getCurrentModuleType();
 
@@ -215,8 +255,6 @@ const StoreDetails = ({ storeDetails, configData }) => {
 
   const cartListSuccessHandler = (res) => {
     if (res) {
-      console.log({ res });
-
       const thisStoreId = storeDetails?.id;
       const tempCartLists = res?.map((item) => {
         const mergedFoodVariations =
@@ -249,18 +287,8 @@ const StoreDetails = ({ storeDetails, configData }) => {
               : getSelectedVariations(mergedFoodVariations),
         };
       });
-      console.log({ tempCartLists });
 
-      // Store-scoped slot (read by StoreCartSidebar).
       dispatch(setStoreCartList(tempCartLists));
-      // Also merge into the global cartList: drop existing rows for THIS
-      // store, then append the fresh ones. Other stores' items survive so
-      // the multi-store cart drawer stays accurate, and modal in-cart
-      // detection (which reads cartList) sees up-to-date data.
-      const otherStoresItems = (cartList || [])?.filter(
-        (i) => String(i?.store_id) !== String(thisStoreId),
-      );
-      dispatch(setCartList([...otherStoresItems, ...tempCartLists]));
     }
   };
 
@@ -313,20 +341,8 @@ const StoreDetails = ({ storeDetails, configData }) => {
       });
     }
   }, [moduleDataFromApi]);
-  const currentLatLng =
-    typeof window !== "undefined"
-      ? (() => {
-          try {
-            return JSON.parse(localStorage.getItem("currentLatLng") || "null");
-          } catch {
-            return null;
-          }
-        })()
-      : null;
   const hasCurrentLatLng =
     currentLatLng?.lat !== undefined && currentLatLng?.lat !== null;
-  const zoneid =
-    typeof window !== "undefined" ? localStorage.getItem("zoneid") : undefined;
 
   const isStoreZoneMismatch = useMemo(() => {
     if (!hasCurrentLatLng || !zoneid || storeZoneId == null) return false;
@@ -377,6 +393,11 @@ const StoreDetails = ({ storeDetails, configData }) => {
     const hasLatestCurrentLatLng =
       latestCurrentLatLng?.lat !== undefined &&
       latestCurrentLatLng?.lat !== null;
+    // Keep state in sync too - the picked location just changed localStorage
+    // directly, and the `zoneid`/`currentLatLng` state above won't pick that
+    // up on its own.
+    setZoneid(latestZoneid);
+    setCurrentLatLng(latestCurrentLatLng);
     if (!hasLatestCurrentLatLng) return;
 
     if (!latestZoneid || storeZoneId == null) return;
@@ -417,13 +438,11 @@ const StoreDetails = ({ storeDetails, configData }) => {
       {storeDetails?.id && getToken() ? (
         <LastOrdersSection store_id={storeDetails?.id} />
       ) : null}
-      {/* <PopularInTheStore id={storeDetails?.id} storeShare={storeShare} /> */}
       <MiddleSection
         ownCategories={ownCategories}
         storeDetails={storeDetails}
         isSmall={isSmall}
         storeShare={storeShare}
-        setExpanded={setExpanded}
         condensedHeaderVisible={condensedHeaderVisible}
       />
       {configData?.prescription_order_status &&
@@ -452,7 +471,6 @@ const StoreDetails = ({ storeDetails, configData }) => {
               storeDetails={storeDetails}
               isSmall={isSmall}
               storeShare={storeShare}
-              setExpanded={setExpanded}
               condensedHeaderVisible={condensedHeaderVisible}
             />
             {configData?.prescription_order_status &&
@@ -607,6 +625,7 @@ const StoreDetails = ({ storeDetails, configData }) => {
           handleClose={handleCloseMapModal}
           disableAutoFocus
           fromStore
+          variant="pick"
         />
       )}
 
@@ -615,6 +634,7 @@ const StoreDetails = ({ storeDetails, configData }) => {
       with an empty cart; only the "View Cart List" pill needs items. */}
       {storeDetails?.id != null && (
         <Box
+          ref={bottomCartBarRef}
           sx={{
             display: { xs: "flex", md: "none" },
             flexDirection: "column",
@@ -764,6 +784,12 @@ const StoreDetails = ({ storeDetails, configData }) => {
           plan={proSelectedPlan}
         />
       )}
+      <AuthModal
+        modalFor={modalFor}
+        setModalFor={setModalFor}
+        open={authOpen}
+        handleClose={() => setAuthOpen(false)}
+      />
     </>
   );
 };

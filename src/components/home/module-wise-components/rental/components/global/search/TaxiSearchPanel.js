@@ -532,7 +532,6 @@ const TaxiSearchPanel = ({
                 md: theme.palette.background.paper,
               },
               fontSize: "16px",
-              fontFamily: "'DM Sans', sans-serif",
               color: theme.palette.text.primary,
               lineHeight: 1.3,
               paddingLeft: "16px !important",
@@ -652,7 +651,6 @@ const TaxiSearchPanel = ({
                 fontSize: "16px",
                 fontWeight: 400,
                 color: theme.palette.text.primary,
-                fontFamily: "'DM Sans', sans-serif",
                 lineHeight: "44px",
                 letterSpacing: 0,
               },
@@ -728,7 +726,6 @@ const TaxiSearchPanel = ({
                 display: "flex",
                 alignItems: "center",
                 fontSize: "16px",
-                fontFamily: "'DM Sans', sans-serif",
                 color: theme.palette.text.primary,
                 lineHeight: 1.3,
                 fontWeight: 400,
@@ -756,7 +753,6 @@ const TaxiSearchPanel = ({
               sx={{
                 textTransform: "capitalize",
                 fontSize: "16px",
-                fontFamily: "'DM Sans', sans-serif",
                 color: theme.palette.text.primary,
                 lineHeight: 1.3,
                 fontWeight: 400,
@@ -919,7 +915,6 @@ const TaxiSearchPanel = ({
               <Typography
                 sx={{
                   fontSize: { xs: "13px", md: "14px" },
-                  fontFamily: "'DM Sans', sans-serif",
                   color: alpha(theme.palette.text.primary, 0.6),
                   whiteSpace: "nowrap",
                   fontWeight: 400,
@@ -984,7 +979,6 @@ const TaxiSearchPanel = ({
                         ),
                         color: theme.palette.text.primary,
                         fontSize: "13px",
-                        fontFamily: "'DM Sans', sans-serif",
                         fontWeight: 500,
                         px: 0.5,
                         flexShrink: 0,
@@ -1042,6 +1036,7 @@ const TaxiSearchPanel = ({
           handleClose={() => setOpenMap(false)}
           toparcel="1"
           fromReceiver="1"
+          variant="pick"
         />
       )}
     </Box>

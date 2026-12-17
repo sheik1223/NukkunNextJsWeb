@@ -7,6 +7,7 @@ import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
 import ViewMore from "./ViewMore";
 import CustomDivider from "../../CustomDivider";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import { getCategoryUrlParam } from "helper-functions/getCategoryUrlParam";
 
 const GridItem = ({
   category,
@@ -77,27 +78,31 @@ const CategoryPopover = ({ handlePopoverCloseSub, categories }) => {
     ? queryModule[0]
     : queryModule || getModuleId();
   const handleClick = (item) => {
-    const query =
-      getCurrentModuleType() === "rental"
-        ? {
-          pathname: "/rental/vehicle-search",
-          query: { categoryId: item?.id },
-        }
-        : {
-          pathname: `/home/category/${item?.slug || item?.id}`,
-          query: {
-            id: item?.id,
-            module: moduleValue,
-          },
-        };
-
-    router.push(query);
+    if (getCurrentModuleType() === "rental") {
+      router.push({
+        pathname: "/rental/vehicle-search",
+        query: { categoryId: item?.id },
+      });
+      handlePopoverCloseSub?.();
+      return;
+    }
+    const param = getCategoryUrlParam(item?.slug, item?.id);
+    if (!param) return;
+    router.push({
+      pathname: `/home/category/${param}`,
+      query: {
+        id: item?.id,
+        module: moduleValue,
+      },
+    });
     handlePopoverCloseSub?.();
   };
 
   const handleClickToSubCategory = (item) => {
+    const param = getCategoryUrlParam(item?.slug, item?.id);
+    if (!param) return;
     router.push({
-      pathname: `/home/category/${item?.slug || item?.id}`,
+      pathname: `/home/category/${param}`,
       query: {
         id: item?.id,
         module: moduleValue,

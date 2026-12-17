@@ -6,22 +6,20 @@ import { onErrorResponse } from "../../../api-error-response/ErrorResponses";
 import { getApiCollection } from "../../../getApiContent";
 
 const getData = async (params, pageParam) => {
-  const { channelId, apiFor, page_limit, offset } = params;
+  const { channelId, apiFor, page_limit, offset, storeId } = params;
+  // store chats are fetched by store_id; channelId stays the vendor id used for sending
+  const targetId = apiFor === "store_id" && storeId ? storeId : channelId;
 
   const { data } = await MainApi.get(
     `${get_conversations_api}?${apiFor}=${
-      channelId === "admin" ? 0 : channelId
-    }?&offset=${pageParam}&limit=${page_limit}`
+      targetId === "admin" ? 0 : targetId
+    }&offset=${pageParam}&limit=${page_limit}`
   );
-  // The old API returned the rows under `messages`; v4.2 puts them at
-  // content.data alongside `status`/`conversation`. Alias them back so
-  // getNextPageParam and the message list both keep working, and keep the
-  // siblings the conversation header reads.
   return getApiCollection(data, "messages");
 };
 export const useGetConversation = (params) => {
   return useInfiniteQuery(
-    "get_conversation",
+    ["get_conversation", params.channelId, params.apiFor, params.storeId],
     ({ pageParam = params.offset }) => getData(params, pageParam),
     {
       getNextPageParam: (lastPage, allPages) => {

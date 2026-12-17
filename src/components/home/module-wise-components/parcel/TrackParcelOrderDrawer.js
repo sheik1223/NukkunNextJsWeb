@@ -1,53 +1,60 @@
-import React, { useEffect, useState } from "react";
-import CustomSideDrawer from "../../../side-drawer/CustomSideDrawer";
+import { useEffect, useState } from "react";
+import HighlightOffIcon from "@mui/icons-material/HighlightOff";
 import {
-  CustomPaperBigCard,
-  CustomStackFullWidth,
-} from "../../../../styled-components/CustomStyles.style";
-import {
-  alpha,
-  Button,
+  Box,
+  Drawer,
+  IconButton,
   Skeleton,
+  Stack,
   Typography,
   useMediaQuery,
+  useTheme,
 } from "@mui/material";
-import MapComponent from "../../../Map/location-view/MapComponent";
-import { Box, Stack, styled } from "@mui/system";
-import { useTheme } from "@emotion/react";
-import LocationOnIcon from "@mui/icons-material/LocationOn";
-import ShareLocationIcon from "@mui/icons-material/ShareLocation";
-import CustomDivider from "../../../CustomDivider";
-import { t } from "i18next";
-import DeliveryManInfoCard from "../../../checkout/parcel/DeliveryManInfo";
-import ParcelTrackOderStepper from "../../../parcel/ParcelTrackOderStepper";
-import useGetTrackOrderData from "../../../../api-manage/hooks/react-query/order/useGetTrackOrderData";
-import CustomEmptyResult from "../../../custom-empty-result";
-import { getGuestId, getToken } from "helper-functions/getToken";
-import { getAmountWithSign } from "helper-functions/CardHelpers";
-import emptyImage from "../../../../assets/empty.png";
-import { CustomCloseIconButton } from "../../../added-cart-view/Cart.style";
-import ClearIcon from "@mui/icons-material/Clear";
+import dayjs from "dayjs";
+import { useTranslation } from "react-i18next";
 import { useRouter } from "next/router";
-import { setGuestUserInfo } from "redux/slices/guestUserInfo";
 import { useDispatch } from "react-redux";
+import { dmSans } from "theme/base-theme-options";
+import TrackOrderMap from "components/track-order/TrackOrderMap";
+import TrackOrderStep from "components/my-orders/order-details/other-order/track-order/TrackOrderStep";
+import { getTrackSteps } from "components/my-orders/order-details/other-order/track-order/trackOrderSteps";
+import CustomEmptyResult from "components/custom-empty-result";
+import useGetTrackOrderData from "api-manage/hooks/react-query/order/useGetTrackOrderData";
+import { getGuestId, getToken } from "helper-functions/getToken";
+import { setGuestUserInfo } from "redux/slices/guestUserInfo";
+import emptyImage from "assets/empty.png";
 
-const CustomLine = styled(Box)(({ theme }) => ({
-  borderLeft: "1px dashed",
-  borderColor: alpha(theme.palette.neutral[500], 0.5),
-  height: "81px",
-  marginLeft: "8px",
-}));
+const SHEET_WIDTH = 492;
+const MAP_CARD_HEIGHT = { xs: 240, md: 384 };
+const MAP_CARD_BORDER = 1;
+const TIME_FORMAT = "DD MMM YYYY hh:mm A";
+
+const getMapContainerStyle = (cardHeight) => ({
+  width: "100%",
+  height: `${cardHeight - MAP_CARD_BORDER * 2}px`,
+});
+
+const MAP_CONTAINER_STYLE = {
+  xs: getMapContainerStyle(MAP_CARD_HEIGHT.xs),
+  md: getMapContainerStyle(MAP_CARD_HEIGHT.md),
+};
+
+const sectionGap = { xs: 2, md: 2.5 };
 
 const TrackParcelOrderDrawer = (props) => {
   const theme = useTheme();
   const router = useRouter();
   const dispatch = useDispatch();
-  const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
-  const [orderData, setOrderData] = useState(null);
+  const { t } = useTranslation();
+  const isSmall = useMediaQuery(theme.breakpoints.down("md"));
   const { sideDrawerOpen, orderId, setSideDrawerOpen, phoneOrEmail } = props;
-  const [actStep, setActStep] = useState(1);
+  const [orderData, setOrderData] = useState(null);
   const guestId = getGuestId();
   const phone = phoneOrEmail;
+
+  const mapContainerStyle = isSmall
+    ? MAP_CONTAINER_STYLE.xs
+    : MAP_CONTAINER_STYLE.md;
 
   const handleSuccess = (res) => {
     setOrderData(res);
@@ -57,253 +64,210 @@ const TrackParcelOrderDrawer = (props) => {
     refetch,
     data: trackOrderData,
     isLoading,
-    isRefetching,
   } = useGetTrackOrderData(orderId, phone, guestId, undefined, handleSuccess);
+
   useEffect(() => {
     if (orderId && (getToken() || phone)) {
       refetch();
     }
   }, [orderId, phone, refetch]);
+
   useEffect(() => {
     if (trackOrderData) {
       setOrderData(trackOrderData);
     }
-
   }, [trackOrderData, orderId]);
+
   useEffect(() => {
     const interval = setInterval(() => {
       if (orderId && orderData && orderData?.order_status !== "delivered") {
         refetch();
       }
-    }, 10000); // Refetch every 10 seconds (10,000 milliseconds)
+    }, 10000);
 
     return () => {
-      clearInterval(interval); // Clear the interval on component unmount
+      clearInterval(interval);
     };
-  }, [refetch]);
-  const handleStepper = () => {
-    if (trackOrderData?.order_status === "pending") {
-      setActStep(1);
-    } else if (trackOrderData?.order_status === "confirmed") {
-      setActStep(2);
-    } else if (trackOrderData?.order_status === "picked_up") {
-      setActStep(3);
-    } else if (trackOrderData?.order_status === "delivered") {
-      setActStep(4);
-    }
+  }, [refetch, orderId, orderData]);
+
+  const steps = trackOrderData
+    ? getTrackSteps({ isBooking: false, trackOrderData })
+    : [];
+
+  const userLocation = {
+    lat: trackOrderData?.delivery_address?.latitude,
+    lng: trackOrderData?.delivery_address?.longitude,
   };
-  useEffect(() => {
-    handleStepper();
-  }, [actStep, trackOrderData, orderId]);
-  const steps = [
-    {
-      label: "Order Placed",
-      time: trackOrderData?.pending,
-    },
-    {
-      label: "Order Confirmed",
-      time: trackOrderData?.confirmed,
-    },
-    {
-      label: "On the Way",
-      time: trackOrderData?.picked_up,
-    },
-    {
-      label: "Delivered",
-      time: trackOrderData?.delivered,
-    },
-  ];
+
   const closeHandler = () => {
     setOrderData(null);
     setSideDrawerOpen(false);
   };
-  const handleClick = () => {
+
+  const handleViewDetails = () => {
     dispatch(setGuestUserInfo({ contact_person_number: phone }));
     router.push(
       {
         pathname: "/profile",
-        query: { orderId: trackOrderData?.id, page: "my-orders", phone: phone },
+        query: { orderId: trackOrderData?.id, page: "my-orders", phone },
       },
       undefined,
-      { shallow: true }
+      { shallow: true },
     );
   };
+
   return (
-    <CustomSideDrawer
-      anchor="right"
+    <Drawer
+      anchor={isSmall ? "bottom" : "right"}
       open={sideDrawerOpen}
       onClose={closeHandler}
-      variant="temporary"
-      maxWidth="420px"
-      width="100%"
-      height="100vh"
-      sx={{ position: "relative" }}
+      sx={{ zIndex: theme.zIndex.modal + 10 }}
+      PaperProps={{
+        sx: {
+          fontFamily: dmSans.style.fontFamily,
+          ...(isSmall
+            ? {
+                borderRadius: "16px 16px 0 0",
+                minHeight: "50vh",
+                maxHeight: "92vh",
+              }
+            : { width: SHEET_WIDTH, maxWidth: "100%" }),
+        },
+      }}
     >
       <Stack
         direction="row"
-        spacing={1}
         alignItems="center"
-        sx={{ position: "absolute", top: "1rem", right: ".5rem" }}
+        sx={{
+          height: { xs: "56px", md: "64px" },
+          flexShrink: 0,
+          gap: { xs: "8px", md: "12px" },
+          p: { xs: "6px 4px 6px 12px", md: "8px 0 12px 12px" },
+          backgroundColor: "background.paper",
+        }}
       >
-        <CustomCloseIconButton onClick={closeHandler}>
-          <ClearIcon fontSize="16px" />
-        </CustomCloseIconButton>
-      </Stack>
-      {orderData && !isLoading && (
-        <>
-          <CustomStackFullWidth padding="30px 24px 0px 24px">
-            <Stack
-              justifyContent="space-between"
-              direction="row"
-              alignItems="center"
-              mb="10px"
+        <Stack
+          sx={{
+            flex: 1,
+            justifyContent: "center",
+            px: { xs: "8px", md: "16px" },
+          }}
+        >
+          <Typography
+            sx={{
+              fontSize: { xs: "18px", md: "20px" },
+              fontWeight: 700,
+              lineHeight: "110%",
+              letterSpacing: "-0.03em",
+              color: "neutral.1050",
+            }}
+          >
+            {t("Track Your Parcel")}
+          </Typography>
+          {trackOrderData?.id && (
+            <Typography
+              sx={{
+                fontSize: { xs: "12px", md: "13px" },
+                fontWeight: 500,
+                color: "customColor.textDefaultSecondary",
+              }}
             >
-              <Typography fontSize="16px" fontWeight="600" textAlign="center">
-                {"Order ID:"}{" "}
-                <Typography component="span" fontSize="16px" fontWeight="600">
-                  {trackOrderData?.id}
-                </Typography>
-              </Typography>
-            </Stack>
-
-            <CustomStackFullWidth sx={{ position: "relative" }}>
-              <MapComponent
-                latitude={trackOrderData?.delivery_address?.latitude}
-                longitude={trackOrderData?.delivery_address?.longitude}
-                deliveryManLat={
-                  trackOrderData?.order_status === "picked_up"
-                    ? trackOrderData?.delivery_man?.lat
-                    : trackOrderData?.receiver_details?.latitude
-                }
-                deliveryManLng={
-                  trackOrderData?.order_status === "picked_up"
-                    ? trackOrderData?.delivery_man?.lng
-                    : trackOrderData?.receiver_details?.longitude
-                }
-                defaultControl
-              />
-              <Stack
-                position="absolute"
-                bottom="-80px"
-                width="280px"
-                left={{ xs: "5%", sm: "8%", md: "16%" }}
-              >
-                <CustomPaperBigCard padding="10px">
-                  <CustomStackFullWidth
-                    spacing={1.5}
-                    direction="row"
-                    alignItems="center"
-                    pl="10px"
-                  >
-                    <Stack>
-                      <ShareLocationIcon
-                        style={{ height: "20px", width: "16px" }}
-                      />
-                      <CustomLine />
-                      <LocationOnIcon
-                        style={{ height: "20px", width: "16px" }}
-                      />
-                    </Stack>
-                    <Stack spacing={1}>
-                      <Stack>
-                        <Typography
-                          fontSize="12px"
-                          color={theme.palette.primary.main}
-                        >
-                          {t("Sender")}
-                        </Typography>
-                        <Typography fontSize="16px">
-                          {
-                            trackOrderData?.delivery_address
-                              ?.contact_person_name
-                          }
-                        </Typography>
-                        <Typography
-                          fontSize="12px"
-                          color={theme.palette.neutral[400]}
-                        >
-                          {trackOrderData?.delivery_address?.address}
-                        </Typography>
-                      </Stack>
-                      <Stack>
-                        <Typography
-                          fontSize="12px"
-                          color={theme.palette.primary.main}
-                        >
-                          {t("Receiver")}
-                        </Typography>
-                        <Typography fontSize="16px">
-                          {
-                            trackOrderData?.receiver_details
-                              ?.contact_person_name
-                          }
-                        </Typography>
-                        <Typography
-                          fontSize="12px"
-                          color={theme.palette.neutral[400]}
-                        >
-                          {trackOrderData?.receiver_details?.address}
-                        </Typography>
-                        {router.pathname !== "/profile" && (
-                          <Button onClick={handleClick}>
-                            {t("View Details")}
-                          </Button>
-                        )}
-                      </Stack>
-                    </Stack>
-                  </CustomStackFullWidth>
-                </CustomPaperBigCard>
-              </Stack>
-            </CustomStackFullWidth>
-            <Stack
-              mt="100px"
-              width="100%"
-              justifyContent="center"
-              pl="50px"
-              pr="50px"
-              mb="20px"
-            >
-              <ParcelTrackOderStepper steps={steps} activeStep={actStep} />
-              {/*<TrackOrder />*/}
-            </Stack>
-            <CustomDivider border="1px" />
-            <CustomStackFullWidth
-              justifyContent="space-between"
-              direction="row"
-              mt="10px"
-            >
-              <Typography fontWeight="700" color={theme.palette.primary.main}>
-                {t("Total")}
-              </Typography>
-              <Typography fontWeight="700" color={theme.palette.primary.main}>
-                {getAmountWithSign(trackOrderData?.order_amount)}
-              </Typography>
-            </CustomStackFullWidth>
-          </CustomStackFullWidth>
-          {trackOrderData?.delivery_man && getToken() && (
-            <DeliveryManInfoCard
-              deliveryManInfo={trackOrderData?.delivery_man}
-            />
+              {t("Order ID")}: {trackOrderData?.id}
+            </Typography>
           )}
-        </>
-      )}
-      {isLoading && (
-        <CustomStackFullWidth padding="70px 24px 0px 24px">
-          <Skeleton variant="rectangular" width="100%" height="350px" />
-        </CustomStackFullWidth>
-      )}
+        </Stack>
+        <IconButton
+          onClick={closeHandler}
+          aria-label={t("Close")}
+          sx={{
+            width: "44px",
+            height: "44px",
+            p: "12px",
+            borderRadius: "16px",
+            color: "customColor.textDefaultSecondary",
+          }}
+        >
+          <HighlightOffIcon sx={{ fontSize: "20px" }} />
+        </IconButton>
+      </Stack>
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          p: { xs: "12px 16px 16px", md: "16px 24px" },
+          backgroundColor: "background.paper",
+        }}
+      >
+        {isLoading && !orderData && (
+          <Skeleton
+            variant="rectangular"
+            width="100%"
+            height="350px"
+            sx={{ borderRadius: "16px" }}
+          />
+        )}
 
-      {!orderData && error && (
-        <CustomStackFullWidth padding="100px 24px 0px 24px">
+        {!isLoading && !orderData && error && (
           <CustomEmptyResult
             image={emptyImage}
             label="Order not found"
             height="100px"
             width="100px"
           />
-        </CustomStackFullWidth>
-      )}
-    </CustomSideDrawer>
+        )}
+
+        {orderData && (
+          <>
+            {steps.length > 0 && (
+              <Stack sx={{ px: { xs: "4px", md: "12px" }, mb: sectionGap }}>
+                {steps.map((step, index) => {
+                  const { time, reached, pendingText } = step;
+                  return (
+                    <TrackOrderStep
+                      key={step.key}
+                      title={t(step.title)}
+                      subtitle={
+                        reached
+                          ? time && dayjs(time).format(TIME_FORMAT)
+                          : pendingText && t(pendingText)
+                      }
+                      reached={reached}
+                      isLast={index === steps.length - 1}
+                    >
+                      {step.showMap && (
+                        <Box
+                          sx={{
+                            position: "relative",
+                            boxSizing: "border-box",
+                            height: {
+                              xs: `${MAP_CARD_HEIGHT.xs}px`,
+                              md: `${MAP_CARD_HEIGHT.md}px`,
+                            },
+                            overflow: "hidden",
+                            backgroundColor: "background.paper",
+                            border: (theme) =>
+                              `${MAP_CARD_BORDER}px solid ${theme.palette.customColor.tagBg}`,
+                            borderRadius: "16px",
+                          }}
+                        >
+                          <TrackOrderMap
+                            trackOrderData={trackOrderData}
+                            userLocation={userLocation}
+                            mapContainerStyle={mapContainerStyle}
+                            inSheet
+                          />
+                        </Box>
+                      )}
+                    </TrackOrderStep>
+                  );
+                })}
+              </Stack>
+            )}
+          </>
+        )}
+      </Box>
+    </Drawer>
   );
 };
 

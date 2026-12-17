@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { setConfigData } from "redux/slices/configData";
 import { getApiContent } from "api-manage/getApiContent";
 import { setSelectedModule } from "redux/slices/utils";
-import { config_api } from "api-manage/ApiRoutes";
 import { provider_details_api } from "components/home/module-wise-components/service/service-api-manage/ApiRoutes";
 import useScrollToTop from "api-manage/hooks/custom-hooks/useScrollToTop";
 import MainLayout from "components/layout/MainLayout";
@@ -15,6 +14,9 @@ import fetchWithTimeoutRetry from "utils/fetchWithTimeoutRetry";
 import StoreDetailsSkeleton from "components/common/skeletons/StoreDetailsSkeleton";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import { saveModuleParam } from "utils/moduleParamManager";
+import { getOrCreateServerSessionUuid } from "helper-functions/sessionUuid";
+import { loadServerConfig } from "utils/serverConfigLoader";
+import { appendServerTiming } from "utils/serverTiming";
 
 const ProviderDetails = dynamic(
   () =>
@@ -95,49 +97,44 @@ const StorePage = ({ configData, providerDetails, distance }) => {
 export default StorePage;
 
 export const getServerSideProps = async (context) => {
-  const { id: storeId, lat, lng, zone_id, distance } = context.query;
+  const { id: storeId, distance } = context.query;
   const { req, res } = context;
   const language = req.cookies.languageSetting || "en";
+  const uuid = getOrCreateServerSessionUuid(req, res);
 
   const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || "").replace(/\/+$/, "");
   const origin = process.env.NEXT_CLIENT_HOST_URL;
+  const startedAt = performance.now();
 
   const headersCommon = {
     "X-software-id": 33571750,
     "X-server": "server",
     origin,
     "X-localization": language,
+    uuid,
   };
 
-  console.time("Fetch Config + Store Details");
   const [configSettled, providerDetailsSettled] = await Promise.allSettled([
-    fetchWithTimeoutRetry(`${baseUrl}${config_api}`, {
-      method: "GET",
-      headers: { ...headersCommon, lat, lng },
+    loadServerConfig({
+      language,
+      origin,
+      moduleId: req.cookies?.selectedModuleId,
+      zoneIds: req.cookies?.zoneid,
+      uuid,
     }),
     fetchWithTimeoutRetry(`${baseUrl}${provider_details_api}/${storeId}`, {
       method: "GET",
       headers: headersCommon,
     }),
   ]);
-  console.timeEnd("Fetch Config + Store Details");
 
-  // configData powers the header/layout/business info — it must always load, no graceful degrade.
   if (configSettled.status === "rejected") {
-    console.log("config network error 🔥", configSettled.reason?.message);
-    return { notFound: true };
+    return { redirect: { destination: "/500", permanent: false } };
   }
-  const configRes = configSettled.value;
-  if (!configRes.ok) {
-    return { notFound: true };
-  }
-
-  let configData;
-  try {
-    configData = getApiContent(await configRes.json());
-  } catch (error) {
-    console.log("config parse error 🔥", error.message);
-    return { notFound: true };
+  const { config: configData, durationMs: configDuration } = configSettled.value;
+  appendServerTiming(res, "config", configDuration);
+  if (!configData) {
+    return { redirect: { destination: "/500", permanent: false } };
   }
 
   // providerDetails can gracefully degrade to null on a pure network/timeout failure.
@@ -177,6 +174,7 @@ export const getServerSideProps = async (context) => {
     "Cache-Control",
     "public, s-maxage=60, stale-while-revalidate=300",
   );
+  appendServerTiming(res, "ssr-data", performance.now() - startedAt);
   return {
     props: {
       configData,

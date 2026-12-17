@@ -123,6 +123,7 @@ const RiderAppDownload: React.FC<RiderAppDownloadProps> = ({ riderApp }) => {
               <DollarSignHighlighter text={sectionTitle} theme={theme} />
             </Typography>
             <Typography
+              component="div"
               fontSize={{ xs: "12px", md: "16px" }}
               fontWeight={{ xs: "400" }}
               color={theme.palette.neutral[400]}

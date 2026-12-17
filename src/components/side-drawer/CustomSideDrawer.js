@@ -4,7 +4,7 @@ import { SideDrawerWrapper } from "./CustomSideDrawer.style";
 import { styled } from "@mui/material/styles";
 import { Drawer } from "@mui/material";
 const CustomDrawerForSidebar = styled(Drawer)(
-	({ theme, height, width, maxWidth }) => ({
+	({ theme, height, width, maxWidth, borderRadius }) => ({
 		zIndex: theme.zIndex.appBar + 100,
 		maxWidth: maxWidth,
 		width: width,
@@ -15,18 +15,20 @@ const CustomDrawerForSidebar = styled(Drawer)(
 			width: width,
 			height: height||"100%",
 			backgroundColor:theme.palette.neutral[100],
+			borderRadius: borderRadius,
 		},
 	})
 );
 
 const CustomSideDrawer = (props) => {
-	const { open, onClose, children, anchor, width, height, maxWidth } = props;
+	const { open, onClose, children, anchor, width, height, maxWidth, borderRadius } = props;
 
 	return (
 		<CustomDrawerForSidebar
 			maxWidth={maxWidth}
 			width={width}
 			height={height}
+			borderRadius={borderRadius}
 			anchor={anchor}
 			open={open}
 			onClose={onClose}

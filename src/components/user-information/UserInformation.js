@@ -9,13 +9,17 @@ import {
 import { Stack } from "@mui/system";
 import { useDeleteProfile } from "api-manage/hooks/react-query/profile/useDeleteProfile";
 import { getToken } from "helper-functions/getToken";
+import { regenerateSessionUuid } from "helper-functions/sessionUuid";
+import { resetCheckoutKey } from "helper-functions/checkoutKey";
 import { t } from "i18next";
 import { useRouter } from "next/router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { setWalletAmount } from "redux/slices/cart";
 import { setUser } from "redux/slices/profileInfo";
+import { setModules } from "redux/slices/configData";
+import useGetModule from "api-manage/hooks/react-query/useGetModule";
 import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
 import useGetUserInfo from "../../api-manage/hooks/react-query/user/useGetUserInfo";
 import PushNotificationLayout from "../PushNotificationLayout";
@@ -24,12 +28,14 @@ import BodySection from "./BodySection";
 import useScrollToTop from "api-manage/hooks/custom-hooks/useScrollToTop";
 import ProfileIntro from "./ProfileIntro";
 import AccountMenuPanel from "components/header/second-navbar/account-popover/AccountMenuPanel";
+import NecessaryDocumentModal from "./NecessaryDocumentModal";
 
 // ── Page title map ────────────────────────────────────────────────────────────
 const PAGE_TITLES = {
   "profile-settings": "Profile",
   "my-orders": "Orders & Trips",
   wallet: "My Wallet",
+  "prescription-orders": "Prescription Orders",
   coupons: "Available Coupons",
   offers: "Available Offers",
   "loyalty-points": "Loyalty Points",
@@ -49,6 +55,7 @@ const PAGE_TO_MENU_KEY = {
   addresses: "addresses",
   "my-orders": "orders-trips",
   wallet: "wallet",
+  "prescription-orders": "prescription-orders",
   coupons: "coupons",
   offers: "offers",
   "loyalty-points": "loyalty",
@@ -80,11 +87,23 @@ const UserInformation = ({ page, configData, orderId }) => {
   const userToken = getToken();
   const { data, refetch, isLoading } = useGetUserInfo(handleSuccess);
 
+  const { modules } = useSelector((state) => state.configData);
+  const modulesLoaded = Array.isArray(modules) && modules.length > 0;
+  const { data: fetchedModules, refetch: refetchModules } = useGetModule();
+  useEffect(() => {
+    if (!modulesLoaded) refetchModules();
+  }, [modulesLoaded, refetchModules]);
+  useEffect(() => {
+    if (fetchedModules?.length) dispatch(setModules(fetchedModules));
+  }, [fetchedModules, dispatch]);
+
   const onSuccessHandlerForUserDelete = (res) => {
     if (res?.errors) {
       setAccountDeleteStatus(false);
     } else {
       localStorage.removeItem("token");
+      regenerateSessionUuid();
+      resetCheckoutKey();
       toast.success(t("Account has been deleted"));
       dispatch(setUser(null));
       router.push("/", undefined, { shallow: true });
@@ -98,6 +117,8 @@ const UserInformation = ({ page, configData, orderId }) => {
 
   const [addAddress, setAddAddress] = useState(false);
   const [editAddress, setEditAddress] = useState(null);
+  const [openNecessaryDocumentModal, setOpenNecessaryDocumentModal] =
+    useState(false);
 
   const activePage = page ?? "profile-settings";
   const activeMenuKey = PAGE_TO_MENU_KEY[activePage] ?? null;
@@ -119,6 +140,12 @@ const UserInformation = ({ page, configData, orderId }) => {
       setMobileView("content");
     }
     router.push(item.path);
+  };
+
+  const handleActionItemClick = (item) => {
+    if (item.key === "necessary-document") {
+      setOpenNecessaryDocumentModal(true);
+    }
   };
 
   const sidebar = (
@@ -148,6 +175,8 @@ const UserInformation = ({ page, configData, orderId }) => {
         activePage={activeMenuKey}
         onItemClick={handleMenuItemClick}
         onClose={() => {}}
+        showActionItems
+        onActionItemClick={handleActionItemClick}
       />
     </Box>
   );
@@ -273,23 +302,10 @@ const UserInformation = ({ page, configData, orderId }) => {
           )}
         </Box>
       </CustomContainer>
-      {/* keep old ui for testing... */}
-      {/* <Grid container gap="10px">
-          <Grid item xs={12} sm={12} md={12}>
-            <CustomContainer>
-              <BodySection
-                page={page}
-                configData={configData}
-                orderId={orderId}
-                userToken={userToken}
-                deleteUserHandler={deleteUserHandler}
-                accountDeleteStatus={accountDeleteStatus}
-                setAccountDeleteStatus={setAccountDeleteStatus}
-                isLoadingDelete={isLoadingDelete}
-              />
-            </CustomContainer>
-          </Grid>
-        </Grid> */}
+      <NecessaryDocumentModal
+        openModal={openNecessaryDocumentModal}
+        handleClose={() => setOpenNecessaryDocumentModal(false)}
+      />
     </CustomStackFullWidth>
   );
 

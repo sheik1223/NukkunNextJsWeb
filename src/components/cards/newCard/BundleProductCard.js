@@ -5,7 +5,6 @@ import { onErrorResponse } from "api-manage/api-error-response/ErrorResponses";
 import useAddBundleToCart from "api-manage/hooks/react-query/add-cart/useAddBundleToCart";
 import useUpdateBundleCart from "api-manage/hooks/react-query/add-cart/useUpdateBundleCart";
 import useRemoveBundleFromCart from "api-manage/hooks/react-query/add-cart/useRemoveBundleFromCart";
-import useCartListSync from "api-manage/hooks/custom-hooks/useCartListSync";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import { getGuestId } from "helper-functions/getToken";
 import { getCartListModuleWise } from "helper-functions/getCartListModuleWise";
@@ -15,9 +14,14 @@ import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { ImageContainer, InfoSection, CartControls } from "./NewProductCard";
 import BundleViewDrawer from "./BundleViewDrawer";
+import CustomModal from "components/modal";
+import GetLocationAlert from "components/GetLocationAlert";
 
-// Figma Drop Shadow/200: black-100 (0.05)
-const GRID_SHADOW = "0px 1px 4px 0px rgba(0,0,0,0.05)";
+// Figma Drop Shadow/200: black-100 (0.05) then black-200 (0.1)
+const gridShadow = ({ palette }) => {
+  const tone = (opacity) => alpha(palette.neutral[1000], opacity);
+  return `0px 1px 4px 0px ${tone(0.05)}, 0px 1px 4px 0px ${tone(0.1)}`;
+};
 // Figma Drop Shadow/All side — used behind the "+N" counter pill
 const COUNTER_SHADOW = "0px 0px 16px -1px rgba(0,0,0,0.1)";
 
@@ -34,7 +38,7 @@ const BundleGridContainer = styled(Box)(({ theme }) => ({
   padding: "8px",
   backgroundColor: theme.palette.background.paper,
   borderRadius: "12px",
-  boxShadow: GRID_SHADOW,
+  boxShadow: gridShadow(theme),
   flexShrink: 0,
 }));
 
@@ -335,15 +339,23 @@ const BundleProductCard = ({
   const theme = useTheme();
   const { t } = useTranslation();
   const [bundleDrawerOpen, setBundleDrawerOpen] = useState(false);
+  const [openLocationAlert, setOpenLocationAlert] = useState(false);
+
+  const ensureLocation = () => {
+    if (typeof window === "undefined") return true;
+    const hasLocation = Boolean(localStorage.getItem("location"));
+    if (!hasLocation) {
+      setOpenLocationAlert(true);
+      return false;
+    }
+    return true;
+  };
 
   const { cartList: aliasCartList } = useSelector((s) => s.cart);
 
   // A bundle's cart row is atomic — id is always 0 and item is always null
   // per the API guide, so it can't be matched the way a regular product row
-  // is. Match by bundle_details.bundle_id instead; mergeBundleRow/
-  // removeBundleRow (from useCartListSync) key by bundle_group_id rather
-  // than going through the id-keyed setCart/setIncrementToCartItem/etc.
-  // action creators, which would collide every bundle's id:0 row together.
+  // is. Match by bundle_details.bundle_id instead.
   const cartList = getCartListModuleWise(aliasCartList);
   const isInCart = cartList?.find(
     (c) => c?.bundle_details?.bundle_id === item?.id,
@@ -356,24 +368,21 @@ const BundleProductCard = ({
   const { mutate: updateBundleMutate, isLoading: updateLoading } =
     useUpdateBundleCart();
   const { mutate: removeBundleMutate } = useRemoveBundleFromCart();
-  const { mergeBundleRow, removeBundleRow } = useCartListSync();
 
   const bundleImages = Array.isArray(images) ? images : item?.images ?? [];
 
-  const handleAddSuccess = (res) => {
-    mergeBundleRow(res?.data?.[0]);
+  const handleAddSuccess = () => {
     toast.success(t("Item added to cart"));
   };
 
-  const handleUpdateSuccess = (res) => {
-    mergeBundleRow(res?.data?.[0]);
-  };
+  const handleUpdateSuccess = () => {};
 
   // Accepts an explicit quantity so the bundle drawer can let a user pick a
   // quantity first (e.g. 5) and add it in a single call, instead of adding
   // 1 then incrementing repeatedly.
   const addToCartHandler = (quantity = 1) => {
     if (isInCart) return;
+    if (!ensureLocation()) return;
     addBundleMutate(
       { bundle_id: item?.id, quantity, guest_id: getGuestId() },
       { onSuccess: handleAddSuccess, onError: onErrorResponse },
@@ -408,7 +417,6 @@ const BundleProductCard = ({
         { bundle_group_id: bundleGroupId, guest_id: getGuestId() },
         {
           onSuccess: () => {
-            removeBundleRow(bundleGroupId);
             toast.success(t("Removed from cart."));
           },
           onError: onErrorResponse,
@@ -496,6 +504,13 @@ const BundleProductCard = ({
         />
       )}
 
+      <CustomModal
+        openModal={openLocationAlert}
+        handleClose={() => setOpenLocationAlert(false)}
+      >
+        <GetLocationAlert setOpenAlert={setOpenLocationAlert} />
+      </CustomModal>
+
       {variant === "horizontal" ? (
         <Box
           onClick={handleClick}
@@ -574,4 +589,4 @@ const BundleProductCard = ({
   );
 };
 
-export default BundleProductCard;
+export default React.memo(BundleProductCard);

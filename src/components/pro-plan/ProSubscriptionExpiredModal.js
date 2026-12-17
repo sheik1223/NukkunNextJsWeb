@@ -7,6 +7,7 @@ import CustomModal from "components/modal";
 import { clearProSubscription, setUser } from "redux/slices/profileInfo";
 import useGetUserInfo from "api-manage/hooks/react-query/user/useGetUserInfo";
 import { setWalletAmount } from "redux/slices/cart";
+import { syncExistingModuleIds } from "redux/slices/categoryIds";
 
 const DISMISSED_KEY_PREFIX = "pro_sub_expired_dismissed_";
 
@@ -30,6 +31,7 @@ const ProSubscriptionExpiredModal = () => {
     localStorage.setItem("wallet_amount", res?.wallet_balance);
     dispatch(setWalletAmount(res?.wallet_balance));
     dispatch(setUser(res));
+    dispatch(syncExistingModuleIds(res?.selected_modules_for_interest));
   };
 
   useGetUserInfo(handleUserInfoSuccess);

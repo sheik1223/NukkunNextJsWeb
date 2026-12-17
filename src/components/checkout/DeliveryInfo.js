@@ -358,12 +358,14 @@ const DeliveryInfo = ({
       </Card>
 
       <Stack spacing={3}>
-        <DeliveryManTip
-          parcel="true"
-          deliveryTip={deliveryTip}
-          setDeliveryTip={setDeliveryTip}
-          tripsData={tripsData}
-        />
+        {Number.parseInt(configData?.dm_tips_status) === 1 && (
+          <DeliveryManTip
+            parcel="true"
+            deliveryTip={deliveryTip}
+            setDeliveryTip={setDeliveryTip}
+            tripsData={tripsData}
+          />
+        )}
 
         <Card
           sx={{

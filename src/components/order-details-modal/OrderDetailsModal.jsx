@@ -18,12 +18,14 @@ import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
 import jwt from "base-64";
 import CheckoutFailed from "../checkout/CheckoutFailed";
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { setOrderDetailsModal } from "redux/slices/offlinePaymentData";
 
 const OrderDetailsModal = ({ orderDetailsModalOpen, type = "order" }) => {
   const isBooking = type === "booking";
-  const idLabel = isBooking ? "Booking ID" : "Order ID";
+  // Rental trips: guests land here after booking (no /track-order for trips).
+  const isTrip = type === "trip";
+  const idLabel = isTrip ? "Trip ID" : isBooking ? "Booking ID" : "Order ID";
   const dispatch = useDispatch();
   const { configData } = useSelector((state) => state.configData);
   const theme = useTheme();
@@ -34,10 +36,10 @@ const OrderDetailsModal = ({ orderDetailsModalOpen, type = "order" }) => {
   const { total } = router.query;
   const [attributeId, setAttributeId] = useState("");
   const { guestUserOrderId, guestUserInfo } = useSelector(
-    (state) => state.guestUserInfo
+    (state) => state.guestUserInfo,
   );
   const { orderDetailsModal, offlineInfoStep } = useSelector(
-    (state) => state.offlinePayment
+    (state) => state.offlinePayment,
   );
   const { orderInformation } = useSelector((state) => state.utilsData);
   const handleOrderDetailsClose = () => {
@@ -48,7 +50,7 @@ const OrderDetailsModal = ({ orderDetailsModalOpen, type = "order" }) => {
     dispatch(setOrderDetailsModalOpen(false));
     router.push(href, undefined, { shallow: true });
   };
-  console.log({orderDetailsModal});
+  console.log({ orderDetailsModal });
   useEffect(() => {
     if (token) {
       try {
@@ -123,11 +125,13 @@ const OrderDetailsModal = ({ orderDetailsModalOpen, type = "order" }) => {
             sx={{
               height: "56px",
               width: "56px",
-              color: alpha(theme.palette.primary.main, .9),
+              color: alpha(theme.palette.primary.main, 0.9),
             }}
           />
           <Typography fontSize="18px" fontWeight="700">
-            {isBooking
+            {isTrip
+              ? t("Trip Booked Successfully")
+              : isBooking
               ? `${t("Booking Placed Successfully")}`
               : `${t("Order Placed Successfully")}`}
           </Typography>
@@ -148,18 +152,34 @@ const OrderDetailsModal = ({ orderDetailsModalOpen, type = "order" }) => {
             </Typography>
           </CustomStackFullWidth> */}
           <Typography fontWeight="400" textAlign="center" maxWidth="380px">
-            {isBooking
+            {isTrip
+              ? t("The provider will review your trip shortly. Your Trip ID is")
+              : isBooking
               ? "We will begin processing your booking shortly. Your Booking ID is"
               : "We will begin processing your order shortly. Your Order ID is"}
-              <Typography component="span" fontWeight={600}>{ " " }{guestUserOrderId || order_id}</Typography>,
-              placed using the phone number
-              <Typography component="span" fontWeight={600}>{" "}{guestUserInfo?.phone || orderInformation?.phone || "+880170987654"}</Typography>.
+            <Typography component="span" fontWeight={600}>
+              {" "}
+              {guestUserOrderId || order_id}
+            </Typography>
+            ,{" "}
+            {isTrip
+              ? t("placed using the phone number")
+              : "placed using the phone number"}
+            <Typography component="span" fontWeight={600}>
+              {" "}
+              {guestUserInfo?.phone ||
+                orderInformation?.phone ||
+                "+880170987654"}
+            </Typography>
+            .
           </Typography>
           <Typography fontWeight="400" textAlign="center" maxWidth="380px">
-            Please keep this Order ID handy for track your order in future We’ve also emailed the details to you
+            {isTrip
+              ? t(
+                  "Please keep this Trip ID handy to check your trip later. We've also emailed the details to you."
+                )
+              : "Please keep this Order ID handy for track your order in future We’ve also emailed the details to you"}
           </Typography>
-
-
 
           <Stack
             direction="row"
@@ -187,58 +207,44 @@ const OrderDetailsModal = ({ orderDetailsModalOpen, type = "order" }) => {
               }}
               onClick={() => {
                 navigator.clipboard.writeText(guestUserOrderId || order_id);
-                toast.success(t("Order ID copied!"));
+                toast.success(
+                  t(isTrip ? "Trip ID copied!" : "Order ID copied!")
+                );
               }}
             >
               {t("Copy")}
             </Button>
           </Stack>
 
-
-          {/* <CustomStackFullWidth
-            padding="20px 10px 20px 10px"
-            backgroundColor={alpha(theme.palette.neutral[400], 0.09)}
-            alignItems="center"
-            gap="20px"
-            borderRadius="10px"
-          >
-            <Typography fontWeight={700}>{t("Order Information :")}</Typography>
-            <Stack textAlign="center">
-              <Stack width="max-content">
-                <ItemWrapper container>
-                  <ModalCustomTypography>
-                    {`${t("Order")} #`}
-                  </ModalCustomTypography>
-                  <Typography sx={{ wordWrap: "break-word" }}>
-                    :&nbsp;&nbsp;{guestUserOrderId || order_id}
-                  </Typography>
-                </ItemWrapper>
-                <ItemWrapper>
-                  <ModalCustomTypography>
-                    {`${t("Order Time")}`}
-                  </ModalCustomTypography>
-                  <Typography sx={{ wordWrap: "break-word" }}>
-                    :&nbsp;&nbsp;{orderInformation?.created_at}
-                  </Typography>
-                </ItemWrapper>
-                <ItemWrapper>
-                  <ModalCustomTypography>
-                    {`${t("Order Status")}`}
-                  </ModalCustomTypography>
-                  <Typography sx={{ wordWrap: "break-word" }}>
-                    :&nbsp;&nbsp;{orderInformation?.status}
-                  </Typography>
-                </ItemWrapper>
-              </Stack>
-            </Stack>
-          </CustomStackFullWidth> */}
           <Button
-            onClick={() => handleClickToRoute("/track-order")}
+            onClick={() => {
+              dispatch(setOrderDetailsModalOpen(false));
+              if (isTrip) {
+                router.push(
+                  `/rental/trip-status/${guestUserOrderId || order_id}`
+                );
+                return;
+              }
+              const trackOrderId = guestUserOrderId || order_id;
+              const trackPhone =
+                guestUserInfo?.phone || orderInformation?.phone;
+              router.push(
+                {
+                  pathname: "/track-order",
+                  query: {
+                    ...(trackOrderId && { order_id: trackOrderId }),
+                    ...(trackPhone && { phone: trackPhone }),
+                  },
+                },
+                undefined,
+                { shallow: true }
+              );
+            }}
             variant="contained"
-          // maxWidth="150px"
-          // fullWidth
+            // maxWidth="150px"
+            // fullWidth
           >
-            {t("Track Order")}
+            {t(isTrip ? "View Trip" : "Track Order")}
           </Button>
         </CustomStackFullWidth>
       )}

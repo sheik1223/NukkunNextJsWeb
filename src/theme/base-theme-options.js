@@ -1,5 +1,7 @@
 import { createTheme } from "@mui/material/styles";
 
+export const dmSans = { style: { fontFamily: "'DM Sans', sans-serif" } };
+
 export const baseThemeOptions = {
   breakpoints: {
     values: {
@@ -282,7 +284,7 @@ export const baseThemeOptions = {
   },
 
   typography: {
-    fontFamily: '"DM Sans","Rubik","sans-serif"',
+    fontFamily: "'DM Sans', 'Rubik', sans-serif",
     button: { fontWeight: 600 },
 
     body1: {

@@ -17,13 +17,13 @@ import { getAmountWithSign } from "helper-functions/CardHelpers";
 import useGetBogoStoreOffers from "api-manage/hooks/react-query/bogo/useGetBogoStoreOffers";
 import BogoItemDetailsModal from "components/bogo-details/BogoItemDetailsModal";
 
-const CardRoot = styled(Box)({
+const CardRoot = styled(Box)(({ theme }) => ({
   width: "100%",
   cursor: "pointer",
-  backgroundColor: "#f7f7f7",
+  backgroundColor: theme.palette.background.secondary,
   borderRadius: "12px",
   padding: "4px",
-});
+}));
 
 const BannerImage = styled(Box)({
   position: "relative",

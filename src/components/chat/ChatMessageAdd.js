@@ -107,16 +107,15 @@ const ChatMessageAdd = ({
       return;
     }
     onSend?.(body);
-    setTimeout(() => {
-      setSelected(false);
-      setBody({ file: [], text: "" });
-    }, 3000); // 3-second delay
+    setSelected(false);
+    setBody({ file: [], text: "" });
   };
   const handleAttach = () => {
     fileInputRef.current.click();
   };
-  const handleKeyUp = (event) => {
+  const handleKeyDown = (event) => {
     if (event.code === "Enter" && !event.shiftKey) {
+      event.preventDefault();
       handleSend();
     }
   };
@@ -174,7 +173,7 @@ const ChatMessageAdd = ({
             // disabled={disabled}
             fullWidth
             onChange={handleChange}
-            onKeyUp={handleKeyUp}
+            onKeyDown={handleKeyDown}
             placeholder={t("Start a new message")}
             value={body.text}
             size="small"

@@ -1,25 +1,31 @@
-/* Release BBF22B55D664BF9D75B8AAF4 */
-import { Box, IconButton, Tooltip, Typography } from "@mui/material";
+import {
+  alpha,
+  Box,
+  IconButton,
+  Tooltip,
+  Typography,
+  useTheme,
+} from "@mui/material";
+import { Stack } from "@mui/system";
+import VerifiedStoreBadge from "components/cards/VerifiedStoreBadge";
 import CustomImageContainer from "components/CustomImageContainer";
-import React, { useEffect, useState } from "react";
-import { CustomBoxFullWidth } from "styled-components/CustomStyles.style";
-import { useDispatch, useSelector } from "react-redux";
 import { useAddWishlist } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/wishlist/useAddWishlist";
+import { useGetWishList } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/wishlist/useGetWishlist";
 import { useRemoveRentalWishList } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/wishlist/useRemoveWishlist";
 import { getToken } from "helper-functions/getToken";
+import { t } from "i18next";
+import { useEffect } from "react";
+import { toast } from "react-hot-toast";
+import { useDispatch, useSelector } from "react-redux";
 import {
   addWishListProvider,
   removeWishListProvider,
   setWishList,
 } from "redux/slices/wishList";
-import { toast } from "react-hot-toast";
-import { t } from "i18next";
 import { not_logged_in_message } from "utils/toasterMessages";
-import { useGetWishList } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/wishlist/useGetWishlist";
-import VerifiedStoreBadge from "components/cards/VerifiedStoreBadge";
-import { Stack } from "@mui/system";
 
-const VendorProfile = ({ vehicleDetails }) => {
+const VendorProfile = ({ vehicleDetails, onVisitVendor }) => {
+  const theme = useTheme();
   const dispatch = useDispatch();
   const { wishLists } = useSelector((state) => state?.wishList);
 
@@ -83,115 +89,172 @@ const VendorProfile = ({ vehicleDetails }) => {
     );
   };
 
+  const defaultTextColor = theme.palette.neutral[1050];
+
+  const headerIconSx = {
+    width: 28,
+    height: 28,
+    padding: 0,
+    borderRadius: "50%",
+    backgroundColor: theme.palette.background.secondary,
+    "&:hover": {
+      backgroundColor: alpha(defaultTextColor, 0.06),
+    },
+  };
+
   return (
-    <>
-      <CustomBoxFullWidth
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "start",
-          background: "",
-          flexWrap: { xs: "wrap", md: "nowrap" },
-          gap: "20px",
-          backgroundColor: (theme) => theme.palette.neutral[90],
-        }}
+    <Stack spacing="8px" sx={{ width: "100%" }}>
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        spacing="10px"
+      >
+        <Typography
+          sx={{
+            fontWeight: 700,
+            fontSize: { xs: "18px", md: "24px" },
+            lineHeight: 1.1,
+            letterSpacing: { xs: "-0.54px", md: "-1.2px" },
+            color: defaultTextColor,
+          }}
+        >
+          {t("Provider Info")}
+        </Typography>
+        <Stack direction="row" spacing="12px">
+          <Tooltip
+            title={
+              checkIsWishListed()
+                ? t("Remove from wishlist")
+                : t("Add to wishlist")
+            }
+            arrow
+          >
+            <IconButton
+              onClick={(e) =>
+                checkIsWishListed()
+                  ? removeFromWishlistHandler(e)
+                  : addToWishlistHandler(e)
+              }
+              sx={headerIconSx}
+            >
+              <i
+                className={
+                  checkIsWishListed() ? "fi fi-sr-heart" : "fi fi-br-heart"
+                }
+                style={{
+                  fontSize: "14px",
+                  lineHeight: 1,
+                  display: "flex",
+                  color: theme.palette.error.danger,
+                }}
+              />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={t("Visit provider")} arrow>
+            <IconButton onClick={onVisitVendor} sx={headerIconSx}>
+              <i
+                className="fi fi-rr-arrow-up-right-from-square"
+                style={{
+                  fontSize: "13px",
+                  lineHeight: 1,
+                  display: "flex",
+                  color: theme.palette.text.info,
+                }}
+              />
+            </IconButton>
+          </Tooltip>
+        </Stack>
+      </Stack>
+
+      <Stack
+        direction="row"
+        alignItems="flex-start"
+        sx={{ gap: { xs: "8px", md: "12px" } }}
       >
         <Box
           sx={{
-            display: "flex",
-            justifyContent: "start",
-            alignItems: "center",
-            gap: "20px",
-            flexWrap: { xs: "wrap", md: "nowrap" },
+            position: "relative",
+            width: { xs: 40, md: 48 },
+            height: { xs: 40, md: 48 },
+            flexShrink: 0,
+            borderRadius: "8px",
+            overflow: "hidden",
+            border: `1px solid ${theme.palette.customColor.tagBg}`,
+            backgroundColor: theme.palette.background.paper,
           }}
         >
-          <Box>
-            <CustomImageContainer
-              src={vehicleDetails?.provider?.logo_full_url}
-              width={"60px"}
-              height={"60px"}
-              borderRadius={"50%"}
-            />
-          </Box>
-          <Box sx={{ maxWidth: "150px" }}>
-            <Stack direction="row" alignItems="center" spacing={0.5}>
-              <Typography
-                sx={{
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  textTransform: "capitalize",
-                  display: "-webkit-box",
-                  WebkitLineClamp: 1,
-                  WebkitBoxOrient: "vertical",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {vehicleDetails?.provider?.name}
-              </Typography>
-              <VerifiedStoreBadge
-                verified={
-                  vehicleDetails?.provider?.verified_seller ??
-                  vehicleDetails?.verified_seller
-                }
-                fontSize="14px"
-              />
-            </Stack>
-
+          <CustomImageContainer
+            src={vehicleDetails?.provider?.logo_full_url}
+            height="100%"
+            width="100%"
+            objectfit="cover"
+            borderRadius="8px"
+          />
+        </Box>
+        <Stack
+          justifyContent="center"
+          minWidth={0}
+          flex={1}
+          sx={{ gap: { xs: "4px", md: "6px" }, minHeight: { xs: 40, md: 48 } }}
+        >
+          <Stack direction="row" alignItems="center" spacing="6px" minWidth={0}>
+            {/* The name opens the provider page too (QA HS-RW-057). */}
             <Typography
+              noWrap
+              component={onVisitVendor ? "button" : "p"}
+              type={onVisitVendor ? "button" : undefined}
+              onClick={onVisitVendor}
               sx={{
-                fontWeight: "400",
-                fontSize: "11px",
-                mt: "6px",
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
+                minWidth: 0,
+                p: 0,
+                border: 0,
+                background: "none",
+                fontFamily: "inherit",
+                textAlign: "start",
+                cursor: onVisitVendor ? "pointer" : "default",
+                fontWeight: 400,
+                fontSize: { xs: "14px", md: "18px" },
+                lineHeight: 1,
+                letterSpacing: { xs: "-0.42px", md: "-0.54px" },
+                textTransform: "capitalize",
+                color: defaultTextColor,
+                "&:hover": onVisitVendor ? { textDecoration: "underline" } : {},
               }}
             >
-              {vehicleDetails?.provider?.address}
+              {vehicleDetails?.provider?.name}
             </Typography>
-          </Box>
-        </Box>
-        <Tooltip
-          title={
-            checkIsWishListed()
-              ? t("Remove from wishlist")
-              : t("Add to wishlist")
-          }
-          arrow
-        >
-          <IconButton
-            onClick={(e) =>
-              checkIsWishListed()
-                ? removeFromWishlistHandler(e)
-                : addToWishlistHandler(e)
-            }
-            sx={{
-              width: 32,
-              height: 32,
-              padding: 0,
-              backgroundColor: "#FFFFFF",
-              boxShadow: "0px 2px 6px rgba(0, 0, 0, 0.08)",
-              "&:hover": { backgroundColor: "#FFFFFF" },
-            }}
-          >
-            <i
-              className={
-                checkIsWishListed() ? "fi fi-sr-heart" : "fi fi-br-heart"
+            <VerifiedStoreBadge
+              verified={
+                vehicleDetails?.provider?.verified_seller ??
+                vehicleDetails?.verified_seller
               }
-              style={{
-                fontSize: "14px",
-                lineHeight: 1,
-                display: "flex",
-                color: "#E53935",
+              fontSize="20px"
+              sx={{
+                marginInlineStart: 0,
+                "& svg": {
+                  width: { xs: "18px", md: "20px" },
+                  height: { xs: "18px", md: "20px" },
+                },
               }}
             />
-          </IconButton>
-        </Tooltip>
-      </CustomBoxFullWidth>
-    </>
+          </Stack>
+          <Typography
+            noWrap
+            sx={{
+              fontWeight: { xs: 400, md: 500 },
+              fontSize: { xs: "12px", md: "16px" },
+              lineHeight: { xs: 1.2, md: 1.1 },
+              letterSpacing: { xs: "-0.36px", md: "-0.48px" },
+              textTransform: { xs: "none", md: "capitalize" },
+              color: theme.palette.customColor.textDefaultSecondary,
+            }}
+          >
+            {vehicleDetails?.provider?.address}
+          </Typography>
+        </Stack>
+      </Stack>
+    </Stack>
   );
 };
 

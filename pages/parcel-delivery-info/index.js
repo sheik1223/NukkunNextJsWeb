@@ -16,12 +16,7 @@ const Index = () => {
   const { landingPageData, configData } = useSelector(
     (state) => state.configData
   );
-  const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
-  useEffect(() => {
-    if (!configData) {
-      configRefetch();
-    }
-  }, [configData]);
+  const { data: dataConfig } = useGetConfigData();
   useEffect(() => {
     if (dataConfig) {
       dispatch(setConfigData(dataConfig));

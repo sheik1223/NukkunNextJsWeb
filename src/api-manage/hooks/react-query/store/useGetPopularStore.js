@@ -5,6 +5,7 @@ import {
   onSingleErrorResponse,
 } from "../../../api-error-response/ErrorResponses";
 import {getCurrentModuleType} from "helper-functions/getCurrentModuleType";
+import { getModuleId } from "helper-functions/getModuleId";
 import {popular_provider, popular_store_api} from "../../../ApiRoutes";
 import { getApiCollection } from "../../../getApiContent";
 const getPopularStore = async (type) => {
@@ -21,7 +22,7 @@ const getPopularStoreInfiniteScroll = async (pageParams) => {
 
 export default function useGetPopularStore(pageParams) {
   return useInfiniteQuery(
-    [pageParams?.searchKey, pageParams?.type],
+    [pageParams?.searchKey, pageParams?.type, getModuleId()],
     ({ pageParam = 1 }) =>
       getPopularStoreInfiniteScroll({ ...pageParams, pageParam }),
     {
@@ -39,7 +40,7 @@ export default function useGetPopularStore(pageParams) {
 
 export function useGetPopularStoreWithoutInfiniteScroll(pageParams) {
   return useQuery(
-    [pageParams?.searchKey],
+    [pageParams?.searchKey, getModuleId()],
     ({ pageParam = pageParams.offset }) => getPopularStore(pageParams?.type),
     {
       enabled: false,

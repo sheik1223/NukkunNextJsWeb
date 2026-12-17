@@ -25,10 +25,20 @@ const useStatusConfig = (key) => {
       : p.success?.dark ?? "#009951",
   };
 
+  // Same green family as successStyle, but a visibly cooler/darker bg tint
+  // so "confirmed" (in-progress) stays distinguishable from "delivered" (done).
+  const confirmedStyle = {
+    bg: isDark ? alpha(p.success?.main ?? "#14B8A6", 0.26) : "#b9ecd1",
+    color: isDark
+      ? p.success?.light ?? "#43C6B7"
+      : p.success?.dark ?? "#009951",
+  };
+
   const map = {
+    // Figma "Status Tag / Pending": info-secondary pill.
     pending: {
-      bg: p.info?.tertiary ?? "#f1f6fd",
-      color: p.info?.blue ?? "#224a8a",
+      bg: p.customColor?.statusPendingBg ?? p.info?.tertiary ?? "#f1f6fd",
+      color: p.customColor?.statusPendingText ?? p.info?.blue ?? "#224a8a",
     },
     accepted: successStyle,
     booked: successStyle,
@@ -49,11 +59,12 @@ const useStatusConfig = (key) => {
       bg: p.info?.tertiary ?? "#f1f6fd",
       color: p.info?.blue ?? "#2a61ba",
     },
-    confirmed: {
+    confirmed: confirmedStyle,
+    failed: {
       bg: p.error?.dangerLight ?? "#fdd3d0",
       color: p.error?.dangerText ?? "#c00f0c",
     },
-    failed: {
+    denied: {
       bg: p.error?.dangerLight ?? "#fdd3d0",
       color: p.error?.dangerText ?? "#c00f0c",
     },
@@ -72,6 +83,11 @@ const useStatusConfig = (key) => {
     returned: {
       bg: p.background?.secondary ?? "#f2f2f2",
       color: p.text?.primary ?? "#303030",
+    },
+    // Figma "Status Tag / Warning": a confirmed rental with its vehicles assigned.
+    vehicle_assigned: {
+      bg: p.warning?.tagBg ?? "#fff1c2",
+      color: p.warning?.secondary ?? "#bf6a02",
     },
     handover: {
       bg: p.warning?.lighter ?? "#fffbeb",
@@ -93,6 +109,23 @@ const useStatusConfig = (key) => {
     unpaid: {
       bg: p.error?.dangerLight ?? "#fdd3d0",
       color: p.error?.dangerText ?? "#c00f0c",
+    },
+    not_claimed: {
+      bg: p.error?.dangerLight ?? "#fdd3d0",
+      color: p.error?.dangerText ?? "#c00f0c",
+    },
+    claimed: {
+      bg: p.info?.tertiary ?? "#dbe9ff",
+      color: p.info?.blue ?? "#224a8a",
+    },
+    approved_request: successStyle,
+    settled: {
+      bg: p.background?.secondary ?? "#f2f2f2",
+      color: p.text?.primary ?? "#303030",
+    },
+    approved: {
+      bg: p.background?.secondary ?? "#f2f2f2",
+      color: p.text?.primary ?? "#303030",
     },
     partially_paid: {
       bg: p.warning?.lighter ?? "#fffbeb",

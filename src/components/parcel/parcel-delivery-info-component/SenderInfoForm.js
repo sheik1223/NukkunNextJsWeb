@@ -209,6 +209,7 @@ const SenderInfoForm = ({
           setSenderLocation={setSenderLocation}
           handleLocation={handleLocation}
           toparcel="1"
+          variant="pick"
         />
       )}
     </CustomStackFullWidth>

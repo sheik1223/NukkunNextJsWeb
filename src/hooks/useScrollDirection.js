@@ -22,6 +22,26 @@ import { useEffect, useState } from "react";
  * Usage:
  *   const { isCollapsed } = useScrollDirection({ threshold: 8 });
  */
+const EXPAND_EVENT = "scroll-header:expand";
+
+/**
+ * Shows a scroll-away header now instead of when the page nears the top.
+ * Call it before a smooth scroll to the top (the Scroll Up button), which
+ * otherwise keeps the header hidden for the whole animation.
+ */
+export const expandScrollHeader = () => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(EXPAND_EVENT));
+  }
+};
+
+/** Smooth scroll to the top with the header shown from the start. */
+export const scrollPageToTop = () => {
+  if (typeof window === "undefined") return;
+  expandScrollHeader();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
 // Shared rAF-throttled scroll watcher. Fires the callbacks only when a
 // boolean flips, never per-pixel. Returns a cleanup function.
 const startScrollWatcher = ({
@@ -77,8 +97,22 @@ const startScrollWatcher = ({
     }
   };
 
+  // Expanded on request: the watcher's own state follows, so scrolling down
+  // again (even mid-animation) collapses the header as usual.
+  const onExpand = () => {
+    lastY = window.scrollY;
+    if (collapsed) {
+      collapsed = false;
+      onCollapseChange?.(false);
+    }
+  };
+
   window.addEventListener("scroll", onScroll, { passive: true });
-  return () => window.removeEventListener("scroll", onScroll);
+  window.addEventListener(EXPAND_EVENT, onExpand);
+  return () => {
+    window.removeEventListener("scroll", onScroll);
+    window.removeEventListener(EXPAND_EVENT, onExpand);
+  };
 };
 
 const useScrollDirection = ({

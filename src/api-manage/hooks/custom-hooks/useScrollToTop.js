@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useRouter } from "next/router";
+import { scrollPageToTop } from "hooks/useScrollDirection";
 
 const useScrollToTop = () => {
   const router = useRouter();
@@ -12,7 +13,7 @@ const useScrollToTop = () => {
 
   useEffect(() => {
     const handleRouteChange = () => {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollPageToTop();
     };
 
     router.events.on("routeChangeComplete", handleRouteChange);

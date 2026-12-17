@@ -3,6 +3,7 @@ import { new_arrivals } from "../../../ApiRoutes";
 import MainApi from "../../../MainApi";
 import { onSingleErrorResponse } from "../../../api-error-response/ErrorResponses";
 import { getApiCollection } from "../../../getApiContent";
+import { getModuleId } from "helper-functions/getModuleId";
 
 const getNewArrivals = async () => {
   const { data } = await MainApi.get(new_arrivals);
@@ -10,7 +11,7 @@ const getNewArrivals = async () => {
 };
 
 export default function useNewArrivals() {
-  return useQuery("new-arrivals", () => getNewArrivals(), {
+  return useQuery(["new-arrivals", getModuleId()], () => getNewArrivals(), {
     enabled: false,
     onError: onSingleErrorResponse,
   });
@@ -25,7 +26,7 @@ const getData = async (pageParams) => {
 };
 export function useNewArrivalsInfiniteScroll(pageParams) {
   return useInfiniteQuery(
-    ["new-arrivals-infinite", pageParams?.currentTab],
+    ["new-arrivals-infinite", pageParams?.currentTab, getModuleId()],
     ({ pageParam = 1 }) => getData({ ...pageParams, pageParam }),
     {
       getNextPageParam: (lastPage, allPages) => {

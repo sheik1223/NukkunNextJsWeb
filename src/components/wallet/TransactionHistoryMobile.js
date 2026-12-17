@@ -102,7 +102,7 @@ const TransactionHistoryMobile = ({
                       ? item?.debit
                       : item?.credit
                     : getAmountWithSign(
-                        item?.transaction_type === "point_to_wallet"
+                        Number(item?.debit) > 0
                           ? item?.debit
                           : item?.credit + item?.admin_bonus
                       )}
@@ -126,13 +126,13 @@ const TransactionHistoryMobile = ({
                 <Typography
                   fontSize="12px"
                   color={
-                    item?.transaction_type === "order_place"
+                    item?.debit
                       ? theme.palette.error.main
                       : theme.palette.primary.main
                   }
                 >
                   {" "}
-                  {item?.transaction_type === "order_place"
+                  {item?.debit
                     ? t("debit")
                     : t("credit")}
                 </Typography>

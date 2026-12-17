@@ -32,4 +32,11 @@ i18n.on("languageChanged", (lng) => {
   }
 });
 
+// Used by _app.js when the backend/cookie asks for a non-default language.
+// Only English and Tamil are shipped; anything else falls back to English.
+export const loadLanguage = async (lng) => {
+  const language = lng === "ta" ? "ta" : "en";
+  return i18n.changeLanguage(language);
+};
+
 export default i18n;

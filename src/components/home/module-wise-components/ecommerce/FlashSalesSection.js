@@ -10,13 +10,13 @@ import { useGetFlashSales } from "api-manage/hooks/react-query/useGetFlashSales"
 import NewProductCard from "components/cards/newCard/NewProductCard";
 import ProductCardSimmer from "components/Shimmer/ProductCardSimmer";
 import { CustomBoxFullWidth } from "styled-components/CustomStyles.style";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
 import Countdown from "react-countdown";
 import CustomSlider from "components/common/CustomSlider";
 import { useRouter } from "next/router";
-import moment from "moment";
+import dayjs from "dayjs";
 
 const FLASH_BG_URL = "/static/mart-shop-flash-sales-bg.svg";
 
@@ -177,7 +177,7 @@ const FlashSalesSection = () => {
 
   const products = flashSales?.active_products ?? [];
   const endDate = flashSales?.end_date
-    ? moment(flashSales.end_date).toDate()
+    ? dayjs(flashSales.end_date).toDate()
     : null;
 
   if (!isLoading && !products.length) return null;
@@ -293,4 +293,4 @@ const FlashSalesSection = () => {
   );
 };
 
-export default FlashSalesSection;
+export default memo(FlashSalesSection);

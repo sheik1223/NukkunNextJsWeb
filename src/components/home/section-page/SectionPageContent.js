@@ -10,7 +10,7 @@ import ModuleSearchBanner from "components/home/module-wise-components/shared/Mo
 import SectionSearchBar from "components/home/module-wise-components/shared/SectionSearchBar";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import { useRouter } from "next/router";
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 // ── Section → API config ─────────────────────────────────────────────────────
@@ -35,7 +35,7 @@ const TAB_ITEMS = "items";
 const TAB_STORES = "stores";
 
 // ── Filter pill ───────────────────────────────────────────────────────────────
-const FilterPill = ({ label, active, onClick }) => (
+const FilterPill = memo(({ label, active, onClick }) => (
   <Box
     onClick={onClick}
     sx={{
@@ -65,10 +65,10 @@ const FilterPill = ({ label, active, onClick }) => (
       {label}
     </Typography>
   </Box>
-);
+));
 
 // ── Product grid ──────────────────────────────────────────────────────────────
-const ProductGrid = ({ items, isLoading }) => (
+const ProductGrid = memo(({ items, isLoading }) => (
   <Grid container spacing={{ xs: 1.5, sm: 2, md: 3 }}>
     {isLoading
       ? [...Array(10)].map((_, i) => (
@@ -82,10 +82,10 @@ const ProductGrid = ({ items, isLoading }) => (
           </Grid>
         ))}
   </Grid>
-);
+));
 
 // ── Store grid ────────────────────────────────────────────────────────────────
-const StoreGrid = ({ stores, isLoading }) => (
+const StoreGrid = memo(({ stores, isLoading }) => (
   <Grid container spacing={{ xs: 1.5, sm: 2, md: 3 }}>
     {isLoading
       ? [...Array(6)].map((_, i) => (
@@ -105,10 +105,10 @@ const StoreGrid = ({ stores, isLoading }) => (
           </Grid>
         ))}
   </Grid>
-);
+));
 
 // ── Section title ─────────────────────────────────────────────────────────────
-const SectionTitle = ({ children }) => (
+const SectionTitle = memo(({ children }) => (
   <Typography
     sx={{
       fontSize: { xs: "18px", md: "22px" },
@@ -120,7 +120,7 @@ const SectionTitle = ({ children }) => (
   >
     {children}
   </Typography>
-);
+));
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 const SectionPageContent = ({ sectionId }) => {
@@ -157,7 +157,7 @@ const SectionPageContent = ({ sectionId }) => {
     setAppliedFilterCount(0);
   }, [sectionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleFilterApply = (filters) => {
+  const handleFilterApply = useCallback((filters) => {
     const sortMap = { price_low: ["low"], price_high: ["high"] };
     const sortPart = sortMap[filters.sortBy] ?? [];
     const filterByPart = Array.isArray(filters.filterBy)
@@ -178,19 +178,39 @@ const SectionPageContent = ({ sectionId }) => {
       filters.selectedRatings.length +
       filterByPart.length;
     setAppliedFilterCount(count);
-  };
+  }, [config]);
 
-  const handleTabChange = (tab) => {
-    setAppliedFilters({
-      filterValue: config.filterValue,
-      rating_count: 0,
-      minMax: [0, 20000000],
-    });
-    setAppliedFilterCount(0);
-    router.push({ query: { ...router.query, tab } }, undefined, {
-      shallow: true,
-    });
-  };
+  const handleTabChange = useCallback(
+    (tab) => {
+      setAppliedFilters({
+        filterValue: config.filterValue,
+        rating_count: 0,
+        minMax: [0, 20000000],
+      });
+      setAppliedFilterCount(0);
+      router.push({ query: { ...router.query, tab } }, undefined, {
+        shallow: true,
+      });
+    },
+    [config, router],
+  );
+
+  const handleAllTabClick = useCallback(
+    () => handleTabChange(TAB_ALL),
+    [handleTabChange],
+  );
+  const handleItemsTabClick = useCallback(
+    () => handleTabChange(TAB_ITEMS),
+    [handleTabChange],
+  );
+  const handleStoresTabClick = useCallback(
+    () => handleTabChange(TAB_STORES),
+    [handleTabChange],
+  );
+  const handleFilterOpenClick = useCallback(
+    (e) => setFilterAnchorEl(e.currentTarget),
+    [],
+  );
 
   // Breadcrumb
   const homeHref = moduleParam ? `/home?module=${moduleParam}` : "/home";
@@ -256,8 +276,14 @@ const SectionPageContent = ({ sectionId }) => {
     refetchStores();
   }, [router.isReady, sectionId, q, appliedFilters]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const items = itemsData?.pages?.flatMap((p) => p?.products ?? []) ?? [];
-  const stores = storesData?.pages?.flatMap((p) => p?.stores ?? []) ?? [];
+  const items = useMemo(
+    () => itemsData?.pages?.flatMap((p) => p?.products ?? []) ?? [],
+    [itemsData],
+  );
+  const stores = useMemo(
+    () => storesData?.pages?.flatMap((p) => p?.stores ?? []) ?? [],
+    [storesData],
+  );
 
   const showItems = activeTab === TAB_ALL || activeTab === TAB_ITEMS;
   const showStores = activeTab === TAB_ALL || activeTab === TAB_STORES;
@@ -316,23 +342,23 @@ const SectionPageContent = ({ sectionId }) => {
           <FilterPill
             label={t("All")}
             active={activeTab === TAB_ALL}
-            onClick={() => handleTabChange(TAB_ALL)}
+            onClick={handleAllTabClick}
           />
           <FilterPill
             label={itemsLabel}
             active={activeTab === TAB_ITEMS}
-            onClick={() => handleTabChange(TAB_ITEMS)}
+            onClick={handleItemsTabClick}
           />
           <FilterPill
             label={storesLabel}
             active={activeTab === TAB_STORES}
-            onClick={() => handleTabChange(TAB_STORES)}
+            onClick={handleStoresTabClick}
           />
         </Stack>
 
         {/* Filter button */}
         <Box
-          onClick={(e) => setFilterAnchorEl(e.currentTarget)}
+          onClick={handleFilterOpenClick}
           sx={{
             position: "relative",
             width: 36,

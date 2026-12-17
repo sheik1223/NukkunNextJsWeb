@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   CustomBoxFullWidth,
   CustomStackFullWidth,
@@ -179,4 +180,4 @@ function customIcon(width = 53, height = 48) {
   );
 }
 
-export default QuickDeliverySection;
+export default memo(QuickDeliverySection);

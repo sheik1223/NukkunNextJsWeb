@@ -1,97 +1,72 @@
-import { alpha, Box, Grid, IconButton, Typography } from "@mui/material";
-import CustomImageContainer from "components/CustomImageContainer";
-import H3 from "components/typographies/H3";
-import { CustomBoxFullWidth } from "styled-components/CustomStyles.style";
-import FavoriteIcon from "@mui/icons-material/Favorite";
-import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
+import { Box, Skeleton, Stack, Typography } from "@mui/material";
 import StarIcon from "@mui/icons-material/Star";
+import LocationOnOutlinedIcon from "@mui/icons-material/LocationOnOutlined";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { t } from "i18next";
-import { Stack } from "@mui/system";
-import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import { IconButtonStyled, PrimaryToolTip } from "components/cards/QuickView";
-import React, { useEffect, useState } from "react";
-import { useTheme } from "@emotion/react";
-import {
-  addWishListProvider,
-  removeWishListProvider,
-  setWishList,
-} from "redux/slices/wishList";
-import { toast } from "react-hot-toast";
-import { not_logged_in_message } from "utils/toasterMessages";
-import { getToken } from "helper-functions/getToken";
-import { useAddWishlist } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/wishlist/useAddWishlist";
-import { useRemoveRentalWishList } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/wishlist/useRemoveWishlist";
-import { useDispatch, useSelector } from "react-redux";
-import { useGetWishList } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/wishlist/useGetWishlist";
+import { useState } from "react";
+import CustomImageContainer from "components/CustomImageContainer";
 import CustomModal from "components/modal";
-import RestaurantReviewModal from "components/store-details/ReviewModal";
-import RentalCarReviewModal from "../global/RentalReviewModal";
-import CloseIcon from "components/icons/CloseIcon";
 import ClosedNowScheduleWise from "components/closed-now/ClosedNowScheduleWise";
-import {ImageWrapper} from "components/cards/VerticalCard";
 import VerifiedStoreBadge from "components/cards/VerifiedStoreBadge";
-const RentalCarVehicleRating = ({ data, configData }) => {
-  const theme = useTheme();
-  const dispatch = useDispatch();
-  const { wishLists } = useSelector((state) => state?.wishList);
-  const [open, setOpen] = useState(false);
-  const onSuccessHandler = (response) => {
-    dispatch(setWishList(response));
-  };
-  const { refetch } = useGetWishList(onSuccessHandler);
-  const token = getToken();
-  const refetchWishlist = async () => {
-    await refetch();
-  };
-  useEffect(() => {
-    if (token) {
-      refetchWishlist();
-    }
-  }, [token]);
-  const { mutate: addFavoriteMutation } = useAddWishlist();
-  const { mutate: removeFavoriteMutation } = useRemoveRentalWishList();
-  const checkIsWishListed = () => {
-    return wishLists?.providers?.find(
-      (wishItem) => wishItem.id === data?.id
-    );
-  };
-  const addToWishlistHandler = (e) => {
-    e.stopPropagation();
-    if (getToken()) {
-      addFavoriteMutation(
-        { key: "provider_id", id: data?.id },
-        {
-          onSuccess: (response) => {
-            if (response) {
-              dispatch(addWishListProvider(data));
-              toast.success(response?.message);
-            }
-          },
-          onError: (error) => {
-            toast.error(error.response.data.message);
-          },
-        }
-      );
-    } else toast.error(t(not_logged_in_message));
-  };
-  const removeFromWishlistHandler = (e) => {
-    e.stopPropagation();
-    const onSuccessHandlerForDelete = (res) => {
-      dispatch(removeWishListProvider(data?.id));
-      toast.success(res.message, {
-        id: "wishlist_removeWishlist",
-      });
-    };
-    removeFavoriteMutation(
-      { key: "provider_id", id: data?.id },
-      {
-        onSuccess: onSuccessHandlerForDelete,
-        onError: (error) => {
-          toast.error(error.response.data.message);
-        },
-      }
-    );
-  };
+import CloseIcon from "components/icons/CloseIcon";
+import { IconButton } from "@mui/material";
+import RentalCarReviewModal from "../global/RentalReviewModal";
+
+const Chip = ({ onClick, children }) => (
+  <Stack
+    onClick={onClick}
+    sx={{
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: "background.secondary",
+      borderRadius: "10px",
+      p: 1.1,
+      cursor: onClick ? "pointer" : "default",
+    }}
+  >
+    {children}
+  </Stack>
+);
+
+const ChipValue = ({ children, icon }) => (
+  <Stack direction="row" alignItems="center" spacing={0.5}>
+    {icon}
+    <Typography
+      sx={{
+        fontSize: { xs: "14px", md: "18px" },
+        fontWeight: 400,
+        color: "neutral.1050",
+        lineHeight: 1.15,
+        textAlign: "center",
+      }}
+    >
+      {children}
+    </Typography>
+  </Stack>
+);
+
+const ChipLabel = ({ children }) => (
+  <Typography
+    sx={{
+      fontSize: { xs: "10px", md: "11.5px" },
+      color: "neutral.500",
+      textAlign: "center",
+    }}
+  >
+    {children}
+  </Typography>
+);
+
+const RentalCarVehicleRating = ({
+  data,
+  configData,
+  isLoading,
+  hasOtherVendorStores,
+  onOpenVendorDrawer,
+  nameSentinelRef,
+}) => {
+  const [openReview, setOpenReview] = useState(false);
   const {
     logo_full_url,
     address,
@@ -99,285 +74,155 @@ const RentalCarVehicleRating = ({ data, configData }) => {
     avg_rating,
     rating_count,
     total_vehicle_count,
-    brand_count,delivery_time
+    delivery_time,
+  } = data || {};
 
-  } = data;
+  if (isLoading) {
+    return (
+      <Stack sx={{ height: "100%" }} justifyContent="center" spacing={2.5}>
+        <Stack direction="row" spacing={2} alignItems="center">
+          <Skeleton variant="rounded" width={68} height={68} sx={{ borderRadius: "12px" }} />
+          <Stack spacing={0.75} sx={{ flex: 1 }}>
+            <Skeleton variant="text" width="60%" height={28} />
+            <Skeleton variant="text" width="40%" height={18} />
+          </Stack>
+        </Stack>
+        <Stack direction="row" spacing={1}>
+          <Skeleton variant="rounded" sx={{ flex: 1, height: 56, borderRadius: "10px" }} />
+          <Skeleton variant="rounded" sx={{ flex: 1, height: 56, borderRadius: "10px" }} />
+          <Skeleton variant="rounded" sx={{ flex: 1, height: 56, borderRadius: "10px" }} />
+        </Stack>
+      </Stack>
+    );
+  }
+
   return (
-    <>
-      <CustomBoxFullWidth
-        sx={{
-          backgroundColor: (theme) => theme.palette.primary.main,
-          borderRadius: "10px",
-        }}
-      >
-        <CustomBoxFullWidth
+    <Stack sx={{ height: "100%" }} justifyContent="center" spacing={2.5}>
+      <Stack direction="row" spacing={2} alignItems="center">
+        <Box
           sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            px: { xs: "10px", sm: "20px" },
-            py: { xs: "10px", sm: "20px" },
-            gap: { xs: "10px", sm: "20px" },
-            backgroundColor: (theme) => theme.palette.neutral[90],
+            position: "relative",
+            width: "68px",
+            height: "68px",
+            borderRadius: "12px",
+            overflow: "hidden",
+            flexShrink: 0,
+            backgroundColor: (theme) => `${theme.palette.primary.main}14`,
           }}
         >
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "start",
-              alignItems: "center",
-              gap: { xs: "10px", sm: "20px" },
+          <CustomImageContainer
+            src={logo_full_url}
+            width="100%"
+            height="100%"
+            objectFit="cover"
+            borderRadius="12px"
+          />
+          {data?.active !== undefined && (
+            <ClosedNowScheduleWise
+              active={data?.active}
+              schedules={data?.schedules}
+              open={data?.open}
+              borderRadius="12px"
+            />
+          )}
+        </Box>
 
-            }}
-          >
+        <Stack flex={1} spacing={0.5} sx={{ minWidth: 0 }}>
+          <Stack direction="row" alignItems="center" spacing={0.75} sx={{ minWidth: 0 }}>
+            <Typography
+              ref={nameSentinelRef}
+              sx={{
+                fontSize: { xs: "18px", sm: "22px" },
+                fontWeight: 700,
+                color: "neutral.1050",
+                lineHeight: 1.2,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {name}
+            </Typography>
+            <VerifiedStoreBadge verified={data?.verified_seller} fontSize="20px" />
+          </Stack>
 
-            <Box sx={{ position: "relative", display: "inline-block",height:"100px" }}>
-              <CustomImageContainer
-                width={{ xs: "80px", sm: "100px" }}
-                height={{ xs: "80px", sm: "100px" }}
-                borderRadius="50%"
-                src={logo_full_url}
-              />
-
-              {data?.active !== undefined && (
-                <ClosedNowScheduleWise
-                  active={data?.active}
-                  schedules={data?.schedules}
-                  open={data?.open}
-                  borderRadius="49%"
-                />
-              )}
-            </Box>
-
-
-            <Box>
-            </Box>
-            <Box>
-              <Stack direction="row" alignItems="center" spacing={0.6} sx={{ mt: "10px" }}>
-                <H3
-                  text={name}
-                  sx={{
-                    fontWeight: "700",
-                    textTransform: "capitalize",
-                    color: (theme) => theme.palette.neutral[100],
-                    display: "-webkit-box",
-                    WebkitLineClamp: 1,
-                    WebkitBoxOrient: "vertical",
-                    overflow: "hidden"
-                  }}
-                />
-                <VerifiedStoreBadge
-                  verified={data?.verified_seller}
-                  color="#0b17f3f1"
-                  fontSize="20px"
-                />
-              </Stack>
+          {address ? (
+            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ minWidth: 0 }}>
+              <LocationOnOutlinedIcon sx={{ fontSize: "16px", color: "neutral.500", flexShrink: 0 }} />
               <Typography
-                variant="body2"
                 sx={{
-                  fontWeight: "400",
-                  fontSize: "14px",
-                  lineHeight: "1.2",
-                  color: (theme) =>
-                    theme.palette.neutral[100],
-                  mt: {xs:"5px",md:"10px"},
-                  display: "-webkit-box",
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: "vertical",
-                  overflow: "hidden"
+                  fontSize: "13px",
+                  color: "neutral.600",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
                 }}
               >
                 {address}
               </Typography>
-              <Typography
-                variant="body2"
-                sx={{
-                  fontWeight: "400",
-                  fontSize: "14px",
-                  mt: {xs:"5px",md:"10px"},
-                  lineHeight: "1.2",
-                  color: (theme) =>
-                    theme.palette.neutral[100],
+            </Stack>
+          ) : null}
 
-                }}
-              >
-                Approx. Pickup Time : {delivery_time}
-              </Typography>
-            </Box>
-          </Box>
-          <>
-            {checkIsWishListed() ? (
-              <PrimaryToolTip text="Remove from wishlist">
-                <IconButtonStyled
-                  color="#EF7822"
-                  bgColor={theme.palette.background.paper}
-                  onClick={(e) =>
-                    removeFromWishlistHandler(e)
-                  }
-                >
-                  <FavoriteIcon />
-                </IconButtonStyled>
-              </PrimaryToolTip>
-            ) : (
-              <PrimaryToolTip text="Add to wishlist">
-                <IconButtonStyled
-                  onClick={(e) => addToWishlistHandler(e)}
-                >
-                  <FavoriteBorderIcon />
-                </IconButtonStyled>
-              </PrimaryToolTip>
-            )}
-          </>
-        </CustomBoxFullWidth>
-        <VehicleAndRatingSection
-          avg_rating={avg_rating}
-          rating_count={rating_count}
-          total_vehicle_count={total_vehicle_count}
-          brand_count={brand_count}
-          configData={configData}
-          open={open}
-          setOpen={setOpen}
-          data={data}
-        />
-      </CustomBoxFullWidth>
-    </>
-  );
-};
-export default RentalCarVehicleRating;
-const VehicleAndRatingSection = ({
-  avg_rating,
-  rating_count,
-  total_vehicle_count,
-  brand_count,
-  configData,
-  open,
-  setOpen,
-  data,
-}) => {
-
-	
-  return (
-    <>
-      <CustomBoxFullWidth
-        sx={{ display: "flex", justifyContent: "center", py: "25px" }}
-      >
-        <Grid container spacing={{
-          xs:0,
-          md:2
-        }}>
-          <Grid item xs={6}>
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "center",
-                alignItems: "center",
-                paddingInline: "8px",
-                color: (theme) => theme.palette.neutral[100],
-              }}
-            >
-              <DirectionsCarIcon />
-              <Typography
-                sx={{ fontSize: "20px", fontWeight: "600" }}
-              >
-                {t("Vehicle")}{" "}
-              </Typography>
-              <Stack
-                direction="row"
-                justifyContent="center"
-                flexWrap="wrap"
-                spacing={0.5}
-              >
-                <Typography
-                  sx={{
-                    fontSize: "14px",
-                    fontWeight: "400",
-                    color: (theme) =>
-                      theme.palette.neutral[100],
-                  }}
-                >
-                  {t("Vehicle")} <b>{total_vehicle_count}</b>,
-                </Typography>
-                <Typography
-                  sx={{
-                    fontSize: "14px",
-                    fontWeight: "400",
-                    color: (theme) =>
-                      theme.palette.neutral[100],
-                  }}
-                >
-                  {t("Brand")} <b>{brand_count}</b>
-                </Typography>
-              </Stack>
-            </Box>
-          </Grid>
-          <Grid item xs={6}>
-            <Box
-              onClick={() => {
-                setOpen(true);
-              }}
+          {hasOtherVendorStores ? (
+            <Stack
+              direction="row"
+              alignItems="center"
+              spacing={0.25}
+              onClick={onOpenVendorDrawer}
               sx={{
                 cursor: "pointer",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "center",
-                alignItems: "center",
-                paddingInline: "8px",
-                borderLeft: (theme) =>
-                  `1px solid ${alpha(
-                    theme.palette.neutral[100],
-                    0.4
-                  )}`,
-                color: (theme) => theme.palette.neutral[100],
+                alignSelf: "flex-start",
+                color: "info.blue",
+                "&:hover": { textDecoration: "underline" },
               }}
             >
-              <StarIcon
+              <Typography
                 sx={{
-                  color: (theme) =>
-                    theme.palette.neutral[100],
+                  fontSize: "14px",
+                  fontWeight: 700,
+                  color: "inherit",
+                  lineHeight: 1.2,
+                }}
+              >
+                {t("More from same Provider")}
+              </Typography>
+              <ChevronRightIcon
+                sx={{
+                  fontSize: "18px",
+                  transform: (theme) =>
+                    theme.direction === "rtl" ? "scaleX(-1)" : "none",
                 }}
               />
-              <Typography
-                sx={{ fontSize: "20px", fontWeight: "600" }}
-              >
-                {t("Rating")}{" "}
-              </Typography>
-              <Stack
-                direction="row"
-                justifyContent="center"
-                flexWrap="wrap"
-                spacing={0.5}
-              >
-                <Typography
-                  sx={{
-                    fontSize: "14px",
-                    fontWeight: "400",
-                    color: (theme) =>
-                      theme.palette.neutral[100],
-                  }}
-                >
-                  {t("Rating")} <b>{avg_rating?.toFixed(1)}</b>,
-                </Typography>
-                <Typography
-                  sx={{
-                    fontSize: "14px",
-                    fontWeight: "400",
-                    color: (theme) =>
-                      theme.palette.neutral[100],
-                  }}
-                >
-                  {t("Review")} <b>{rating_count}</b>
-                </Typography>
-              </Stack>
-            </Box>
-          </Grid>
-        </Grid>
-      </CustomBoxFullWidth>
-      <CustomModal openModal={open} handleClose={() => setOpen(false)}>
-      <IconButton
-          onClick={() => setOpen(false)}
-          sx={{ position: "absolute", top: 0, right: 0 }}
-        >
+            </Stack>
+          ) : null}
+        </Stack>
+      </Stack>
+
+      <Stack direction="row" alignItems="stretch" justifyContent="flex-end" spacing={1}>
+        {Number(avg_rating) > 0 || rating_count > 0 ? (
+          <Chip onClick={() => setOpenReview(true)}>
+            <ChipValue icon={<StarIcon sx={{ fontSize: { xs: "14px", md: "16px" }, color: "#F5A623" }} />}>
+              {Number(avg_rating || 0).toFixed(1)}
+            </ChipValue>
+            <ChipLabel>{rating_count} {t("Reviews")}</ChipLabel>
+          </Chip>
+        ) : null}
+
+        {delivery_time ? (
+          <Chip>
+            <ChipValue>{delivery_time}</ChipValue>
+            <ChipLabel>{t("Approx. Pickup Time")}</ChipLabel>
+          </Chip>
+        ) : null}
+
+        <Chip>
+          <ChipValue>{total_vehicle_count ?? 0}</ChipValue>
+          <ChipLabel>{t("Vehicles")}</ChipLabel>
+        </Chip>
+      </Stack>
+
+      <CustomModal openModal={openReview} handleClose={() => setOpenReview(false)}>
+        <IconButton onClick={() => setOpenReview(false)} sx={{ position: "absolute", top: 0, right: 0 }}>
           <CloseIcon sx={{ fontSize: "16px" }} />
         </IconButton>
         <RentalCarReviewModal
@@ -389,6 +234,8 @@ const VehicleAndRatingSection = ({
           configData={configData}
         />
       </CustomModal>
-    </>
+    </Stack>
   );
 };
+
+export default RentalCarVehicleRating;

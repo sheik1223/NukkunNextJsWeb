@@ -16,7 +16,11 @@ import ClosedNow from "components/closed-now";
 import VerifiedStoreBadge from "components/cards/VerifiedStoreBadge";
 import { useAddStoreToWishlist } from "api-manage/hooks/react-query/wish-list/useAddStoreToWishLists";
 import { useWishListStoreDelete } from "api-manage/hooks/react-query/wish-list/useWishListStoreDelete";
-import { handleStoreRedirect } from "helper-functions/handleStoreRedirect";
+import {
+  handleStoreRedirect,
+  getStoreRedirectURL,
+} from "helper-functions/handleStoreRedirect";
+import RouteLink from "components/common/RouteLink";
 import { not_logged_in_message } from "utils/toasterMessages";
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
@@ -206,6 +210,12 @@ const DiscountBadges = ({ item, theme, t }) => {
  * Props:
  * - variant: "normal" (default) | "ads"
  * Normal: item (store), imageUrl, showAdBadge, showNewBadge
+ * Optional hooks for modules whose stores are not core stores (both inert
+ * when omitted):
+ *   wishlist  - { isWishlisted, onToggle } replaces the core store wishlist
+ *               for the heart (state + click). Rental providers live in a
+ *               separate wishlist keyed by provider_id.
+ *   metaExtra - node rendered at the end of the delivery-info row.
  * Ads:    ad (full ad object with add_type, cover_image_full_url, video_attachment_full_url, store, title, description)
  */
 const NewStoreCard = ({
@@ -214,6 +224,8 @@ const NewStoreCard = ({
   variant = "normal",
   showAdBadge = false,
   showNewBadge = false,
+  wishlist,
+  metaExtra,
   ad,
 }) => {
   const theme = useTheme();
@@ -228,8 +240,9 @@ const NewStoreCard = ({
   const wishlistTarget = variant === "ads" ? ad?.store : item;
   const token =
     typeof window !== "undefined" ? localStorage.getItem("token") : null;
-  const isWishlisted =
-    !!token && !!wishLists?.store?.find((w) => w.id === wishlistTarget?.id);
+  const isWishlisted = wishlist
+    ? !!wishlist.isWishlisted
+    : !!token && !!wishLists?.store?.find((w) => w?.id === wishlistTarget?.id);
 
   const { mutate: addFavoriteMutation } = useAddStoreToWishlist();
   const { mutate: wishlistDeleteMutate } = useWishListStoreDelete();
@@ -237,6 +250,10 @@ const NewStoreCard = ({
 
   const toggleWishlist = (e) => {
     e.stopPropagation();
+    if (wishlist?.onToggle) {
+      wishlist.onToggle();
+      return;
+    }
     if (wishlistPending.current) return;
     const token =
       typeof window !== "undefined" ? localStorage.getItem("token") : null;
@@ -274,6 +291,9 @@ const NewStoreCard = ({
 
   const handleClick = () =>
     handleStoreRedirect(variant === "ads" ? ad?.store : item, router);
+
+  const storeHref = getStoreRedirectURL(item);
+  const handleNameClick = (e) => e.stopPropagation();
 
   // ── Wishlist button (shared) ──
   const WishlistBtn = ({ size = 24 }) => (
@@ -796,23 +816,26 @@ const NewStoreCard = ({
                 />
               </Box>
             ) : null}
-            <Typography
-              sx={{
-                fontSize: "16px",
-                fontWeight: 700,
-                color: "customColor.textNeutral",
-                lineHeight: 1.1,
-                letterSpacing: "-0.48px",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                textTransform: "capitalize",
-                flexShrink: 1,
-                minWidth: 0,
-              }}
-            >
-              {item?.name}
-            </Typography>
+            <RouteLink href={storeHref} onClick={handleNameClick}>
+              <Typography
+                component="span"
+                sx={{
+                  fontSize: "16px",
+                  fontWeight: 700,
+                  color: "customColor.textNeutral",
+                  lineHeight: 1.1,
+                  letterSpacing: "-0.48px",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  textTransform: "capitalize",
+                  flexShrink: 1,
+                  minWidth: 0,
+                }}
+              >
+                {item?.name}
+              </Typography>
+            </RouteLink>
           </Stack>
           {/* Rating */}
           {item?.avg_rating > 0 && (
@@ -950,6 +973,7 @@ const NewStoreCard = ({
               </Typography>
             </Stack>
           )}
+          {metaExtra}
         </Stack>
 
         {/* Row 4: Discount badges */}

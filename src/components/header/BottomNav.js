@@ -5,6 +5,7 @@ import { useRouter } from "next/router";
 import { useSelector } from "react-redux";
 import { t } from "i18next";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import { ModuleTypes } from "helper-functions/moduleTypes";
 import { toast } from "react-hot-toast";
 import { getToken } from "helper-functions/getToken";
 import WishListCardView from "../wishlist";
@@ -14,6 +15,12 @@ import NextImage from "components/NextImage";
 const AuthModal = dynamic(() => import("components/auth/AuthModal"));
 
 const NAV_ITEMS = [
+  {
+    key: "home",
+    label: t("Home"),
+    icon: "fi fi-rr-home",
+    path: "/home",
+  },
   {
     key: "offers",
     label: t("Offers"),
@@ -55,6 +62,19 @@ const BottomNav = () => {
   const [modalFor, setModalFor] = useState("sign-in");
 
   const isActive = (item) => {
+    if (item.key === "home") {
+      // Only the plain /home page, never a nested route like
+      // /home/[...slug], /home/category/[slug] or /home/wishlist — query
+      // params (e.g. ?module=) are fine either way.
+      return router.pathname === "/home";
+    }
+    if (item.key === "offers") {
+      const slug = router.query?.slug;
+      const sectionSlug = Array.isArray(slug) ? slug[0] : slug;
+      return (
+        router.pathname === "/home/[...slug]" && sectionSlug === "offers"
+      );
+    }
     if (item.openWishlist) {
       return router.pathname === "/home/wishlist";
     }
@@ -128,13 +148,24 @@ const BottomNav = () => {
           gap="12px"
           sx={{ flex: 1, width: "100%", px: 0 }}
         >
-          {NAV_ITEMS.filter((item) =>
-            item.key === "offers"
-              ? !["ride-share", "rental", "parcel"].includes(
-                  currentModuleType
-                )
-              : true
-          ).map((item) => {
+          {NAV_ITEMS.filter((item) => {
+            if (item.key === "offers") {
+              return ![
+                ModuleTypes.RIDE,
+                ModuleTypes.RENTAL,
+                ModuleTypes.PARCEL,
+              ].includes(currentModuleType);
+            }
+            if (item.key === "favourite") {
+              return ![ModuleTypes.RIDE, ModuleTypes.PARCEL].includes(
+                currentModuleType
+              );
+            }
+            if (item.key === "orders") {
+              return currentModuleType !== ModuleTypes.RIDE;
+            }
+            return true;
+          }).map((item) => {
             const active = isActive(item);
             const color = active ? theme.palette.primary.main : "#757575";
 

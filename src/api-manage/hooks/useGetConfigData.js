@@ -7,11 +7,13 @@ export const getData = async () => {
   const { data } = await MainApi.get(config_api);
   return getApiContent(data);
 };
-export const useGetConfigData = (handleSuccess) => {
+export const useGetConfigData = (options = {}) => {
   return useQuery("getConfig", () => getData(), {
-    enabled: false,
     onError: onSingleErrorResponse,
     retry: 1,
-    cacheTime: 400,
+    cacheTime: 1000 * 60 * 5,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    ...options,
   });
 };

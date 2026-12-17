@@ -3,6 +3,7 @@ import {
   Avatar,
   Box,
   IconButton,
+  Skeleton,
   Stack,
   Toolbar,
   Typography,
@@ -29,6 +30,8 @@ import AccountPopover from "../second-navbar/account-popover";
 import AddressReselect from "../top-navbar/address-reselect/AddressReselect";
 
 import { getCartListModuleWise } from "helper-functions/getCartListModuleWise";
+import { isManualLoginEnabled } from "helper-functions/loginOptions";
+import { prefetchModuleComponent } from "helper-functions/prefetchModuleComponent";
 import { getModule } from "helper-functions/getLanguage";
 import AccountLanguageButton from "../second-navbar/account-popover/AccountLanguageButton";
 import { setCartList, clearCartGroups } from "redux/slices/cart";
@@ -47,8 +50,10 @@ import useGetGroupedCart from "../../../api-manage/hooks/react-query/add-cart/us
 import useGetGuest from "../../../api-manage/hooks/react-query/guest/useGetGuest";
 import AllCartDrawer from "./AllCartDrawer";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
-import { ModuleTypes } from "helper-functions/moduleTypes";
+import { ModuleTypes, isInterestSelectionModule } from "helper-functions/moduleTypes";
 import { getModuleIdentifier, saveModuleParam } from "utils/moduleParamManager";
+import { useGetUnreadChatCount } from "api-manage/hooks/react-query/chat/useGetUnreadChatCount";
+import { MOBILE_NAV_QUERY } from "utils/navBreakpoint";
 
 const AuthModal = dynamic(() => import("components/auth/AuthModal"));
 
@@ -222,12 +227,10 @@ const WishListIcon = ({ totalWishList }) => {
         }
         label={t("WishList")}
         user="false"
-        handleClick={() =>
-          router.push({
-            pathname: "/home/wishlist",
-            query: router.query.module ? { module: router.query.module } : {},
-          })
-        }
+        href={{
+          pathname: "/home/wishlist",
+          query: router.query.module ? { module: router.query.module } : {},
+        }}
         badgeCount={totalWishList > 0 ? totalWishList : null}
       />
     </>
@@ -240,7 +243,7 @@ const NewNavBar = ({ configData }) => {
   const theme = useTheme();
   const dispatch = useDispatch();
   const router = useRouter();
-  const isSmall = useMediaQuery("(max-width:1180px)");
+  const isSmall = useMediaQuery(MOBILE_NAV_QUERY);
   const _scrollTrigger = useScrollTrigger({
     disableHysteresis: true,
     threshold: 60,
@@ -270,6 +273,7 @@ const NewNavBar = ({ configData }) => {
     useSelector((state) => state.utilsData);
   const { profileInfo } = useSelector((state) => state.profileInfo);
   const { wishLists } = useSelector((state) => state.wishList);
+  const { existingModuleId } = useSelector((state) => state.categoryIds);
 
   // Navbar search shows on scroll, but on home/search pages it waits until the
   // ModuleSearchBanner has scrolled out of view. Also hidden for modules that
@@ -354,6 +358,7 @@ const NewNavBar = ({ configData }) => {
     data: bookingLists,
     isLoading: bookingLoading,
     refetch: bookingRefetch,
+    isFetchedAfterMount: bookingFetchedAfterMount,
   } = useGetBookingList(guestId);
 
   useEffect(() => {
@@ -367,12 +372,15 @@ const NewNavBar = ({ configData }) => {
   // onSuccess (flattens cart/get-all → cartList). Only rental needs a
   // manual dispatch here from its booking list.
   useEffect(() => {
-    if (moduleType === "rental") {
+    if (moduleType === "rental" && bookingFetchedAfterMount) {
+      // Only a cart fetched since this navbar mounted: every page remounts the
+      // navbar, and the cached copy can predate the car just added — writing
+      // it back emptied the fresh cart and checkout sent the user home.
       dispatch(setCartList(bookingLists));
       if (bookingLists?.carts?.length > 0)
         cookie.set("cart-list", bookingLists?.carts?.length);
     }
-  }, [moduleType, bookingLists, location]);
+  }, [moduleType, bookingLists, location, bookingFetchedAfterMount]);
 
   useEffect(() => {
     if (offlineInfoStep !== 0 && router.pathname !== "/checkout") {
@@ -391,8 +399,7 @@ const NewNavBar = ({ configData }) => {
       ? (wishLists?.service?.length || 0) + (wishLists?.store?.length || 0)
       : (wishLists?.item?.length || 0) + (wishLists?.store?.length || 0);
 
-  const handleWishlistClick = (page) =>
-    router.push({ pathname: "/profile", query: { page } });
+  const unreadChatCount = useGetUnreadChatCount(!!token);
 
   const handleClose = () => {
     setModalFor("sign-in");
@@ -411,15 +418,15 @@ const NewNavBar = ({ configData }) => {
   useEffect(() => {
     if (openSignInModal) {
       setModalFor("sign-in");
-      setAuthInitialView("password");
+      setAuthInitialView(isManualLoginEnabled(configData) ? "password" : "landing");
       setOpenSignIn(true);
     }
-  }, [openSignInModal]);
+  }, [openSignInModal, configData]);
 
   // ── Icons row (right side) ──
   const renderIcons = () => (
     <Stack direction="row" alignItems="center" spacing={1}>
-      {token && moduleType !== "parcel" && (
+      {token && moduleType !== "parcel" && moduleType !== "ride-share" && (
         <NavBarIcon
           icon={
             <i
@@ -429,19 +436,19 @@ const NewNavBar = ({ configData }) => {
           }
           label={t("Chat")}
           user="false"
-          handleClick={() => handleWishlistClick("inbox")}
+          href={{ pathname: "/profile", query: { page: "inbox" } }}
+          badgeCount={unreadChatCount > 0 ? unreadChatCount : null}
         />
       )}
-      {token && zoneId && moduleType !== "parcel" && (
+      {token && zoneId && moduleType !== "parcel" && moduleType !== "ride-share" && (
         <WishListIcon totalWishList={totalWishList} />
       )}
       {moduleType !== "parcel" &&
         moduleType !== "rental" &&
+        moduleType !== "ride-share" &&
         (location || cartList?.length !== 0) &&
         zoneId && <CartIcon refetch={cartListRefetch} cartData={cartData} />}
-      {moduleType === "rental" && (
-        <TaxiIcon isLoading={bookingLoading} configData={configData} />
-      )}
+      {/* Rental has no navbar trip cart: "Rent This Car" goes straight to checkout. */}
 
       {token ? (
         <Stack direction="row" alignItems="center" spacing="12px">
@@ -507,23 +514,30 @@ const NewNavBar = ({ configData }) => {
               )}
             </Box>
             {/* First name */}
-            <Typography
-              sx={{
-                fontSize: "15px",
-                fontWeight: 700,
-                color: "#fff",
-                lineHeight: 1.1,
-                letterSpacing: "-0.4px",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                maxWidth: "100px",
-              }}
-            >
-              {profileInfo?.f_name ??
-                profileInfo?.name?.split(" ")[0] ??
-                t("User")}
-            </Typography>
+            {profileInfo?.f_name || profileInfo?.name ? (
+              <Typography
+                sx={{
+                  fontSize: "15px",
+                  fontWeight: 700,
+                  color: "#fff",
+                  lineHeight: 1.1,
+                  letterSpacing: "-0.4px",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  maxWidth: "100px",
+                }}
+              >
+                {profileInfo?.f_name ?? profileInfo?.name?.split(" ")[0]}
+              </Typography>
+            ) : (
+              <Skeleton
+                variant="text"
+                width={48}
+                height={20}
+                sx={{ bgcolor: "rgba(255,255,255,0.3)" }}
+              />
+            )}
           </Box>
         </Stack>
       ) : (
@@ -697,6 +711,18 @@ const NewNavBar = ({ configData }) => {
     moduleDragState.current.isDown = false;
   };
 
+  const moduleHoverTimeoutRef = useRef(null);
+
+  const handleModuleHoverStart = (moduleType) => {
+    moduleHoverTimeoutRef.current = setTimeout(() => {
+      prefetchModuleComponent(moduleType);
+    }, 150);
+  };
+
+  const handleModuleHoverEnd = () => {
+    clearTimeout(moduleHoverTimeoutRef.current);
+  };
+
   const handleModuleChange = (mod) => {
     // Swallow the click that follows a drag so dragging past a tab doesn't
     // also select it.
@@ -719,6 +745,18 @@ const NewNavBar = ({ configData }) => {
     // /home's getServerSideProps only loads config and page metadata, neither
     // of which depends on the module, so stay shallow when already on /home
     // and skip the server round trip.
+    const isModuleExist = existingModuleId?.includes(mod?.id);
+    if (
+      token &&
+      !isModuleExist &&
+      isInterestSelectionModule(mod?.module_type)
+    ) {
+      router.push({
+        pathname: "/interest",
+        query: { ...router.query, module: moduleIdentifier },
+      });
+      return;
+    }
     if (isOnHome) {
       router.push(
         {
@@ -747,12 +785,36 @@ const NewNavBar = ({ configData }) => {
 
   // ── Module bar ──
   const renderModuleBar = () => {
-    if (!modules?.length) return null;
     const isHomeOrNested =
       router.pathname === "/home" ||
       router.pathname.startsWith("/home/") ||
       router.pathname.startsWith("/search");
     if (!isHomeOrNested) return null;
+    if (!modules?.length) {
+      return (
+        <ModuleBarWrapper hidden={scrollTrigger}>
+          <CustomContainer>
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="flex-start"
+              gap="16px"
+              sx={{ height: "56px" }}
+            >
+              {[80, 95, 75, 85, 90, 100, 80].map((width, i) => (
+                <Skeleton
+                  key={i}
+                  variant="rounded"
+                  width={width}
+                  height={36}
+                  sx={{ borderRadius: "8px" }}
+                />
+              ))}
+            </Stack>
+          </CustomContainer>
+        </ModuleBarWrapper>
+      );
+    }
     return (
       <ModuleBarWrapper hidden={scrollTrigger}>
         <CustomContainer>
@@ -781,6 +843,8 @@ const NewNavBar = ({ configData }) => {
                   active={isActive ? 1 : 0}
                   data-active={isActive}
                   onClick={() => handleModuleChange(mod)}
+                  onMouseEnter={() => handleModuleHoverStart(mod.module_type)}
+                  onMouseLeave={handleModuleHoverEnd}
                 >
                   {mod.module_name}
                 </ModuleTab>

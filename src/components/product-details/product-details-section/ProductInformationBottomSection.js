@@ -1,6 +1,4 @@
-import React, { useEffect, useState } from "react";
-import { Stack, styled } from "@mui/system";
-import { PrimaryButton } from "../../Map/map.style";
+import LoadingButton from "@mui/lab/LoadingButton";
 import {
   alpha,
   Button,
@@ -9,22 +7,23 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import LoadingButton from "@mui/lab/LoadingButton";
+import { Stack, styled } from "@mui/system";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 
+import GetLocationAlert from "components/GetLocationAlert";
+import CustomModal from "components/modal";
+import { isVariationAvailable } from "components/product-details/product-details-section/helperFunction";
 import { useRouter } from "next/router";
+import toast from "react-hot-toast";
+import { useWishListDelete } from "../../../api-manage/hooks/react-query/wish-list/useWishListDelete";
+import { getCurrentModuleType } from "../../../helper-functions/getCurrentModuleType";
 import {
   setBuyNowItemList,
   setCampaignItemList,
 } from "../../../redux/slices/cart";
-import toast from "react-hot-toast";
-import { useWishListDelete } from "../../../api-manage/hooks/react-query/wish-list/useWishListDelete";
 import { removeWishListItem } from "../../../redux/slices/wishList";
 import NotAvailableCard from "./NotAvailableCard";
-import { getCurrentModuleType } from "../../../helper-functions/getCurrentModuleType";
-import { isVariationAvailable } from "components/product-details/product-details-section/helperFunction";
-import GetLocationAlert from "components/GetLocationAlert";
-import CustomModal from "components/modal";
 
 export const BottomStack = styled(Stack)(({ theme }) => ({
   width: "100%",
@@ -59,20 +58,21 @@ const ProductInformationBottomSection = ({
       )
     );
 
-  // Match by product id + store_id only. Variation is intentionally NOT
-  // compared here: the modal usually auto-selects the first variation on
-  // open, which often doesn't match what's already in cart — that would
-  // keep the button stuck on "Add to Cart" even when the item is in cart.
   // String-coerce both sides so number-vs-string id/store_id mismatches
   // (a common shape inconsistency between detail API and cart API) match.
   const isInCart = (id) => {
     if (!(cartList?.length > 0)) return false;
     const storeIdToMatch = productDetailsData?.store_id;
+    const selectedOption = productDetailsData?.selectedOption;
     return !!cartList?.find(
       (item) =>
         String(item?.id) === String(id) &&
         (storeIdToMatch == null ||
-          String(item?.store_id) === String(storeIdToMatch))
+          String(item?.store_id) === String(storeIdToMatch)) &&
+        (selectedOption?.length > 0
+          ? JSON.stringify(item?.selectedOption?.[0]) ===
+            JSON.stringify(selectedOption[0])
+          : true)
     );
   };
   const router = useRouter();
@@ -208,7 +208,9 @@ const ProductInformationBottomSection = ({
     maxHeight: "44px",
     px: 2,
     borderRadius: "8px",
-    textTransform: "none",
+    textTransform: "capitalize",
+    lineHeight: 1.1,
+    letterSpacing: "-0.03em",
     fontWeight: 700,
     fontSize: { xs: "13px", md: "16px" },
     boxShadow: "none",
@@ -233,12 +235,14 @@ const ProductInformationBottomSection = ({
     maxHeight: "44px",
     px: 2,
     borderRadius: "8px",
-    textTransform: "none",
+    textTransform: "capitalize",
+    lineHeight: 1.1,
+    letterSpacing: "-0.03em",
     fontWeight: 700,
     fontSize: { xs: "13px", md: "16px" },
     boxShadow: "none",
     backgroundColor: theme.palette.primary.main,
-    color: theme.palette.background.paper,
+    color: theme.palette.whiteContainer.main,
     "&:hover": {
       boxShadow: "none",
       backgroundColor: theme.palette.primary.dark,
@@ -367,15 +371,6 @@ const ProductInformationBottomSection = ({
   return (
     <>
       {actionsHandler()}
-      {productDetailsData?.is_prescription_required == 1 && (
-        <Typography
-          color={theme.palette.error.main}
-          fontSize="13px"
-          textTransform="capitalize"
-        >
-          {t("prescription is required")}
-        </Typography>
-      )}
       <CustomModal
         openModal={openLocationAlert}
         handleClose={() => setOpenLocationAlert(false)}

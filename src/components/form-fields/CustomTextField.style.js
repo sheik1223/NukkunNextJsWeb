@@ -36,7 +36,7 @@ export const CustomTextFieldStyle = styled(TextField)(
       opacity: 1,
     },
     "& .MuiOutlinedInput-root": {
-      height: height ? height : "44px",
+      height: height ? height : multiline ? "auto" : "44px",
       backgroundColor:
         (inputBackgroundColor
           ? inputBackgroundColor
@@ -76,7 +76,7 @@ export const CustomTextFieldStyle = styled(TextField)(
       fontSize: fontSize ? fontSize : "16px",
       fontWeight: 400,
       lineHeight: "130%",
-      padding: "0px 16px",
+      padding: multiline ? "0px 8px" : "0px 16px",
       height: !multiline ? "100%" : undefined,
       boxSizing: "border-box",
       "&:-webkit-autofill, &:-webkit-autofill:hover, &:-webkit-autofill:focus":

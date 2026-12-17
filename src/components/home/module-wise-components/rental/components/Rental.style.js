@@ -2,35 +2,6 @@ import { styled } from "@mui/material/styles";
 import { Box } from "@mui/system";
 import { alpha, Button } from "@mui/material";
 
-export const RentalModuleWrap = styled(Box)(({ theme }) => ({
-  ".slick-dots": {
-    position: "relative",
-   marginTop: theme.spacing(2),
-    "& li": {
-      margin: 0,
-      width: "16px",
-      height: "16px",
-      "&.slick-active": {
-        "& button": {
-          "&::before": {
-            color: theme.palette.primary.main,
-          },
-        },
-      },
-      "& button": {
-        width: "16px",
-        height: "16px",
-        "&::before": {
-          fontSize: "8px",
-          width: "16px",
-          height: "16px",
-          lineHeight: "16px",
-        },
-      },
-    },
-  },
-}));
-
 export const CustomCarCard = styled(Box)(({ theme }) => ({
   borderRadius: "16px",
   backgroundColor: theme.palette.background.paper,

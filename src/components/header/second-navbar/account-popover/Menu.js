@@ -13,8 +13,14 @@ import { useTranslation } from "react-i18next";
 import LogoutIcon from "@mui/icons-material/Logout";
 import CustomDialogConfirm from "../../../custom-dialog/confirm/CustomDialogConfirm";
 import { useDispatch, useSelector } from "react-redux";
+import { useQueryClient } from "react-query";
+import { regenerateSessionUuid } from "helper-functions/sessionUuid";
+import { resetCheckoutKey } from "helper-functions/checkoutKey";
 import { setLogoutUser } from "redux/slices/profileInfo";
 import { clearAllCartData } from "redux/slices/cart";
+import { clearPrescriptionState } from "redux/slices/prescriptionSlice";
+import { clearWishList } from "redux/slices/wishList";
+import { clearExistingModuleIds } from "redux/slices/categoryIds";
 import toast from "react-hot-toast";
 import { logoutSuccessFull } from "utils/toasterMessages";
 import { menuData } from "./menuData";
@@ -24,6 +30,7 @@ import { setWelcomeModal } from "redux/slices/utils";
 const Menu = ({ onClose, cartListRefetch }) => {
   const { t } = useTranslation();
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
   const router = useRouter();
   const [openModal, setOpenModal] = useState(false);
   const [isLogoutLoading, setIsLogoutLoading] = useState(false);
@@ -34,10 +41,16 @@ const Menu = ({ onClose, cartListRefetch }) => {
     dispatch(setWelcomeModal(false));
     try {
       setTimeout(() => {
-        cartListRefetch();
         dispatch(setLogoutUser(null));
         dispatch(clearAllCartData());
+        dispatch(clearPrescriptionState());
+        dispatch(clearWishList());
+        dispatch(clearExistingModuleIds());
+        queryClient.clear();
+        cartListRefetch();
         localStorage.removeItem("token");
+        regenerateSessionUuid();
+        resetCheckoutKey();
         // Clear any "don't show this incomplete order again" flags so the
         // next user sees a fresh state.
         Object.keys(localStorage)

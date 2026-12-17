@@ -17,6 +17,7 @@ import { toast } from "react-hot-toast";
 import { CustomStackFullWidth } from "../../../../styled-components/CustomStyles.style";
 import { ReadMore } from "../../../ReadMore";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 
 const formatUnderscoreText = (value) =>
   (value === null || value === undefined ? "" : String(value)).replaceAll(
@@ -125,13 +126,16 @@ const FieldStack = ({ entries, withCopy, onCopy, theme }) => (
 
 const OfflineOrderDetails = ({ trackOrderData, setOpenOfflineModal }) => {
   const theme = useTheme();
+  const isLoggedIn = useIsLoggedIn();
 
   const offlinePayment = trackOrderData?.offline_payment;
   const status = offlinePayment?.data?.status;
   const methodName = offlinePayment?.data?.method_name;
   const orderAmount = trackOrderData?.order_amount;
   const showEdit =
-    status !== "verified" && trackOrderData?.order_status === "pending";
+    isLoggedIn &&
+    status !== "verified" &&
+    trackOrderData?.order_status === "pending";
 
   const palette = statusPalette(status, theme);
 

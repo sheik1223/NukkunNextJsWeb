@@ -141,7 +141,6 @@ const ParcelSearchPanel = () => {
           borderRadius: "9999px !important",
           backgroundColor: theme.palette.background.secondary,
           fontSize: "16px",
-          fontFamily: "'DM Sans', sans-serif",
           color: theme.palette.text.primary,
           lineHeight: 1.3,
           paddingLeft: "18px !important",
@@ -253,6 +252,7 @@ const ParcelSearchPanel = () => {
           handleLocation={handleLocation}
           toparcel="1"
           fromReceiver="1"
+          variant="pick"
         />
       )}
 

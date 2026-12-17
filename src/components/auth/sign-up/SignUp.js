@@ -12,10 +12,12 @@ import { useFireBaseOtpVerify } from "api-manage/hooks/react-query/forgot-passwo
 import { useVerifyPhone } from "api-manage/hooks/react-query/forgot-password/useVerifyPhone";
 import useGetProfile from "api-manage/hooks/react-query/profile/useGetProfile";
 import { useFormik } from "formik";
-import { getGuestId } from "helper-functions/getToken";
+import { getGuestId, getToken } from "helper-functions/getToken";
+import { isInterestSelectionModule } from "helper-functions/moduleTypes";
 import { useRouter } from "next/router";
 import toast from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
+import { useQueryClient } from "react-query";
 import { setUser } from "redux/slices/profileInfo";
 import { setWelcomeModal } from "redux/slices/utils";
 import {
@@ -29,6 +31,8 @@ import AcceptTermsAndConditions from "../AcceptTermsAndConditions";
 import OtpForm from "./OtpForm";
 import SignUpValidation from "./SignUpValidation";
 import { getLoginUserCheck } from "components/auth/sign-in/loginHepler";
+import { regenerateSessionUuid } from "helper-functions/sessionUuid";
+import { resetCheckoutKey } from "helper-functions/checkoutKey";
 import {
   getCurrentModuleId,
   getCurrentModuleType,
@@ -43,6 +47,7 @@ const SignUp = ({
 }) => {
   const router = useRouter();
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
   const [openModuleSelection, setOpenModuleSelection] = useState(false);
   const theme = useTheme();
   const [otpData, setOtpData] = useState({ type: "" });
@@ -115,10 +120,16 @@ const SignUp = ({
   };
   const { data: userData, refetch: profileRefetch } =
     useGetProfile(userOnSuccessHandler);
-  const handleTokenAfterSignUp = (response) => {
+  const handleTokenAfterSignUp = async (response) => {
     if (response) {
       localStorage.setItem("token", response?.token);
-      profileRefetch();
+      regenerateSessionUuid();
+      resetCheckoutKey();
+      queryClient.clear();
+      const profileResult = await profileRefetch();
+      if (profileResult?.data) {
+        dispatch(setUser(profileResult.data));
+      }
       toast.success(t(signup_successfull));
       dispatch(setWelcomeModal(true));
       const zoneSelected = JSON.parse(localStorage.getItem("zoneid"));
@@ -135,10 +146,7 @@ const SignUp = ({
         router.push(pathname, undefined, { shallow: true });
       };
       if (zoneSelected && getCurrentModuleType()) {
-        if (
-          getCurrentModuleType() !== "parcel" &&
-          getCurrentModuleType() !== "rental"
-        ) {
+        if (isInterestSelectionModule(getCurrentModuleType())) {
           pushWithModule("/interest");
         } else {
           pushWithModule("/home");
@@ -154,18 +162,19 @@ const SignUp = ({
     if (item) {
       toast.success(t("A Module has been selected."));
       if (signUpFormik.values.ref_code) {
-        setSelectedModule(item);
+        dispatch(setSelectedModule(item));
         dispatch(setWelcomeModal(true));
       }
 
       // Get module identifier (slug if available, otherwise id)
       const moduleIdentifier = getModuleIdentifier(item);
 
+      localStorage.setItem("module", JSON.stringify(item));
       // Save module to localStorage and cookie
       saveModuleParam(item?.id, item?.slug);
 
       const nextQuery = { module: moduleIdentifier };
-      if (item.module_type !== "parcel" && item?.module_type !== "rental") {
+      if (getToken() && isInterestSelectionModule(item?.module_type)) {
         router.push({ pathname: "/interest", query: nextQuery }, undefined, {
           shallow: true,
         });

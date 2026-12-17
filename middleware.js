@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 // Define the protected routes
 const protectedRoutes = ["/rental/cart"];
 
+// Checkout routes that require a zone id to be set before they can be used
+const checkoutRoutes = ["/checkout", "/service/checkout", "/rental/checkout"];
+
 // Routes where module parameter should NOT be added automatically
 const excludeModuleRoutes = [
   "/",
@@ -60,6 +63,19 @@ export function middleware(request) {
     searchParams.set("module", moduleId);
     const response = NextResponse.redirect(request.nextUrl);
     return response;
+  }
+
+  const isCheckoutRoute = checkoutRoutes.some(
+    (route) => pathname === route || pathname.startsWith(route + "/")
+  );
+
+  if (isCheckoutRoute) {
+    const zoneId = request.cookies.get("zoneid")?.value;
+    if (!zoneId) {
+      const url = new URL("/home", request.url);
+      url.searchParams.set("zone_required", "1");
+      return NextResponse.redirect(url);
+    }
   }
 
   if (protectedRoutes.includes(pathname)) {

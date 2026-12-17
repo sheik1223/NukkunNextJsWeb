@@ -28,7 +28,8 @@ const CustomTextFieldWithFormik = (props) => {
 		maxLength,
 		backgroundColor,
 		labelColor,
-		id
+		id,
+		autoComplete
 	} = props;
 	const theme = useTheme();
 	const [inputValue, setInputValue] = useState(value);
@@ -56,6 +57,7 @@ const CustomTextFieldWithFormik = (props) => {
 						rows={rows ? rows : 4}
 						label={label}
 						name={label}
+						autoComplete={autoComplete}
 						required={required}
 						error={hasError}
 						helperText={touched && errors}
@@ -142,6 +144,7 @@ const CustomTextFieldWithFormik = (props) => {
 						label={label}
 						placeholder={placeholder ? placeholder : ""}
 						name={label}
+						autoComplete={autoComplete}
 						required={required}
 						error={hasError}
 						helperText={touched && errors}
@@ -153,9 +156,11 @@ const CustomTextFieldWithFormik = (props) => {
 						InputProps={{
 							startAdornment: showStartIcon ? startIcon : undefined,
 							inputProps: { min: 0, id: id },
-							style: {
-								height: height || "45px",
-							},
+							style: multiline
+								? undefined
+								: {
+										height: height || "45px",
+									},
 						}}
 						InputLabelProps={{
 							shrink: true,

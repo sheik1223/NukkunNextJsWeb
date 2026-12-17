@@ -51,7 +51,7 @@ const MediaLibrary: React.FC<MediaLibraryProps> = ({
       },
       onError: (error: any) => {
         error?.response?.data?.errors?.forEach((item: any) =>
-          toast.error(item.message, { position: "bottom-right" }),
+          toast.error(item.message),
         );
       },
     });

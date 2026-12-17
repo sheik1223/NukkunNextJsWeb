@@ -19,6 +19,8 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import { alpha, Box } from "@mui/system";
 import { useTranslation } from "react-i18next";
 import CloseIcon from '@mui/icons-material/Close';
+import PdfViewer from "../common/PdfViewer";
+import CustomModal from "../modal";
 
 const FilePreviewer = (props) => {
   const {
@@ -39,6 +41,7 @@ const FilePreviewer = (props) => {
 
   const theme = useTheme();
   const [multipleImages, setMultipleImages] = useState([]);
+  const [pdfPreview, setPdfPreview] = useState(null);
   const matches = useMediaQuery("(min-width:400px)");
   useEffect(() => {
     if (file?.length > 0) {
@@ -147,7 +150,7 @@ const FilePreviewer = (props) => {
         <Box sx={{ position: "relative", width: "100%" }}>
           {/* Top Section - Preview with Dark Overlay */}
           <Box
-            onClick={() => window.open(file.url, "_blank")}
+            onClick={() => (file.type === "pdf" ? setPdfPreview(file) : window.open(file.url, "_blank"))}
             sx={{
               position: "relative",
               height: "74px",
@@ -158,32 +161,7 @@ const FilePreviewer = (props) => {
             }}
           >
             {file.type === "pdf" ? (
-              <object
-                data={`${file.url}#toolbar=0&navpanes=0&scrollbar=0`}
-                type="application/pdf"
-                width="100%"
-                height="100%"
-                style={{
-                  pointerEvents: "none",
-                }}
-              >
-                <Box
-                  sx={{
-                    width: "100%",
-                    height: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <DescriptionIcon
-                    sx={{
-                      fontSize: "3rem",
-                      color: alpha(theme.palette.neutral[400], 0.3),
-                    }}
-                  />
-                </Box>
-              </object>
+              <PdfViewer src={file.url} fileName={file.name} mode="thumbnail" />
             ) : (
               <Box
                 sx={{
@@ -226,7 +204,7 @@ const FilePreviewer = (props) => {
 
           {/* Bottom Section - Filename and Text */}
           <Box
-            onClick={() => window.open(file.url, "_blank")}
+            onClick={() => (file.type === "pdf" ? setPdfPreview(file) : window.open(file.url, "_blank"))}
             sx={{
               padding: "0.5rem",
               backgroundColor: theme.palette.background.paper,
@@ -281,6 +259,13 @@ const FilePreviewer = (props) => {
         <CustomBoxImageText>
           <Typography>{hintText}</Typography>
         </CustomBoxImageText>
+      )}
+      {pdfPreview && (
+        <CustomModal openModal={Boolean(pdfPreview)} handleClose={() => setPdfPreview(null)} closeButton maxWidth="720px">
+          <Box sx={{ p: { xs: 1.5, md: 3 }, pt: { xs: 0, md: 1 }, height: { xs: "70vh", md: "75vh" } }}>
+            <PdfViewer src={pdfPreview.url} fileName={pdfPreview.name} mode="full" />
+          </Box>
+        </CustomModal>
       )}
     </Stack>
   );

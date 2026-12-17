@@ -43,10 +43,11 @@ export const parseVariationSummary = (variationRaw) => {
         : values
         ? [values]
         : [];
-      return valueEntries
+      const labelSummary = valueEntries
         .flatMap((v) => (Array.isArray(v?.label) ? v.label : [v?.label]))
         .filter(Boolean)
         .join(", ");
+      return labelSummary || (values == null ? group?.type : "") || "";
     })
     .filter(Boolean)
     .join(", ");

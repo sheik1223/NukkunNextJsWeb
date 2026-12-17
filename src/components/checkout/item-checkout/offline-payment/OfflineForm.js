@@ -8,10 +8,10 @@ import {
   MenuItem,
   Select,
   Stack,
-  TextField,
   Typography,
   useTheme,
 } from "@mui/material";
+import CustomTextFieldWithFormik from "../../../form-fields/CustomTextFieldWithFormik";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import FormHelperText from "@mui/material/FormHelperText";
 import { LoadingButton } from "@mui/lab";
@@ -311,9 +311,9 @@ const OfflineForm = ({
                 const fieldKey = fieldKeyFor(item, index);
                 return (
                   <Grid item xs={12} md={6} key={fieldKey}>
-                    <TextField
+                    <CustomTextFieldWithFormik
                       required
-                      fullWidth
+                      id={fieldKey}
                       label={item?.customer_input
                         .replaceAll("_", " ")
                         .toLowerCase()
@@ -322,10 +322,6 @@ const OfflineForm = ({
                           (word) => word.charAt(0).toUpperCase() + word.slice(1)
                         )
                         .join(" ")}
-                      id={fieldKey}
-                      name={fieldKey}
-                      onChange={formik.handleChange}
-                      onBlur={formik.handleBlur}
                       placeholder={item.customer_placeholder
                         .replaceAll("_", " ")
                         .toLowerCase()
@@ -335,29 +331,27 @@ const OfflineForm = ({
                         )
                         .join(" ")}
                       value={formik.values[fieldKey] ?? ""}
-                      error={
-                        formik.touched[fieldKey] &&
-                        Boolean(formik.errors[fieldKey])
+                      onChangeHandler={(val) =>
+                        formik.setFieldValue(fieldKey, val)
                       }
-                      helperText={
-                        formik.touched[fieldKey] && formik.errors[fieldKey]
-                      }
+                      touched={formik.touched[fieldKey]}
+                      errors={formik.errors[fieldKey]}
                     />
                   </Grid>
                 );
               })}
               <Grid item xs={12} md={12}>
-                <TextField
-                  rows={4}
+                <CustomTextFieldWithFormik
                   multiline
-                  fullWidth
+                  rows={4}
                   id="customer_note"
-                  label="Payment Note"
-                  name="customer_note"
+                  label={t("Payment Note")}
                   value={formik.values["customer_note"]}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  // defaultValue="Default Value"
+                  onChangeHandler={(val) =>
+                    formik.setFieldValue("customer_note", val)
+                  }
+                  touched={formik.touched["customer_note"]}
+                  errors={formik.errors["customer_note"]}
                 />
               </Grid>
             </Grid>

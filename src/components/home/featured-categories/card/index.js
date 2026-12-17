@@ -11,6 +11,7 @@ import {
 import { Box } from "@mui/system";
 import { useState } from "react";
 import { getModuleId } from "helper-functions/getModuleId";
+import { getCategoryUrlParam } from "helper-functions/getCategoryUrlParam";
 import Link from "next/link";
 import { CustomBoxFullWidth } from "styled-components/CustomStyles.style";
 import { textWithEllipsis } from "styled-components/TextWithEllipsis";
@@ -48,16 +49,21 @@ const FeaturedItemCard = ({ image, title, id, slug, onlyshimmer }) => {
   const moduleValue = Array.isArray(queryModule)
     ? queryModule[0]
     : queryModule || getModuleId();
+  const categoryParam = getCategoryUrlParam(slug, id);
 
   return (
     <Link
-      href={{
-        pathname: `/home/category/${slug || id}`,
-        query: {
-          id,
-          ...(moduleValue ? { module: String(moduleValue) } : {}),
-        },
-      }}
+      href={
+        categoryParam
+          ? {
+              pathname: `/home/category/${categoryParam}`,
+              query: {
+                id,
+                ...(moduleValue ? { module: String(moduleValue) } : {}),
+              },
+            }
+          : "#"
+      }
       passHref
     >
       <Stack

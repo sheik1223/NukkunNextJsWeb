@@ -21,7 +21,7 @@ import {
 import CustomImageContainer from "../CustomImageContainer";
 import { t } from "i18next";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
-import moment from "moment";
+import dayjs from "dayjs";
 
 const ChatMessage = (props) => {
 	const theme = useTheme();
@@ -54,7 +54,7 @@ const ChatMessage = (props) => {
 	let senderImage;
 	const chatImageUrl = configData?.base_urls?.chat_image_url;
 	if (conversationData?.conversation?.sender_type === "customer") {
-		userType = conversationData?.conversation.sender_id;
+		userType = conversationData?.conversation?.sender?.id;
 		userImage =
 			receiverType === "admin"
 				? configData?.fav_icon
@@ -241,7 +241,7 @@ const ChatMessage = (props) => {
 										</Typography>
 
 										<Typography fontSize="12px">
-											{moment(
+											{dayjs(
 												messgageData?.order?.created_at
 											).format("DD MMM, YYYY")}
 										</Typography>

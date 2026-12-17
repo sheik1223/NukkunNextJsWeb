@@ -21,7 +21,11 @@ export const wishListSlice = createSlice({
       state.wishLists.item.push(action.payload);
     },
     addWishListVehicle: (state, action) => {
-      state.wishLists.vehicles.push(action.payload);
+      // The list may hold another module's wishlist, which has no `vehicles`.
+      state.wishLists.vehicles = [
+        ...(state.wishLists.vehicles ?? []),
+        action.payload,
+      ];
     },
     addWishListStore: (state, action) => {
       state.wishLists.store.push(action.payload);
@@ -45,7 +49,7 @@ export const wishListSlice = createSlice({
       };
     },
     removeWishListVehicle: (state = initialState, action) => {
-      let tempWishList = state.wishLists.vehicles?.filter(
+      let tempWishList = (state.wishLists.vehicles ?? []).filter(
         (item) => item.id !== action.payload
       );
 
@@ -89,11 +93,12 @@ export const wishListSlice = createSlice({
         },
       };
     },
-    clearWishList: (state = initialState, action) => {
-      state.wishLists.item = action.payload;
-      state.wishLists.store = action.payload;
-      state.wishLists.providers = action.payload;
-      state.wishLists.vehicles = action.payload;
+    clearWishList: (state) => {
+      state.wishLists.item = [];
+      state.wishLists.store = [];
+      state.wishLists.providers = [];
+      state.wishLists.vehicles = [];
+      state.wishLists.service = [];
     },
   },
 });

@@ -1,13 +1,13 @@
 import React, { useState } from "react";
 import { OrderSummaryCalculationCard } from "../other-order/OrderCalculation";
-import { Typography, useTheme } from "@mui/material";
+import { Tooltip, Typography, useTheme } from "@mui/material";
 import { alpha, Stack } from "@mui/system";
 import { CustomStackFullWidth } from "../../../../styled-components/CustomStyles.style";
 import { getAmountWithSign } from "../../../../helper-functions/CardHelpers";
 import CustomModal from "components/modal";
 import ChatWithAdmin from "components/my-orders/order-details/other-order/ChatWithAdmin";
 import { useGetOrderCancelReason } from "api-manage/hooks/react-query/order/useGetAutomatedMessage";
-import { getToken } from "helper-functions/getToken";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 import CustomImageContainer from "components/CustomImageContainer";
 import adminImage from "../../../../../public/static/profile/fi_4460756 (1).png";
 
@@ -17,6 +17,7 @@ const PrescriptionOrderCalculation = ({
   trackOrderData,
   configData,
 }) => {
+  const isLoggedIn = useIsLoggedIn();
   const [openAdmin, setOpenAdmin] = useState(false);
   const { data: automateMessageData } = useGetOrderCancelReason();
   const theme = useTheme();
@@ -30,6 +31,21 @@ const PrescriptionOrderCalculation = ({
   const proOrderDiscount = Number(trackOrderData?.pro_discount) || 0;
   const hasProOrderDiscount =
     trackOrderData?.benefit_type === "discount" && proOrderDiscount > 0;
+  const hasHappyHourItem = data?.some((item) => !!item?.is_happy_hour);
+  const hasFlashDiscount =
+    Number(trackOrderData?.flash_store_discount_amount) > 0 ||
+    Number(trackOrderData?.flash_admin_discount_amount) > 0;
+  const hasStoreDiscountItem = data?.some((item) => !!item?.is_store_discount);
+  const discountTooltipText =
+    hasHappyHourItem || hasFlashDiscount
+      ? t("Happy Hour Discount")
+      : Number(trackOrderData?.store_discount_amount) > 0 && hasStoreDiscountItem
+      ? t("Store Discount")
+      : "";
+  const combinedDiscountAmount =
+    (Number(trackOrderData?.store_discount_amount) || 0) +
+    (Number(trackOrderData?.flash_admin_discount_amount) || 0) +
+    (Number(trackOrderData?.flash_store_discount_amount) || 0);
   return (
     <OrderSummaryCalculationCard spacing={1.5}>
       <Typography fontWeight="500">{t("Summary")}</Typography>
@@ -45,7 +61,8 @@ const PrescriptionOrderCalculation = ({
             {trackOrderData &&
               getAmountWithSign(
                 trackOrderData?.order_amount +
-                  trackOrderData?.store_discount_amount -
+                  trackOrderData?.store_discount_amount +
+                  (Number(trackOrderData?.pro_discount) || 0) +
                   trackOrderData?.coupon_discount_amount -
                   trackOrderData?.total_tax_amount -
                   trackOrderData?.dm_tips -
@@ -54,19 +71,35 @@ const PrescriptionOrderCalculation = ({
               )}
           </Typography>
         </CustomStackFullWidth>
-        <CustomStackFullWidth
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          spacing={2}
-        >
-          <Typography>{t("Discount")}</Typography>
-          <Typography>
-            (-){" "}
-            {trackOrderData &&
-              getAmountWithSign(trackOrderData?.store_discount_amount)}
-          </Typography>
-        </CustomStackFullWidth>
+        {combinedDiscountAmount > 0 && (
+          <CustomStackFullWidth
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            spacing={2}
+          >
+            <Stack direction="row" alignItems="center" spacing={0.75}>
+              <Typography>{t("Discount")}</Typography>
+              {discountTooltipText ? (
+                <Tooltip title={discountTooltipText} placement="top" arrow>
+                  <i
+                    className="fi fi-br-info"
+                    style={{
+                      fontSize: "11px",
+                      display: "flex",
+                      lineHeight: 1,
+                      cursor: "pointer",
+                      color: theme.palette.customColor.textSecondary,
+                    }}
+                  />
+                </Tooltip>
+              ) : null}
+            </Stack>
+            <Typography>
+              (-) {getAmountWithSign(combinedDiscountAmount)}
+            </Typography>
+          </CustomStackFullWidth>
+        )}
         {hasProOrderDiscount && (
           <CustomStackFullWidth
             direction="row"
@@ -100,67 +133,40 @@ const PrescriptionOrderCalculation = ({
             </Typography>
           </CustomStackFullWidth>
         )}
-        <CustomStackFullWidth
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          spacing={2}
-        >
-          <Typography>{t("Coupon discount")}</Typography>
-          <Typography>
-            (+){" "}
-            {trackOrderData &&
-              getAmountWithSign(trackOrderData?.coupon_discount_amount)}
-          </Typography>
-        </CustomStackFullWidth>
-        {trackOrderData?.tax_status === "excluded" &&
-          trackOrderData?.total_tax_amount > 0 && (
-            <CustomStackFullWidth
-              direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-              spacing={2}
-            >
-              <Typography>{t("VAT/TAX")}</Typography>
-              <Typography>
-                {trackOrderData?.tax_status !== "included" && " (+) "}
-                {trackOrderData &&
-                  getAmountWithSign(trackOrderData?.total_tax_amount)}
-              </Typography>
-            </CustomStackFullWidth>
-          )}
-
-        <CustomStackFullWidth
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          spacing={2}
-        >
-          <Typography>{t("Delivery fee")}</Typography>
-          {trackOrderData ? (
-            <Stack direction="row" alignItems="center" spacing={0.75}>
-              {hasProDeliveryReduction ? (
+        {(Number(trackOrderData?.delivery_charge) > 0 ||
+          hasProDeliveryReduction) && (
+          <CustomStackFullWidth
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            spacing={2}
+          >
+            <Typography>{t("Delivery fee")}</Typography>
+            {trackOrderData ? (
+              <Stack direction="row" alignItems="center" spacing={0.75}>
+                {hasProDeliveryReduction ? (
+                  <Typography
+                    sx={{
+                      textDecoration: "line-through",
+                      color: theme.palette.neutral?.[400],
+                      fontSize: "13px",
+                    }}
+                  >
+                    {getAmountWithSign(originalDeliveryFee)}
+                  </Typography>
+                ) : null}
                 <Typography
-                  sx={{
-                    textDecoration: "line-through",
-                    color: theme.palette.neutral?.[400],
-                    fontSize: "13px",
-                  }}
+                  fontWeight={hasProDeliveryReduction ? 600 : 400}
+                  color={
+                    hasProDeliveryReduction ? "primary.main" : "text.primary"
+                  }
                 >
-                  {getAmountWithSign(originalDeliveryFee)}
+                  (+) {getAmountWithSign(trackOrderData?.delivery_charge)}
                 </Typography>
-              ) : null}
-              <Typography
-                fontWeight={hasProDeliveryReduction ? 600 : 400}
-                color={
-                  hasProDeliveryReduction ? "primary.main" : "text.primary"
-                }
-              >
-                (+) {getAmountWithSign(trackOrderData?.delivery_charge)}
-              </Typography>
-            </Stack>
-          ) : null}
-        </CustomStackFullWidth>
+              </Stack>
+            ) : null}
+          </CustomStackFullWidth>
+        )}
         {hasProDeliveryReduction && (
           <CustomStackFullWidth
             direction="row"
@@ -194,29 +200,66 @@ const PrescriptionOrderCalculation = ({
             </Typography>
           </CustomStackFullWidth>
         )}
-        <CustomStackFullWidth
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          spacing={2}
-        >
-          <Typography>{t("Deliveryman tips")}</Typography>
-          <Typography>
-            (+) {trackOrderData && getAmountWithSign(trackOrderData?.dm_tips)}
-          </Typography>
-        </CustomStackFullWidth>
-        <CustomStackFullWidth
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          spacing={2}
-        >
-          <Typography>{t(configData?.additional_charge_name)}</Typography>
-          <Typography>
-            {trackOrderData &&
-              getAmountWithSign(trackOrderData?.additional_charge)}
-          </Typography>
-        </CustomStackFullWidth>
+        {Number(trackOrderData?.coupon_discount_amount) > 0 && (
+          <CustomStackFullWidth
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            spacing={2}
+          >
+            <Typography>{t("Coupon discount")}</Typography>
+            <Typography>
+              (-){" "}
+              {trackOrderData &&
+                getAmountWithSign(trackOrderData?.coupon_discount_amount)}
+            </Typography>
+          </CustomStackFullWidth>
+        )}
+        {trackOrderData?.tax_status === "excluded" &&
+          trackOrderData?.total_tax_amount > 0 && (
+            <CustomStackFullWidth
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              spacing={2}
+            >
+              <Typography>{t("VAT/TAX")}</Typography>
+              <Typography>
+                {trackOrderData?.tax_status !== "included" && " (+) "}
+                {trackOrderData &&
+                  getAmountWithSign(trackOrderData?.total_tax_amount)}
+              </Typography>
+            </CustomStackFullWidth>
+          )}
+        {Number(trackOrderData?.dm_tips) > 0 && (
+          <CustomStackFullWidth
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            spacing={2}
+          >
+            <Typography>{t("Deliveryman tips")}</Typography>
+            <Typography>
+              (+){" "}
+              {trackOrderData && getAmountWithSign(trackOrderData?.dm_tips)}
+            </Typography>
+          </CustomStackFullWidth>
+        )}
+        {configData?.additional_charge_status === 1 &&
+          Number(trackOrderData?.additional_charge) > 0 && (
+            <CustomStackFullWidth
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              spacing={2}
+            >
+              <Typography>{t(configData?.additional_charge_name)}</Typography>
+              <Typography>
+                {trackOrderData &&
+                  getAmountWithSign(trackOrderData?.additional_charge)}
+              </Typography>
+            </CustomStackFullWidth>
+          )}
         <Stack
           width="100%"
           sx={{
@@ -250,7 +293,7 @@ const PrescriptionOrderCalculation = ({
           </Typography>
         </CustomStackFullWidth>
       </Stack>
-      {getToken() && (
+      {isLoggedIn && (
         <Stack
           direction="row"
           spacing={1}

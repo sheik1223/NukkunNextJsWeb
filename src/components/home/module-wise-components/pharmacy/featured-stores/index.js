@@ -1,19 +1,19 @@
 import { Skeleton, Typography, useTheme } from "@mui/material";
-import { useTranslation } from "react-i18next";
+import NewStoreCard from "components/cards/newCard/NewStoreCard";
 import CustomSlider from "components/common/CustomSlider";
+import NewStoreCardSkeleton from "components/Shimmer/NewStoreCardSkeleton";
+import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import { useTranslation } from "react-i18next";
 import {
   CustomStackFullWidth,
   SliderCustom,
 } from "styled-components/CustomStyles.style";
 import useGetStoresByFiltering from "../../../../../api-manage/hooks/react-query/store/useGetStoresByFiltering";
 import useGetTopRatedStores from "../../../../../api-manage/hooks/react-query/store/useGetTopRatedStores";
-import NewStoreCardSkeleton from "components/Shimmer/NewStoreCardSkeleton";
 import { HomeComponentsWrapper } from "../../../HomePageComponents";
-import NewStoreCard from "components/cards/newCard/NewStoreCard";
-import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 
 const FeaturedStores = (props) => {
-  const { title, slide } = props;
+  const { title, slide, isPharmacy = false } = props;
   const { t } = useTranslation();
   const theme = useTheme();
 
@@ -23,6 +23,7 @@ const FeaturedStores = (props) => {
     type: "all",
     limit: 20,
     enabled: !isServiceModule,
+    ...(isPharmacy && { filteredData: "all", featured: 1 }),
   };
   const topRatedParams = {
     type: "all",
@@ -36,13 +37,14 @@ const FeaturedStores = (props) => {
   const data = isServiceModule ? topRatedData : filterData;
   const isLoading = isServiceModule ? topRatedLoading : filterLoading;
 
-  let featuredStores = [];
+  const stores = data?.pages?.[0]?.stores ?? [];
+  let featuredStores;
   if (isServiceModule) {
-    featuredStores = data?.pages?.[0]?.providers ?? data?.pages?.[0]?.stores ?? [];
-  } else if (data?.pages?.[0]?.stores?.length > 0) {
-    data.pages[0].stores.forEach(
-      (item) => item?.featured === 1 && featuredStores.push(item)
-    );
+    featuredStores = data?.pages?.[0]?.providers ?? stores;
+  } else if (isPharmacy) {
+    featuredStores = stores;
+  } else {
+    featuredStores = stores.filter((item) => item?.featured === 1);
   }
 
   // react-slick breakpoint:X meant "apply for width <= X" (descending); these
@@ -57,15 +59,52 @@ const FeaturedStores = (props) => {
     1251: { slidesPerView: slide ?? 4, spaceBetween: 20 },
   };
 
+  const hasStores = data?.pages?.length > 0 && featuredStores.length > 0;
+
+  const slider = (
+    <CustomSlider
+      items={featuredStores}
+      getKey={(item, index) => item?.id ?? index}
+      renderItem={(item) => (
+        <NewStoreCard
+          variant="normal"
+          item={item}
+          imageUrl={item?.cover_photo_full_url}
+        />
+      )}
+      arrowVariant={isPharmacy ? "section" : "inline"}
+      title={
+        isPharmacy ? (
+          <Typography
+            component="h2"
+            sx={{
+              fontSize: { xs: "18px", md: "24px" },
+              fontWeight: 700,
+              color: "neutral.1050",
+              lineHeight: 1.1,
+              letterSpacing: "-1.2px",
+            }}
+          >
+            {t(title)}
+          </Typography>
+        ) : undefined
+      }
+      slidesPerView={1.3}
+      spaceBetween={16}
+      breakpoints={featuredStoresBreakpoints}
+    />
+  );
+
   return (
     <HomeComponentsWrapper>
       {isLoading ? (
         <CustomStackFullWidth spacing={1}>
-          <Skeleton width="200px" />
+          {!isPharmacy && <Skeleton width="200px" />}
           <CustomSlider
             items={Array.from({ length: 6 })}
             renderItem={() => <NewStoreCardSkeleton />}
-            arrowVariant="none"
+            arrowVariant={isPharmacy ? "section" : "none"}
+            title={isPharmacy ? <Skeleton width={200} height={32} /> : undefined}
             slidesPerView={1.3}
             spaceBetween={16}
             breakpoints={featuredStoresBreakpoints}
@@ -73,7 +112,8 @@ const FeaturedStores = (props) => {
         </CustomStackFullWidth>
       ) : (
         <>
-          {data?.pages?.length > 0 && featuredStores?.length > 0 && (
+          {hasStores && isPharmacy && slider}
+          {hasStores && !isPharmacy && (
             <CustomStackFullWidth
               alignItems="flex-start"
               justifyContent="flex-start"
@@ -100,21 +140,7 @@ const FeaturedStores = (props) => {
                   "& .slick-slide > div > *": { width: "100% !important" },
                 }}
               >
-                <CustomSlider
-                  items={featuredStores}
-                  getKey={(item, index) => item?.id ?? index}
-                  renderItem={(item) => (
-                    <NewStoreCard
-                      variant="normal"
-                      item={item}
-                      imageUrl={item?.cover_photo_full_url}
-                    />
-                  )}
-                  arrowVariant="inline"
-                  slidesPerView={1.3}
-                  spaceBetween={16}
-                  breakpoints={featuredStoresBreakpoints}
-                />
+                {slider}
               </SliderCustom>
             </CustomStackFullWidth>
           )}

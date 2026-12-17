@@ -1,20 +1,26 @@
 import CloseIcon from "@mui/icons-material/Close";
 import {
+  Box,
   Drawer,
   IconButton,
-  Skeleton,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { Box, Stack } from "@mui/system";
+import { Stack } from "@mui/system";
 import { onErrorResponse } from "api-manage/api-error-response/ErrorResponses";
 import { GoogleApi } from "api-manage/hooks/react-query/googleApi";
+import useGetOfflinePaymentOptions from "api-manage/hooks/react-query/offlinePayment/useGetOfflinePaymentOptions";
+import { useUpdatePaymentByWallet } from "api-manage/hooks/react-query/useUpdatePaymentByWallet";
+import { baseUrl } from "api-manage/MainApi";
+import PaymentMethod from "components/checkout/PaymentMethod";
 import StatusBadge from "components/common/StatusBadge";
-import CustomFormatedTime from "components/date/CustomFormatedTime";
-import moment from "moment";
-import EstimatedArrival from "components/my-orders/order-details/EstimatedArrival";
-import Link from "next/link";
+import CustomDivider from "components/CustomDivider";
+import useServiceBusinessConfig from "components/home/module-wise-components/service/service-api-manage/hooks/custom-hooks/useServiceBusinessConfig";
+import RateAndReview from "components/review/RateAndReview";
+import { useRouter } from "next/router";
+import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -25,26 +31,15 @@ import {
   setOrderDetailsModal,
 } from "redux/slices/offlinePaymentData";
 import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
-import CustomModal from "../../modal";
-import TrackSvg from "../assets/TrackSvg";
-import DigitalPaymentManage from "./DigitalPaymentManage";
-import OfflineOrderDetailsModal from "./offline-order/OfflineOrderDetailsModal";
-import PaymentUpdate from "./other-order/PaymentUpdate";
-import AddPaymentMethod from "components/checkout/item-checkout/AddPaymentMethod";
-import PaymentMethod from "components/checkout/PaymentMethod";
-import useGetOfflinePaymentOptions from "api-manage/hooks/react-query/offlinePayment/useGetOfflinePaymentOptions";
 import {
   getDigitalMethodFromZone,
   handleFailedOrderPlace,
 } from "utils/CustomFunctions";
-import { useUpdatePaymentMethod } from "api-manage/hooks/react-query/payment-method/useUpdatePaymentMethod";
-import { useUpdatePaymentByWallet } from "api-manage/hooks/react-query/useUpdatePaymentByWallet";
-import { baseUrl } from "api-manage/MainApi";
-import Router, { useRouter } from "next/router";
-import { useGetFailedPayment } from "api-manage/hooks/react-query/useGetFailedPayment";
-import useServiceBusinessConfig from "components/home/module-wise-components/service/service-api-manage/hooks/custom-hooks/useServiceBusinessConfig";
-import RateAndReview from "components/review/RateAndReview";
-import CustomDivider from "components/CustomDivider";
+import CustomModal from "../../modal";
+import DigitalPaymentManage from "./DigitalPaymentManage";
+import OfflineOrderDetailsModal from "./offline-order/OfflineOrderDetailsModal";
+
+const WIDE_HEADER = "@container (min-width: 720px)";
 
 const TopDetails = (props) => {
   const {
@@ -67,28 +62,34 @@ const TopDetails = (props) => {
     paymentFailedData,
     setPaymentFailedData,
     isBooking,
+    isMultipleOrder,
   } = props;
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const { orderDetailsModal, offlineInfoStep } = useSelector(
-    (state) => state.offlinePayment
+    (state) => state.offlinePayment,
   );
-  console.log({ orderDetailsModal });
+
   const { profileInfo } = useSelector((state) => state.profileInfo);
-  console.log({ profileInfo });
+
   const isSmall = useMediaQuery(theme.breakpoints.down("md"));
   const isServiceBooking =
     isBooking === true || trackData?.module_type === "service";
   const parentBookingId = router.query?.parentBookingId;
   const isSubBooking = isServiceBooking && !!parentBookingId;
+  const parentOrderId = parentBookingId || trackData?.parent_order_id;
+  const isSubOrder = !isServiceBooking && !!parentOrderId;
+  const placedAt = isServiceBooking
+    ? data?.created_at ?? trackData?.created_at
+    : trackData?.created_at;
   const { otpForCompleteServiceEnabled } = useServiceBusinessConfig(
     configData,
-    null
+    null,
   );
   const hasServiceOtp = Boolean(data?.otp);
   const isBookingOtpEligibleStatus = ["confirmed", "ongoing"].includes(
-    data?.booking_status
+    data?.booking_status,
   );
   const [openModalForPayment, setModalOpenForPayment] = useState();
   const [cancelReason, setCancelReason] = useState(null);
@@ -101,17 +102,15 @@ const TopDetails = (props) => {
   const [paymentMethod, setPaymentMethod] = useState("");
   const dispatch = useDispatch();
 
-  console.log({ paymentFailedData });
-
   const currentLatLng = JSON.parse(
-    window.localStorage.getItem("currentLatLng")
+    window.localStorage.getItem("currentLatLng"),
   );
   const { data: zoneData } = useQuery(
     ["zoneId", location],
     async () => GoogleApi.getZoneId(currentLatLng),
     {
       retry: 1,
-    }
+    },
   );
 
   const handleOfflineClose = () => {
@@ -132,12 +131,19 @@ const TopDetails = (props) => {
   // flash (open → unmount → reopen = "shows 2 times, 1 blink").
   useEffect(() => {
     const hasOrderData = Boolean(
-      trackData?.id ?? data?.id ?? data?.[0]?.order_id
+      trackData?.id ?? data?.id ?? data?.[0]?.order_id,
     );
-    if (orderDetailsModal && hasOrderData) {
+    // The persisted flag can be stale; only the checkout redirect carries from=checkout.
+    const isFromCheckout = router.query?.from === "checkout";
+    if (
+      orderDetailsModal &&
+      isFromCheckout &&
+      hasOrderData &&
+      page !== "track-order"
+    ) {
       setOpenModelOffline(true);
     }
-  }, [orderDetailsModal, trackData?.id, data?.id]);
+  }, [orderDetailsModal, router.query?.from, trackData?.id, data?.id, page]);
   const capitalizeText = (text) => {
     if (!text) return "";
     return text
@@ -157,7 +163,7 @@ const TopDetails = (props) => {
     trackData?.module_type !== "parcel"
       ? trackData?.store?.zone_id
       : trackData?.zone_id,
-    zoneData?.data
+    zoneData?.data,
   );
 
   const { mutate: walletPaymentMutation } = useUpdatePaymentByWallet();
@@ -180,7 +186,6 @@ const TopDetails = (props) => {
       onError: onErrorResponse,
     });
   };
-  console.log({ data });
 
   // Scoped to this page (order-details / booking-details under
   // profile?page=my-orders) only — checkout and service/checkout never call
@@ -188,7 +193,8 @@ const TopDetails = (props) => {
   const failedOrderPlace = () => {
     // trackData (trackOrderData) is order-only and comes back empty for a
     // booking — the booking's real payload (incl. payment_method) is `data`.
-    const currentPaymentMethod = data?.payment_method ?? trackData?.payment_method;
+    const currentPaymentMethod =
+      data?.payment_method ?? trackData?.payment_method;
     const isSameCashMethod =
       (paymentMethod === "cash_on_delivery" ||
         paymentMethod === "cash_after_service") &&
@@ -213,10 +219,9 @@ const TopDetails = (props) => {
       router,
     });
   };
-  console.log({ orderDetailsModal });
   return (
     <CustomStackFullWidth
-      alignItems="center"
+      alignItems="flex-start"
       justifyContent="space-between"
       direction="row"
       padding={{
@@ -224,109 +229,128 @@ const TopDetails = (props) => {
         sm: "30px 20px 0 25px",
         md: "30px 20px 0 25px",
       }}
-      rowGap="10px"
+      rowGap="8px"
       flexWrap="wrap"
+      sx={{ containerType: "inline-size" }}
     >
-      {/* Back to order list */}
       <Stack
-        direction="row"
-        alignItems="center"
-        gap="4px"
-        onClick={() =>
-          router.push({
-            pathname: "/profile",
-            query: isSubBooking
-              ? {
-                  page: "my-orders",
-                  orderId: parentBookingId,
-                  ...(router.query.orderTabModule
-                    ? { orderTabModule: router.query.orderTabModule }
-                    : {}),
-                }
-              : {
-                  page: "my-orders",
-                  ...(router.query.orderTabModule
-                    ? { orderTabModule: router.query.orderTabModule }
-                    : {}),
-                },
-          })
-        }
         sx={{
-          cursor: "pointer",
-          width: "100%",
-          display: { xs: "none", md: "flex" },
+          minWidth: 0,
+          flexGrow: 1,
+          gap: "8px",
+          [WIDE_HEADER]: { flexBasis: 0 },
         }}
       >
-        <IconButton
-          size="small"
-          sx={{ p: "2px", color: theme.palette.text.link }}
-        >
-          <i
-            className="fi fi-rr-arrow-small-left"
-            style={{ fontSize: "18px", lineHeight: 1, display: "flex" }}
-          />
-        </IconButton>
-        <Typography
-          sx={{
-            fontSize: { xs: "14px", md: "16px" },
-            fontWeight: 600,
-            color: theme.palette.text.link,
-            lineHeight: 1.2,
-          }}
-        >
-          {isSubBooking ? t("Back To Main Booking") : t("Back to Main Orders")}
-        </Typography>
-      </Stack>
+        {/* Back to order list -- hidden on track-order, which has no list to return to */}
+        {page !== "track-order" && (
+          <Stack
+            direction="row"
+            alignItems="center"
+            gap="8px"
+            onClick={() =>
+              router.push({
+                pathname: "/profile",
+                query:
+                  isSubBooking || isSubOrder
+                    ? {
+                        page: "my-orders",
+                        orderId: isSubBooking ? parentBookingId : parentOrderId,
+                        ...(router.query.orderTabModule
+                          ? { orderTabModule: router.query.orderTabModule }
+                          : {}),
+                      }
+                    : {
+                        page: "my-orders",
+                        ...(router.query.orderTabModule
+                          ? { orderTabModule: router.query.orderTabModule }
+                          : {}),
+                      },
+              })
+            }
+            sx={{
+              cursor: "pointer",
+              width: "100%",
+              display: { xs: "none", md: "flex" },
+            }}
+          >
+            <IconButton
+              size="small"
+              sx={{ p: "2px", color: theme.palette.text.link }}
+            >
+              <i
+                className="fi fi-rr-arrow-small-left"
+                style={{
+                  fontSize: "18px",
+                  lineHeight: 1,
+                  display: "flex",
+                  transform: theme.direction === "rtl" ? "scaleX(-1)" : "none",
+                }}
+              />
+            </IconButton>
+            <Typography
+              sx={{
+                fontSize: "16px",
+                fontWeight: 500,
+                color: theme.palette.text.link,
+                lineHeight: "110%",
+                letterSpacing: "-0.03em",
+                textTransform: "capitalize",
+              }}
+            >
+              {isSubBooking
+                ? t("Back To Main Booking")
+                : isSubOrder
+                ? t("Back To Main Order")
+                : t("Back to List")}
+            </Typography>
+          </Stack>
+        )}
 
-      <Stack
-        direction={isSmall ? "column" : "row"}
-        justifyContent="space-between"
-        alignItems="flex-start"
-        gap="8px"
-        flexWrap="wrap"
-        width="100%"
-      >
         <Stack
           spacing={{ xs: 1, md: 1 }}
           flexGrow="1"
           sx={{ minWidth: 0, "@media (max-width: 385px)": { width: "100%" } }}
         >
-          {/* <Typography
-            fontSize={{ xs: "11px", md: "12px" }}
-            fontWeight="500"
-            color={theme.palette.neutral[500]}
-          >
-            {t("Order Date:")}
-            <Typography
-              component="span"
-              fontSize={{ xs: "11px", md: "12px" }}
-              fontWeight="600"
-              marginLeft="5px"
-              color={theme.palette.neutral[700]}
-            >
-              {moment(trackData?.created_at)?.format("DD MMM, YYYY h:mm A")}
-            </Typography>
-          </Typography> */}
-
           <Stack direction="row" alignItems="center" flexWrap="wrap" gap="8px">
-            <Typography fontSize={{ xs: "16px", md: "20px" }} fontWeight="700">
+            <Typography
+              sx={{
+                fontSize: { xs: "18px", md: "24px" },
+                fontWeight: 700,
+                lineHeight: 1.1,
+                letterSpacing: { xs: "-0.03em", md: "-0.05em" },
+                color: theme.palette.neutral[1050],
+              }}
+            >
               {isSubBooking
-                ? t("Sub Booking ID:")
+                ? `${t("Sub Booking ID:")} `
+                : isSubOrder
+                ? `${t("Sub Order ID:")} `
                 : isServiceBooking
-                ? t("Booking ID:")
-                : t("Order ID:")}
-              <Typography
-                component="span"
-                fontSize={{ xs: "16px", md: "20px" }}
-                fontWeight="700"
-                marginLeft="5px"
-              >
-                {data?.display_id ??
+                ? `${t("Booking ID:")} `
+                : `${t("Order")} #`}
+              {isSubOrder
+                ? trackData?.display_id ?? trackData?.id
+                : data?.display_id ??
+                  trackData?.id ??
                   data?.[0]?.order_id ??
                   data?.booking_id ??
                   data?.id}
-              </Typography>
             </Typography>
+            {Boolean(trackData?.prescription_order) && (
+              <Tooltip title={t("Prescription Order")} arrow>
+                <Box
+                  component="i"
+                  className="fi fi-rr-file-prescription"
+                  sx={{
+                    display: "flex",
+                    flexShrink: 0,
+                    fontSize: 16,
+                    lineHeight: 1,
+                    color: "text.info",
+                  }}
+                />
+              </Tooltip>
+            )}
             {isServiceBooking ? (
               <StatusBadge
                 status={data?.booking_status}
@@ -349,10 +373,13 @@ const TopDetails = (props) => {
                   capitalizeText(
                     trackData?.order_type === "delivery"
                       ? "home delivery"
-                      : trackData?.order_type
-                  )
+                      : trackData?.order_type,
+                  ),
                 )}
               />
+            )}
+            {isMultipleOrder && (
+              <StatusBadge status="completed" label={t("Multiple Order")} />
             )}
             {isServiceBooking &&
               otpForCompleteServiceEnabled &&
@@ -375,80 +402,66 @@ const TopDetails = (props) => {
                 </Typography>
               )}
           </Stack>
-
-          <Stack direction="column" alignItems="flex-start" spacing={0.5} sx={{ mt: 1 }}>
-            <Typography
-              fontSize={{ xs: "11px", md: "12px" }}
-              fontWeight="500"
-              color={theme.palette.neutral[500]}
-            >
-              {isServiceBooking ? t("Booking Date:") : t("Order Date:")}
-              <Typography
-                component="span"
-                fontSize={{ xs: "11px", md: "12px" }}
-                fontWeight="600"
-                marginLeft="5px"
-                color={theme.palette.neutral[700]}
-              >
-                {moment(
-                  isServiceBooking
-                    ? data?.created_at ?? trackData?.created_at
-                    : trackData?.created_at
-                )?.format("DD MMM, YYYY")}
-              </Typography>
-            </Typography>
-
-            {isServiceBooking && data?.schedule_at && (
-              <Stack spacing={1}>
-                <Typography
-                  fontSize={{ xs: "11px", md: "12px" }}
-                  fontWeight="500"
-                  color={theme.palette.neutral[500]}
-                >
-                  {t("Service Date:")}
-                  <Typography
-                    component="span"
-                    fontSize={{ xs: "11px", md: "12px" }}
-                    fontWeight="600"
-                    marginLeft="5px"
-                    color={theme.palette.neutral[700]}
-                  >
-                    <CustomFormatedTime date={data.schedule_at} />
-                    {", "}
-                    {moment(data.schedule_at).format("DD MMM YYYY")}
-                  </Typography>
-                </Typography>
-              </Stack>
-            )}
-          </Stack>
         </Stack>
-        <Stack alignItems="flex-end">
-          {/* Estimated Arrival — server-computed, hidden by the server for
-              closed orders, which this renders as their outcome instead. */}
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <EstimatedArrival
-              trackData={trackData}
-              isLoading={trackDataIsLoading || trackDataIsFetching}
-            />
+      </Stack>
+      <Stack
+        alignItems="flex-start"
+        sx={{
+          flexBasis: "100%",
+          [WIDE_HEADER]: { flexBasis: "auto", alignItems: "flex-end" },
+        }}
+      >
+        {placedAt && (
+          <Stack
+            alignItems="flex-start"
+            sx={{
+              mb: 0.5,
+              gap: "4px",
+              [WIDE_HEADER]: { alignItems: "flex-end" },
+            }}
+          >
+            <Typography
+              fontSize={{ xs: "12px", md: "14px" }}
+              fontWeight="400"
+              lineHeight="120%"
+              letterSpacing="-0.03em"
+              color="customColor.textDefaultSecondary"
+            >
+              {isServiceBooking ? t("Booking Date") : t("Order Placed")}
+            </Typography>
+            <Typography
+              fontSize={{ xs: "14px", md: "16px" }}
+              fontWeight="700"
+              lineHeight="110%"
+              letterSpacing="-0.03em"
+              textTransform="capitalize"
+              color={theme.palette.neutral[1050]}
+            >
+              {dayjs(placedAt).format(
+                configData?.timeformat === "12"
+                  ? "D MMM, YYYY h:mm A"
+                  : "D MMM, YYYY HH:mm",
+              )}
+            </Typography>
           </Stack>
-          {configData?.order_delivery_verification ? (
+        )}
+        {configData?.order_delivery_verification ? (
+          <Typography
+            fontSize={{ xs: "10px", md: "14px" }}
+            fontWeight="600"
+            color={theme.palette.primary.main}
+          >
             <Typography
               fontSize={{ xs: "10px", md: "14px" }}
               fontWeight="600"
-              color={theme.palette.primary.main}
+              color={theme.palette.neutral[500]}
+              component="span"
             >
-              <Typography
-                fontSize={{ xs: "10px", md: "14px" }}
-                fontWeight="600"
-                color={theme.palette.neutral[500]}
-                component="span"
-              >
-                {t("Order OTP")}:{" "}
-              </Typography>
-              {trackData?.otp}
+              {t("Order OTP")}:{" "}
             </Typography>
-          ) : null}
-        </Stack>
+            {trackData?.otp}
+          </Typography>
+        ) : null}
       </Stack>
 
       <CustomModal

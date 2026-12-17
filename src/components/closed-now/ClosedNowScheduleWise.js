@@ -1,6 +1,9 @@
 import React from "react";
 
-import moment from "moment";
+import dayjs from "dayjs";
+import weekday from "dayjs/plugin/weekday";
+
+dayjs.extend(weekday);
 import { isAvailable } from "../../utils/CustomFunctions";
 import ClosedNowOverlay from "./ClosedNowOverlay";
 
@@ -17,14 +20,14 @@ import ClosedNowOverlay from "./ClosedNowOverlay";
 const ClosedNowScheduleWise = (props) => {
   const { active, schedules, borderRadius, open } = props;
 
-  if (!active) {
+  if (active !== undefined && active !== null && !active) {
     return <ClosedNowOverlay borderRadius={borderRadius} />;
   }
 
   const scheduleList = Array.isArray(schedules) ? schedules : [];
 
   if (scheduleList.length > 0) {
-    const todayInNumber = moment().weekday();
+    const todayInNumber = dayjs().weekday();
     const isOpen = scheduleList
       .filter((item) => item?.day === todayInNumber)
       .some((item) => isAvailable(item?.opening_time, item?.closing_time));

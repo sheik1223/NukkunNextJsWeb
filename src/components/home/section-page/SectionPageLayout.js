@@ -15,6 +15,7 @@ import ProductCardSimmer from "components/Shimmer/ProductCardSimmer";
 import NewStoreCardSkeleton from "components/Shimmer/NewStoreCardSkeleton";
 import CustomPageBreadCrumb from "components/common/CustomPageBreadCrumb";
 import CustomSlider from "components/common/CustomSlider";
+import EmptyTabResult from "components/common/EmptyTabResult";
 import FoodSearchFilterDrawer from "components/home/search/FoodSearchFilterDrawer";
 import ModuleSearchBanner from "components/home/module-wise-components/shared/ModuleSearchBanner";
 import SectionSearchBar from "components/home/module-wise-components/shared/SectionSearchBar";
@@ -23,7 +24,7 @@ import { useRouter } from "next/router";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useGetCategories } from "api-manage/hooks/react-query/all-category/all-categorys";
-import SectionMobileActionBar from "./SectionMobileActionBar";
+import MobileHeaderSearchBar from "components/common/MobileHeaderSearchBar";
 import { useInView } from "react-intersection-observer";
 
 const TAB_ALL = "all";
@@ -31,39 +32,9 @@ const TAB_ITEMS = "items";
 const TAB_STORES = "stores";
 
 // ─── Empty state (matches category page) ────────────────────────────────────
-const SearchEmptyState = ({ label }) => {
-  const { t } = useTranslation();
-  return (
-    <Stack
-      alignItems="center"
-      justifyContent="center"
-      spacing={0.5}
-      sx={{ py: { xs: 1.5, md: 2.5 }, width: "100%" }}
-    >
-      <Box
-        component="img"
-        src="/static/nodata.png"
-        alt=""
-        sx={{
-          width: { xs: 32, md: 44 },
-          height: { xs: 32, md: 44 },
-          objectFit: "contain",
-          opacity: 0.5,
-        }}
-      />
-      <Typography
-        sx={{
-          fontSize: { xs: "13px", md: "14px" },
-          fontWeight: 500,
-          color: "neutral.500",
-          textAlign: "center",
-        }}
-      >
-        {t(label ?? "No results found")}
-      </Typography>
-    </Stack>
-  );
-};
+const SearchEmptyState = ({ label }) => (
+  <EmptyTabResult description={label ?? "No results found"} />
+);
 
 // ─── Filter pill ──────────────────────────────────────────────────────────────
 
@@ -122,7 +93,7 @@ const SLIDER_GAP_BREAKPOINTS = {
   901: { spaceBetween: 20 },
 };
 
-const ItemsSlider = ({ items, isLoading, label }) => {
+const ItemsSlider = ({ items, isLoading, label, emptyDescription }) => {
   const isSmall = useMediaQuery("(max-width:900px)");
 
   if (isLoading) {
@@ -140,9 +111,9 @@ const ItemsSlider = ({ items, isLoading, label }) => {
 
   if (items.length === 0) {
     return (
-      <Stack spacing={2} sx={{ pl: { xs: "20px", md: 0 }, pr: { xs: 0, md: 0 } }}>
+      <Stack spacing={2} sx={{ pl: { xs: "20px", md: 0 }, pr: { xs: "20px", md: 0 } }}>
         <SectionTitle>{label}</SectionTitle>
-        <SearchEmptyState label="No results found" />
+        <SearchEmptyState label={emptyDescription} />
       </Stack>
     );
   }
@@ -171,7 +142,7 @@ const ItemsSlider = ({ items, isLoading, label }) => {
 
 // ── Stores slider (All tab) ───────────────────────────────────────────────────
 
-const StoresSlider = ({ stores, isLoading, label }) => {
+const StoresSlider = ({ stores, isLoading, label, emptyDescription }) => {
   if (isLoading) {
     return (
       <Stack spacing={2} sx={{ pl: { xs: "20px", md: 0 }, pr: { xs: 0, md: 0 } }}>
@@ -189,9 +160,9 @@ const StoresSlider = ({ stores, isLoading, label }) => {
 
   if (stores.length === 0) {
     return (
-      <Stack spacing={2} sx={{ pl: { xs: "20px", md: 0 }, pr: { xs: 0, md: 0 } }}>
+      <Stack spacing={2} sx={{ pl: { xs: "20px", md: 0 }, pr: { xs: "20px", md: 0 } }}>
         <SectionTitle>{label}</SectionTitle>
-        <SearchEmptyState label="No results found" />
+        <SearchEmptyState label={emptyDescription} />
       </Stack>
     );
   }
@@ -227,6 +198,7 @@ const ItemsGrid = ({
   fetchNextPage,
   isFetchingNextPage,
   hasNextPage,
+  emptyDescription,
 }) => {
   const isSmall = useMediaQuery("(max-width:900px)");
   const { ref, inView } = useInView({ rootMargin: "0px 0px 200px 0px" });
@@ -262,7 +234,7 @@ const ItemsGrid = ({
               ))}
         </Grid>
         {!isLoading && items.length === 0 && (
-          <SearchEmptyState label="No results found" />
+          <SearchEmptyState label={emptyDescription} />
         )}
       </Box>
       {/* Sentinel — triggers next page fetch when scrolled into view */}
@@ -285,6 +257,7 @@ const StoresGrid = ({
   fetchNextPage,
   isFetchingNextPage,
   hasNextPage,
+  emptyDescription,
 }) => {
   const { ref, inView } = useInView({ rootMargin: "0px 0px 200px 0px" });
 
@@ -328,7 +301,7 @@ const StoresGrid = ({
               ))}
         </Grid>
         {!isLoading && stores.length === 0 && (
-          <SearchEmptyState label="No results found" />
+          <SearchEmptyState label={emptyDescription} />
         )}
       </Box>
       {/* Sentinel — triggers next page fetch when scrolled into view */}
@@ -424,6 +397,12 @@ const SectionPageLayout = ({
     { key: "section", label: t(sectionLabel) },
   ];
 
+  const emptyDescription = sectionLabel
+    ? t("There are no {{section}} available at the moment.", {
+        section: t(sectionLabel),
+      })
+    : "No results found";
+
   const itemsLabel =
     moduleType === "food"
       ? t("Foods")
@@ -431,8 +410,18 @@ const SectionPageLayout = ({
       ? t("Medicines")
       : moduleType === "ecommerce"
       ? t("Items")
+      : moduleType === "service"
+      ? t("Services")
       : t("Groceries");
-  const storesLabel = moduleType === "food" ? t("Restaurants") : t("Stores");
+  const storesLabel =
+    moduleType === "food"
+      ? t("Restaurants")
+      : moduleType === "service"
+      ? t("Providers")
+      : moduleType === "pharmacy"
+      ? t("Pharmacy")
+      : t("Stores");
+  const hideAllTab = moduleType === "pharmacy";
 
   const handleTabChange = (tab) => {
     onTabChange?.(tab);
@@ -449,56 +438,19 @@ const SectionPageLayout = ({
   const showStores = activeTab === TAB_ALL || activeTab === TAB_STORES;
 
   return (
-    <Stack spacing={2}>
-      {/* Mobile search + filter bar */}
-      <SectionMobileActionBar
+    <>
+      {/* Mobile back+title+search+filter bar */}
+      <MobileHeaderSearchBar
+        title={t(sectionLabel)}
         searchValue={mobileSearch}
         onSearchChange={setMobileSearch}
         onSearchCommit={commitMobileSearch}
+        searchPlaceholder={searchPlaceholder}
         onFilterOpen={() => setFilterAnchorEl(document.body)}
         filterCount={appliedFilterCount}
       />
 
-      {/* Mobile-only: breadcrumb + tabs on same row */}
-      <Stack
-        direction="row"
-        alignItems="center"
-        gap="8px"
-        sx={{
-          display: { xs: "flex", md: "none" },
-          flexWrap: "nowrap",
-          px: "16px",
-          py: "8px",
-        }}
-      >
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <CustomPageBreadCrumb items={breadcrumbItems} />
-        </Box>
-        <Stack
-          direction="row"
-          gap="2px"
-          alignItems="center"
-          flexShrink={0}
-          sx={{ flexWrap: "nowrap" }}
-        >
-          <FilterPill
-            label={t("All")}
-            active={activeTab === TAB_ALL}
-            onClick={() => handleTabChange(TAB_ALL)}
-          />
-          <FilterPill
-            label={itemsLabel}
-            active={activeTab === TAB_ITEMS}
-            onClick={() => handleTabChange(TAB_ITEMS)}
-          />
-          <FilterPill
-            label={storesLabel}
-            active={activeTab === TAB_STORES}
-            onClick={() => handleTabChange(TAB_STORES)}
-          />
-        </Stack>
-      </Stack>
-
+    <Stack>
       {/* Search banner — desktop only */}
       <Box sx={{ display: { xs: "none", md: "block" } }}>
         <ModuleSearchBanner
@@ -513,6 +465,53 @@ const SectionPageLayout = ({
         />
       </Box>
 
+      {/* Mobile-only: breadcrumb + tabs on same row */}
+      <Stack
+        direction="row"
+        alignItems="center"
+        gap="8px"
+        sx={{
+          display: { xs: "flex", md: "none" },
+          flexWrap: "nowrap",
+          px: "16px",
+          py: "8px",
+          mt: 0,
+          position: "sticky",
+          top: "var(--mobile-sticky-header-height, 112px)",
+          zIndex: (theme) => theme.zIndex.appBar - 2,
+          backgroundColor: "background.default",
+        }}
+      >
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <CustomPageBreadCrumb items={breadcrumbItems} />
+        </Box>
+        <Stack
+          direction="row"
+          gap="2px"
+          alignItems="center"
+          flexShrink={0}
+          sx={{ flexWrap: "nowrap" }}
+        >
+          {!hideAllTab && (
+            <FilterPill
+              label={t("All")}
+              active={activeTab === TAB_ALL}
+              onClick={() => handleTabChange(TAB_ALL)}
+            />
+          )}
+          <FilterPill
+            label={itemsLabel}
+            active={activeTab === TAB_ITEMS}
+            onClick={() => handleTabChange(TAB_ITEMS)}
+          />
+          <FilterPill
+            label={storesLabel}
+            active={activeTab === TAB_STORES}
+            onClick={() => handleTabChange(TAB_STORES)}
+          />
+        </Stack>
+      </Stack>
+
       {/* Filter bar — desktop only */}
       <Stack
         direction="row"
@@ -522,6 +521,7 @@ const SectionPageLayout = ({
           flexWrap: "nowrap",
           display: { xs: "none", md: "flex" },
           py: { md: "12px" },
+          mt: { md: "16px" },
           position: { md: "sticky" },
           top: { md: "63px" },
           zIndex: { md: 10 },
@@ -533,11 +533,13 @@ const SectionPageLayout = ({
         </Box>
 
         <Stack direction="row" gap="8px" alignItems="center" flexShrink={0}>
-          <FilterPill
-            label={t("All")}
-            active={activeTab === TAB_ALL}
-            onClick={() => handleTabChange(TAB_ALL)}
-          />
+          {!hideAllTab && (
+            <FilterPill
+              label={t("All")}
+              active={activeTab === TAB_ALL}
+              onClick={() => handleTabChange(TAB_ALL)}
+            />
+          )}
           <FilterPill
             label={itemsLabel}
             active={activeTab === TAB_ITEMS}
@@ -603,23 +605,31 @@ const SectionPageLayout = ({
       </Stack>
 
       {/* Results */}
-      <Stack spacing={3} sx={{ pb: 4 }}>
-        {activeTab === TAB_ALL && (
-          <>
-            <ItemsSlider
-              items={items}
-              isLoading={itemsLoading}
-              label={itemsLabel}
-              t={t}
-            />
-            <StoresSlider
-              stores={stores}
-              isLoading={storesLoading}
-              label={storesLabel}
-              t={t}
-            />
-          </>
-        )}
+      <Stack spacing={3} sx={{ pb: 4, mt: "16px" }}>
+        {activeTab === TAB_ALL &&
+          (!itemsLoading &&
+          !storesLoading &&
+          items.length === 0 &&
+          stores.length === 0 ? (
+            <EmptyTabResult description={emptyDescription} />
+          ) : (
+            <>
+              <ItemsSlider
+                items={items}
+                isLoading={itemsLoading}
+                label={itemsLabel}
+                t={t}
+                emptyDescription={emptyDescription}
+              />
+              <StoresSlider
+                stores={stores}
+                isLoading={storesLoading}
+                label={storesLabel}
+                t={t}
+                emptyDescription={emptyDescription}
+              />
+            </>
+          ))}
         {activeTab === TAB_ITEMS && (
           <ItemsGrid
             items={items}
@@ -629,6 +639,7 @@ const SectionPageLayout = ({
             fetchNextPage={fetchNextItems}
             isFetchingNextPage={itemsFetchingNext}
             hasNextPage={itemsHasNext}
+            emptyDescription={emptyDescription}
           />
         )}
         {activeTab === TAB_STORES && (
@@ -640,6 +651,7 @@ const SectionPageLayout = ({
             fetchNextPage={fetchNextStores}
             isFetchingNextPage={storesFetchingNext}
             hasNextPage={storesHasNext}
+            emptyDescription={emptyDescription}
           />
         )}
       </Stack>
@@ -654,6 +666,7 @@ const SectionPageLayout = ({
         categories={categories}
       />
     </Stack>
+    </>
   );
 };
 

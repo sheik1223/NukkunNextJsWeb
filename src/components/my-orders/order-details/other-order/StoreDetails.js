@@ -7,7 +7,7 @@ import { InformationGrid } from "../../myorders.style";
 import MessageSvg from "./MessageSvg";
 import StoreAndDeliveryManCommon from "./StoreAndDeliveryManCommon";
 import StoreFeature from "./StoreFeature";
-import { getToken } from "helper-functions/getToken";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 import { toast } from "react-hot-toast";
 import { no_chatting_plan } from "utils/toasterMessages";
 
@@ -39,6 +39,7 @@ const StoreDetails = (props) => {
   const router = useRouter();
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("md"));
+  const isLoggedIn = useIsLoggedIn();
 
   const handleClick = () => {
     router.push({
@@ -47,7 +48,8 @@ const StoreDetails = (props) => {
         page: "inbox",
         type: "vendor",
         id: storeData?.vendor_id,
-        routeName: "vendor_id",
+        routeName: "store_id",
+        storeId: storeData?.id,
         chatFrom: "true",
         deliveryman_name: storeData?.name,
         deliveryManData_image: storeData?.logo_full_url,
@@ -73,7 +75,7 @@ const StoreDetails = (props) => {
               imageUrl={configData?.base_urls?.store_cover_photo_url}
               image={storeData?.cover_photo_full_url}
             />
-            {getToken() && hasChatAndReview(storeData)?.isChat === 1 && (
+            {isLoggedIn && hasChatAndReview(storeData)?.isChat === 1 && (
               <StoreChatButton
                 variant="contained"
                 startIcon={!isSmall && <MessageSvg />}

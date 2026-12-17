@@ -8,8 +8,7 @@ import StarRateIcon from "@mui/icons-material/StarRate";
 import { useTheme } from "@emotion/react";
 import { useSelector } from "react-redux";
 import ClickToCall from "../../header/top-navbar/ClickToCall";
-import { getToken } from "../../../helper-functions/getToken";
-import toast from "react-hot-toast";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 
 import { useRouter } from "next/router";
 
@@ -27,26 +26,23 @@ const RoundedIconButton = styled(IconButton)(({ theme }) => ({
 const DeliveryManInfoCard = ({ deliveryManInfo }) => {
 	const theme = useTheme();
 	const router = useRouter();
+	const isLoggedIn = useIsLoggedIn();
 	const { configData } = useSelector((state) => state.configData);
 	const messageIconColor = alpha(theme.palette.moduleTheme.food, 0.5);
 	const name = `${deliveryManInfo?.f_name} ${deliveryManInfo?.l_name}`;
 	const handleClick = () => {
-		if (getToken()) {
-			router.push({
-				pathname: "/profile",
-				query: {
-					page: "inbox",
-					type: "delivery_man",
-					id: deliveryManInfo?.id,
-					routeName: "delivery_man_id",
-					chatFrom: "true",
-					deliveryman_name: deliveryManData?.f_name,
-					deliveryManData_image: deliveryManData?.image,
-				},
-			});
-		} else {
-			toast.error("uyrttgr");
-		}
+		router.push({
+			pathname: "/profile",
+			query: {
+				page: "inbox",
+				type: "delivery_man",
+				id: deliveryManInfo?.id,
+				routeName: "delivery_man_id",
+				chatFrom: "true",
+				deliveryman_name: deliveryManInfo?.f_name,
+				deliveryManData_image: deliveryManInfo?.image,
+			},
+		});
 	};
 	return (
 		<ColorCard direction="row">
@@ -81,15 +77,17 @@ const DeliveryManInfoCard = ({ deliveryManInfo }) => {
 					</RoundedIconButton>
 				</ClickToCall>
 
-				<RoundedIconButton onClick={handleClick}>
-					<TextsmsRoundedIcon
-						style={{
-							width: "20px",
-							height: "20px",
-							color: messageIconColor,
-						}}
-					/>
-				</RoundedIconButton>
+				{isLoggedIn && (
+					<RoundedIconButton onClick={handleClick}>
+						<TextsmsRoundedIcon
+							style={{
+								width: "20px",
+								height: "20px",
+								color: messageIconColor,
+							}}
+						/>
+					</RoundedIconButton>
+				)}
 			</Stack>
 		</ColorCard>
 	);

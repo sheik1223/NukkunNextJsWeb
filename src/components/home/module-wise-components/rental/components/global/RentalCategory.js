@@ -1,33 +1,60 @@
-import { CustomCarCard } from "components/home/module-wise-components/rental/components/Rental.style";
+import { useEffect, useState } from "react";
 import { Box, Stack } from "@mui/system";
 import { Tooltip, Typography, useTheme } from "@mui/material";
 import { useRouter } from "next/router";
-import CustomImageContainer from "components/CustomImageContainer";
-import NextImage from "components/NextImage";
+import { useSelector } from "react-redux";
+import { toSearchQuery } from "../utils/rentalSearchUrl";
 import useTextEllipsis from "api-manage/hooks/custom-hooks/useTextEllipsis";
 
+// Figma "Browse by Categories" card: 180px column, 100px white image tile
+// (6px side gutter) with a 100px contained image, 16px label underneath.
+// Phones (Figma 5506-121401): 120px column, 67px tile with 12px corners and
+// no gutter, 14px regular label.
+export const RENTAL_CATEGORY_CARD_WIDTH = { xs: "120px", md: "180px" };
+export const RENTAL_CATEGORY_IMAGE_HEIGHT = { xs: "67px", md: "100px" };
+const PLACEHOLDER_IMAGE = "/static/no-image-found.png";
+
 const RentalCategory = ({ data }) => {
+  const theme = useTheme();
   const router = useRouter();
+  // The home search card keeps the store in step with its choices.
+  const rentalSearch = useSelector((state) => state?.rentalSearch?.rentalSearch);
 
   const rentalCategoryImage = data?.image_full_url;
   const rentalCategoryName = data?.name;
   const rentalCategoryId = data?.id;
   const { textRef, isEllipsed } = useTextEllipsis(rentalCategoryName);
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [rentalCategoryImage]);
+
+  // A missing/broken image fills the whole tile with the placeholder instead of
+  // sitting as a grey square inside the white tile.
+  const showPlaceholder = !rentalCategoryImage || imageFailed;
 
   const handleCategoryClick = () => {
     router.push({
       pathname: "/rental/vehicle-search",
-      query: { categoryId: rentalCategoryId, ...(router.query.module ? { module: router.query.module } : {}) },
+      query: {
+        categoryId: rentalCategoryId,
+        ...(router.query.module ? { module: router.query.module } : {}),
+        // Results use the search card's driving option and trip type (QA HS-RW-010).
+        ...toSearchQuery(rentalSearch),
+      },
     });
   };
 
   const labelStyles = {
+    width: "100%",
     textAlign: "center",
-    color: (theme) => theme.palette.text.primary,
-    fontWeight: 500,
-    fontSize: { xs: "14px", md: "15px" },
-    fontFamily: "'DM Sans', sans-serif",
-    lineHeight: 1.3,
+    color: theme.palette.neutral[1050],
+    fontWeight: { xs: 400, md: 500 },
+    fontSize: { xs: "14px", md: "16px" },
+    lineHeight: 1.1,
+    letterSpacing: { xs: "-0.42px", md: "-0.48px" },
+    textTransform: "capitalize",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
@@ -38,44 +65,46 @@ const RentalCategory = ({ data }) => {
       alignItems="center"
       spacing={1.5}
       onClick={handleCategoryClick}
-      sx={{ cursor: "pointer" }}
+      sx={{
+        width: RENTAL_CATEGORY_CARD_WIDTH,
+        cursor: "pointer",
+        "&:hover .rental-category-tile": {
+          boxShadow:
+            "0px 1px 4px 0px rgba(0,0,0,0.10), 0px 1px 4px 0px rgba(0,0,0,0.05)",
+        },
+      }}
     >
-      <CustomCarCard sx={{ width: "100%" }}>
+      <Box sx={{ width: "100%", px: { xs: 0, md: "6px" } }}>
         <Box
+          className="rental-category-tile"
           sx={{
-            padding: { xs: "20px 16px", md: "24px 20px" },
+            height: RENTAL_CATEGORY_IMAGE_HEIGHT,
+            borderRadius: { xs: "12px", md: "16px" },
+            backgroundColor: theme.palette.background.paper,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
+            transition: "box-shadow 0.2s ease",
+            "& img": showPlaceholder
+              ? { width: "100%", height: "100%", objectFit: "cover" }
+              : {
+                  width: RENTAL_CATEGORY_IMAGE_HEIGHT,
+                  height: RENTAL_CATEGORY_IMAGE_HEIGHT,
+                  maxWidth: "100%",
+                  objectFit: "contain",
+                },
           }}
         >
-          <Stack
-            alignItems="center"
-            justifyContent="center"
-            sx={{
-              height: "90px",
-              "& > span": {
-                width: "140px !important",
-                height: "90px !important",
-                display: "flex !important",
-                alignItems: "center",
-                justifyContent: "center",
-              },
-              "& img": {
-                width: "100% !important",
-                height: "100% !important",
-                maxWidth: "140px",
-                maxHeight: "90px",
-                objectFit: "contain",
-              },
-            }}
-          >
-            <NextImage
-              width={140}
-              height={90}
-              src={rentalCategoryImage}
-              objectFit="contain"
-            />
-          </Stack>
+          <Box
+            component="img"
+            src={showPlaceholder ? PLACEHOLDER_IMAGE : rentalCategoryImage}
+            alt={rentalCategoryName || ""}
+            loading="lazy"
+            onError={() => setImageFailed(true)}
+          />
         </Box>
-      </CustomCarCard>
+      </Box>
       {isEllipsed ? (
         <Tooltip
           title={rentalCategoryName}
@@ -84,9 +113,9 @@ const RentalCategory = ({ data }) => {
           componentsProps={{
             tooltip: {
               sx: {
-                bgcolor: (theme) => theme.palette.toolTipColor,
+                bgcolor: theme.palette.toolTipColor,
                 "& .MuiTooltip-arrow": {
-                  color: (theme) => theme.palette.toolTipColor,
+                  color: theme.palette.toolTipColor,
                 },
               },
             },

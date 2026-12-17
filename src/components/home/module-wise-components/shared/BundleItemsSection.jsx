@@ -49,8 +49,13 @@ const BUNDLE_ITEMS_BREAKPOINTS = {
   481: { slidesPerView: 2 },
   601: { slidesPerView: 3 },
   761: { slidesPerView: 4 },
-  901: { slidesPerView: 4, spaceBetween: 20 },
-  1025: { slidesPerView: 5.2, spaceBetween: 20 },
+  901: { slidesPerView: 4, spaceBetween: 24 },
+  1025: { slidesPerView: 5.2, spaceBetween: 24 },
+};
+
+const SLIDER_WRAPPER_SX = {
+  mb: { sm: "-8px" },
+  "& > :not(style) + :not(style)": { marginTop: { xs: "16px", sm: "8px" } },
 };
 
 const BundleCardShimmer = () => (
@@ -112,7 +117,8 @@ const BundleItemsSection = ({ title }) => {
                 </Typography>
               )
             }
-            headerSx={{ px: { xs: "16px", sm: "32px" } }}
+            headerSx={{ pr: { xs: "16px", sm: "32px" } }}
+            wrapperSx={SLIDER_WRAPPER_SX}
             slidesPerView={1.7}
             spaceBetween={16}
             breakpoints={BUNDLE_ITEMS_BREAKPOINTS}

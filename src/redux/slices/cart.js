@@ -23,7 +23,8 @@ const initialState = {
   cartPrefs: {
     extraPackaging: true,
     addCutlery: true,
-    unavailableChoice: "remove",
+    unavailableChoice: "Remove it form my cart",
+    unavailableChoiceTouched: false,
     monthlySubscribe: false,
   },
 };

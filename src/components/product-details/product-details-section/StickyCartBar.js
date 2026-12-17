@@ -16,7 +16,36 @@ import {
   getAmountWithSign,
   getDiscountedAmount,
 } from "../../../helper-functions/CardHelpers";
-import { isVariationAvailable } from "./helperFunction";
+import NotifyMeButton, {
+  useNotifyMeEnabled,
+} from "../pharmacy/NotifyMeButton";
+import { isAllVariationsOutOfStock, isItemInStock } from "./helperFunction";
+import ModalCartFooter from "./ModalCartFooter";
+
+const DESKTOP_MODAL_BAR_SX = {
+  mb: "-1vw",
+  py: "20px",
+  px: "32px",
+};
+const DESKTOP_MODAL_BUTTON_SX = {
+  width: "100%",
+  minWidth: 0,
+  height: "44px",
+  py: "12px",
+  px: "16px",
+  borderRadius: "12px",
+  fontSize: "16px",
+  lineHeight: 1.1,
+  letterSpacing: "-0.03em",
+  textTransform: "capitalize",
+};
+
+const NOTIFY_ME_MODAL_BUTTON_SX = { width: { xs: "100%", md: "287px" } };
+const NOTIFY_ME_INLINE_BUTTON_SX = {
+  width: "auto",
+  flex: { xs: 1, md: "0 0 auto" },
+  whiteSpace: "nowrap",
+};
 
 const QtyBtn = ({ icon, onClick, disabled, theme, small }) => (
   <Box
@@ -55,13 +84,23 @@ const StickyCartBar = ({
   modalmanage,
   handleUpdateToCart,
   updateIsLoading,
+  isPharmacy,
+  onCampaignBuyNow,
+  restockItemId,
+  restockStoreId,
+  restockAlreadyRequested,
+  restockLoading,
 }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const isInModal = modalmanage === "true" || modalmanage === true;
+  const isDesktopModal = isInModal && !isMobile;
   const [portalTarget, setPortalTarget] = useState(null);
   const { cartList } = useSelector((state) => state.cart);
+  const taxIncluded = useSelector(
+    (state) => state.configData?.configData?.system_tax_include_status === 1
+  );
   // Signature of the CURRENTLY SELECTED variation — food picks live in
   // food_variations[].values[].isSelected, other modules in selectedOption.
   // Products without variations yield an empty signature.
@@ -131,54 +170,6 @@ const StickyCartBar = ({
     ? getAmountWithSign(modalData.totalPrice)
     : null;
 
-  const totalBlock = (
-    <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-      <Stack direction="row" alignItems="center" spacing={0.5}>
-        <Typography
-          sx={{
-            fontSize: { xs: "12px", md: "13px" },
-            fontWeight: 600,
-            color: theme.palette.text.primary,
-          }}
-        >
-          {t("Total")}
-        </Typography>
-        {/* <Typography
-          sx={{
-            fontSize: { xs: "11px", md: "12px" },
-            color: theme.palette.text.secondary,
-          }}
-        >
-          {t("(Inc. VAT/TAX)")}
-        </Typography> */}
-      </Stack>
-      <Stack direction="row" alignItems="baseline" spacing={1}>
-        <Typography
-          sx={{
-            fontWeight: 700,
-            fontSize: { xs: "18px", md: "20px" },
-            color: theme.palette.text.primary,
-            whiteSpace: "nowrap",
-          }}
-        >
-          {totalAmount}
-        </Typography>
-        {originalAmount && (
-          <Typography
-            sx={{
-              fontSize: { xs: "12px", md: "14px" },
-              color: theme.palette.text.secondary,
-              textDecoration: "line-through",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {originalAmount}
-          </Typography>
-        )}
-      </Stack>
-    </Stack>
-  );
-
   const selectedLabels =
     Array.isArray(modalData?.selectedOption) && modalData.selectedOption.length
       ? modalData.selectedOption
@@ -187,7 +178,17 @@ const StickyCartBar = ({
           .join(", ")
       : "";
 
-  const inStock = modalData?.stock > 0 && isVariationAvailable(modalData);
+  const notifyMeEnabled = useNotifyMeEnabled();
+  const inStock = isItemInStock(modalData);
+  const canNotifyMe =
+    isPharmacy && isAllVariationsOutOfStock(modalData) && notifyMeEnabled;
+  const showNotifyMeFooter = isInModal && canNotifyMe;
+  const notifyMeProps = {
+    itemId: restockItemId,
+    storeId: restockStoreId,
+    alreadyRequested: restockAlreadyRequested,
+    loading: restockLoading,
+  };
 
   const qtyControl = (
     <Stack
@@ -244,8 +245,47 @@ const StickyCartBar = ({
   );
 
   const isCartLoading = isLoading || updateIsLoading;
+  const isCampaignItem = !!modalData?.isCampaignItem;
 
-  const cartButton = (
+  const buyNowButton = (
+    <LoadingButton
+      onClick={onCampaignBuyNow}
+      disabled={!inStock}
+      sx={{
+        flexShrink: 0,
+        flex: { xs: 1, md: "0 0 auto" },
+        minWidth: { xs: "130px", md: "150px" },
+        py: { xs: 1, md: 1.25 },
+        px: { xs: 2, md: 3.5 },
+        borderRadius: "8px",
+        textTransform: "none",
+        fontWeight: 700,
+        fontSize: { xs: "13px", md: "14px" },
+        boxShadow: "none",
+        backgroundColor: inStock
+          ? theme.palette.primary.main
+          : alpha(theme.palette.error.main, 0.12),
+        color: inStock
+          ? theme.palette.background.paper
+          : theme.palette.error.main,
+        "&:hover": {
+          boxShadow: "none",
+          backgroundColor: inStock
+            ? theme.palette.primary.dark
+            : alpha(theme.palette.error.main, 0.18),
+        },
+        "&.Mui-disabled": {
+          color: theme.palette.error.main,
+          backgroundColor: alpha(theme.palette.error.main, 0.12),
+        },
+        ...(isDesktopModal && DESKTOP_MODAL_BUTTON_SX),
+      }}
+    >
+      {!inStock ? t("Out of Stock") : t("Buy Now")}
+    </LoadingButton>
+  );
+
+  const addToCartButton = (
     <LoadingButton
       onClick={() => {
         if (inCartItem && typeof handleUpdateToCart === "function") {
@@ -301,6 +341,7 @@ const StickyCartBar = ({
           right: 0,
           ml: 1,
         },
+        ...(isDesktopModal && DESKTOP_MODAL_BUTTON_SX),
       }}
     >
       {!inStock
@@ -309,6 +350,14 @@ const StickyCartBar = ({
         ? t("Update To Cart")
         : t("Add To Cart")}
     </LoadingButton>
+  );
+
+  const cartButton = canNotifyMe ? (
+    <NotifyMeButton sx={NOTIFY_ME_INLINE_BUTTON_SX} {...notifyMeProps} />
+  ) : isCampaignItem ? (
+    buyNowButton
+  ) : (
+    addToCartButton
   );
 
   const bar = (
@@ -328,9 +377,14 @@ const StickyCartBar = ({
         transition: "transform 0.25s ease",
         pointerEvents: isShown ? "auto" : "none",
         width: "100%",
+        ...(isDesktopModal && DESKTOP_MODAL_BAR_SX),
       }}
     >
-      {isInModal && isMobile ? (
+      {showNotifyMeFooter ? (
+        <Stack direction="row" justifyContent="flex-end" sx={{ width: "100%" }}>
+          <NotifyMeButton sx={NOTIFY_ME_MODAL_BUTTON_SX} {...notifyMeProps} />
+        </Stack>
+      ) : isInModal && isMobile ? (
         <Stack spacing={1} sx={{ width: "100%" }}>
           <Stack
             direction="row"
@@ -348,11 +402,13 @@ const StickyCartBar = ({
               >
                 {t("Total")}
               </Typography>
-              {/* <Typography
-                sx={{ fontSize: "11px", color: theme.palette.text.secondary }}
-              >
-                {t("(Inc. VAT/TAX)")}
-              </Typography> */}
+              {taxIncluded && (
+                <Typography
+                  sx={{ fontSize: "11px", color: theme.palette.text.secondary }}
+                >
+                  {t("(Inc. VAT/TAX)")}
+                </Typography>
+              )}
             </Stack>
             <Stack direction="row" alignItems="baseline" spacing={0.75}>
               {originalAmount && (
@@ -389,17 +445,10 @@ const StickyCartBar = ({
             {cartButton}
           </Stack>
         </Stack>
-      ) : isInModal ? (
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={2}
-          sx={{ width: "100%" }}
-        >
-          <Box sx={{ flex: 1, minWidth: 0 }}>{totalBlock}</Box>
-          {qtyControl}
-          {cartButton}
-        </Stack>
+      ) : isDesktopModal ? (
+        <ModalCartFooter
+          {...{ modalData, decrementQuantity, incrementQuantity, cartButton }}
+        />
       ) : isMobile ? (
         <Stack
           spacing={1}

@@ -45,7 +45,7 @@ const ChatMessages = ({ conversationData, scrollBottom, receiverType }) => {
 							key={index}
 							body={item?.message}
 							messgageData={item && item}
-							createdAt={item?.updated_at}
+							createdAt={item?.created_at}
 							conversationData={conversationDetails}
 							image={item?.file_full_url}
 							handleImageOnClick={handleImageOnClick}

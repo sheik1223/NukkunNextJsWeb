@@ -295,8 +295,7 @@ const RentalBillDetails = ({
               {getAmountWithSign(subTotal)}
             </Typography>
           </Stack>
-          {(vatTax?.tax_included !== null || vatTax?.tax_included === 0) &&
-          vatTax?.tax_amount > 0 ? (
+          {vatTax?.tax_included !== 1 && vatTax?.tax_amount > 0 ? (
             <Stack
               direction="row"
               justifyContent="space-between"
@@ -389,6 +388,7 @@ const RentalBillDetails = ({
               sx={{ mb: "15px" }}
             >
               <Typography
+                component="span"
                 sx={{
                   fontSize: "14px",
                   fontWeight: "600",
@@ -396,6 +396,17 @@ const RentalBillDetails = ({
                 }}
               >
                 {t("Total")}
+                {vatTax?.tax_included === 1 && (
+                  <Typography
+                    component="span"
+                    ml={"3px"}
+                    fontSize="12px"
+                    fontWeight="normal"
+                    color="text.secondary"
+                  >
+                    {t("(Vat/Tax incl.)")}
+                  </Typography>
+                )}
               </Typography>
               <Typography
                 sx={{

@@ -15,15 +15,17 @@ const OffersSectionPage = () => {
 
   const q = typeof router.query.q === "string" ? router.query.q.trim() : "";
   const [activeTab, setActiveTab] = useState(TAB_ALL);
+  const currentTab =
+    moduleType === "pharmacy" && activeTab === TAB_ALL ? TAB_ITEMS : activeTab;
   const [filters, setFilters] = useState({});
 
   const itemParams = { search: q, limit: 20, ...filters };
   const storeParams = { search: q, limit: 20, ...filters };
 
   const fetchItems =
-    router.isReady && (activeTab === TAB_ALL || activeTab === TAB_ITEMS);
+    router.isReady && (currentTab === TAB_ALL || currentTab === TAB_ITEMS);
   const fetchStores =
-    router.isReady && (activeTab === TAB_ALL || activeTab === TAB_STORES);
+    router.isReady && (currentTab === TAB_ALL || currentTab === TAB_STORES);
 
   const {
     data: itemsData,
@@ -72,6 +74,8 @@ const OffersSectionPage = () => {
       ? "Search Medicine Offers"
       : moduleType === "ecommerce"
       ? "Search Product Offers"
+      : moduleType === "service"
+      ? "Search Service Offers"
       : "Search Grocery Offers";
 
   return (
@@ -89,7 +93,7 @@ const OffersSectionPage = () => {
       storesHasNext={!!storesHasNext}
       fetchNextItems={fetchNextItems}
       fetchNextStores={fetchNextStores}
-      activeTab={activeTab}
+      activeTab={currentTab}
       onTabChange={handleTabChange}
       onFilterChange={(f) => setFilters(f)}
     />

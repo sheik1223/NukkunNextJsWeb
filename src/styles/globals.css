@@ -317,6 +317,12 @@ video {
     float: left;
 }
 
+/* Back arrows use the "left arrow" glyph; in RTL "back" points right, so mirror it. */
+[dir='rtl'] .fi-rr-arrow-small-left {
+    display: inline-block;
+    transform: scaleX(-1);
+}
+
 .no-pointer-events {
     pointer-events: none;
 }
@@ -355,8 +361,3 @@ button.gm-ui-hover-effect {
     height: 9px !important;
     left: 7px !important;
 }
-
-.btf-home{color:#BBF204}
-.btf-home{bg-color:#69D622}
-.btf-view{color:#94E2C8}
-.btf-view{bg-color:#364243}

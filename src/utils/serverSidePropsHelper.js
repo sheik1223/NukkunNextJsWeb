@@ -1,5 +1,7 @@
 import { fetchPageMetadata } from "utils/fetchPageMetaData";
-import { getApiContent } from "api-manage/getApiContent";
+import { appendServerTiming } from "utils/serverTiming";
+import { loadServerConfig } from "utils/serverConfigLoader";
+import { getOrCreateServerSessionUuid } from "helper-functions/sessionUuid";
 
 // Maintenance mode is only enforced when the admin has explicitly opted
 // the react website into the maintenance window. The legacy check
@@ -20,20 +22,42 @@ export const getCommonServerSideProps = async (
 ) => {
   const { req, res } = context;
   const language = req.cookies.languageSetting;
-
-  const configRes = await fetch(
-    `${(process.env.NEXT_PUBLIC_BASE_URL || "").replace(/\/+$/, "")}/api/v1/config`,
-    {
-      method: "GET",
-      headers: {
-        "X-software-id": 33571750,
-        "X-server": "server",
-        "X-localization": language,
-        origin: process.env.NEXT_CLIENT_HOST_URL,
-      },
-    }
+  const uuid = getOrCreateServerSessionUuid(req, res);
+  const startedAt = performance.now();
+  const metadataStartedAt = performance.now();
+  const metadataPromise = fetchPageMetadata(pageName, pageId, language, uuid).then(
+    (value) => ({ value, durationMs: performance.now() - metadataStartedAt }),
   );
-  const config = getApiContent(await configRes.json());
+
+  const [configSettled, metaDataSettled] = await Promise.allSettled([
+    loadServerConfig({
+      language,
+      origin: process.env.NEXT_CLIENT_HOST_URL,
+      moduleId: req.cookies?.selectedModuleId,
+      zoneIds: req.cookies?.zoneid,
+      uuid,
+    }),
+    metadataPromise,
+  ]);
+  const metaData =
+    metaDataSettled.status === "fulfilled" ? metaDataSettled.value.value : null;
+
+  if (configSettled.status === "rejected") {
+    return {
+      redirect: { destination: "/500", permanent: false },
+    };
+  }
+  const { config, durationMs: configDuration } = configSettled.value;
+  appendServerTiming(res, "config", configDuration);
+  if (metaDataSettled.status === "fulfilled") {
+    appendServerTiming(res, "metadata", metaDataSettled.value.durationMs);
+  }
+  appendServerTiming(res, "ssr-data", performance.now() - startedAt);
+  if (!config) {
+    return {
+      redirect: { destination: "/500", permanent: false },
+    };
+  }
 
   if (
     checkMaintenanceMode(config) &&
@@ -48,11 +72,10 @@ export const getCommonServerSideProps = async (
     };
   }
 
-  const metaData = await fetchPageMetadata(pageName, pageId, language);
-  // Set cache control headers for 1 hour (3600 seconds)
+  // Set cache control headers for 1 minute (60 seconds)
   res.setHeader(
     "Cache-Control",
-    "public, s-maxage=3600, stale-while-revalidate"
+    "public, s-maxage=60, stale-while-revalidate"
   );
 
   return {

@@ -6,7 +6,11 @@ import NextImage from "components/NextImage";
 import ClosedNow from "components/closed-now";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import { getStoreItemCardPricing } from "helper-functions/getStoreItemCardPricing";
-import { handleStoreRedirect } from "helper-functions/handleStoreRedirect";
+import {
+  handleStoreRedirect,
+  getStoreRedirectURL,
+} from "helper-functions/handleStoreRedirect";
+import RouteLink from "components/common/RouteLink";
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
@@ -279,21 +283,21 @@ const SearchResultStoreCard = ({ store, items = [], showAdBadge = false }) => {
   const currentModule = getCurrentModuleType();
 
   const handleClick = () => handleStoreRedirect(store, router);
+  const storeHref = getStoreRedirectURL(store);
+  const handleNameClick = (e) => e.stopPropagation();
 
   return (
     <CardRoot onClick={handleClick}>
       {/* Top — Restaurant info */}
       <Stack direction="row" alignItems="center" gap="8px">
         <Logo>
-          {store?.logo_full_url && (
-            <NextImage
-              src={store.logo_full_url}
-              alt={store?.name}
-              width="64"
-              height="64"
-              objectFit="cover"
-            />
-          )}
+          <NextImage
+            src={store?.logo_full_url}
+            alt={store?.name}
+            width="64"
+            height="64"
+            objectFit="cover"
+          />
           <ClosedNow
             active={store?.active}
             open={store?.open}
@@ -317,22 +321,25 @@ const SearchResultStoreCard = ({ store, items = [], showAdBadge = false }) => {
         </Logo>
         <Stack sx={{ flex: 1, minWidth: 0, gap: "6px" }}>
           <Stack direction="row" alignItems="center" sx={{ minWidth: 0 }}>
-            <Typography
-              sx={{
-                fontSize: "16px",
-                fontWeight: 700,
-                color: "neutral.1050",
-                lineHeight: 1.1,
-                letterSpacing: "-0.48px",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                textTransform: "capitalize",
-                minWidth: 0,
-              }}
-            >
-              {store?.name}
-            </Typography>
+            <RouteLink href={storeHref} onClick={handleNameClick}>
+              <Typography
+                component="span"
+                sx={{
+                  fontSize: "16px",
+                  fontWeight: 700,
+                  color: "neutral.1050",
+                  lineHeight: 1.1,
+                  letterSpacing: "-0.48px",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  textTransform: "capitalize",
+                  minWidth: 0,
+                }}
+              >
+                {store?.name}
+              </Typography>
+            </RouteLink>
             <VerifiedStoreBadge
               verified={store?.verified_seller}
               fontSize="14px"
@@ -405,7 +412,12 @@ const SearchResultStoreCard = ({ store, items = [], showAdBadge = false }) => {
             className={`fi ${
               currentModule === ModuleTypes.SERVICE
                 ? "fi-rr-sign-posts-wrench"
-                : "fi-rr-restaurant"
+                : currentModule === ModuleTypes.PHARMACY
+                ? "fi-rr-capsules"
+                : currentModule === ModuleTypes.GROCERY ||
+                  currentModule === ModuleTypes.ECOMMERCE
+                ? "fi-tr-box-open"
+                : "fi-rr-hamburger-soda"
             }`}
             style={{
               fontSize: "16px",

@@ -6,30 +6,19 @@ import SimpleMobileHeader from "components/common/SimpleMobileHeader";
 import SEO from "../../src/components/seo";
 import CustomContainer from "../../src/components/container";
 import DeliveryManComponent from "../../src/components/deliveryman-registration/DeliveryManComponent";
-import { useDispatch, useSelector } from "react-redux";
-import { useGetConfigData } from "api-manage/hooks/useGetConfigData";
+import { useDispatch } from "react-redux";
 import { setConfigData } from "redux/slices/configData";
 import { getCommonServerSideProps } from "utils/serverSidePropsHelper";
 import { processMetadata } from "utils/fetchPageMetaData";
 
-const Index = ({ metaData }) => {
-
+const Index = ({ metaData, configData }) => {
 
   const dispatch = useDispatch();
-  const { landingPageData, configData } = useSelector(
-    (state) => state.configData
-  );
-  const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
   useEffect(() => {
-    if (!configData) {
-      configRefetch();
+    if (configData) {
+      dispatch(setConfigData(configData));
     }
-  }, [configData]);
-  useEffect(() => {
-    if (dataConfig) {
-      dispatch(setConfigData(dataConfig));
-    }
-  }, [dataConfig]);
+  }, [configData, dispatch]);
   const metadata = processMetadata(metaData, {
     title: metaData?.title || `Deliveryman Registration - ${configData?.business_name}`,
     description: metaData?.description || '',

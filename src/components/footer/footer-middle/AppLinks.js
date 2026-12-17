@@ -18,6 +18,8 @@ export const CustomButton = styled(Button)(({ theme, graybackground }) => ({
   padding: "px 16px",
   borderRadius: "5px",
   cursor: "pointer",
+  flexShrink: 0,
+  whiteSpace: "nowrap",
   backgroundColor:
     graybackground === "true"
       ? theme.palette.footer.appDownloadButtonBgGray
@@ -34,10 +36,6 @@ const AppLinks = (props) => {
   const { graybackground, landingPageData, align = "center" } = props;
   const theme = useTheme();
 
-  let language_direction;
-  if (typeof window !== "undefined") {
-    language_direction = window.localStorage.getItem("direction");
-  }
   const goToApp = (href) => {
     window.open(href);
   };
@@ -137,9 +135,9 @@ const AppLinks = (props) => {
   return (
     <Stack
       direction="row"
-      spacing={2}
-      gap={language_direction === "rtl" && "10px"}
       justifyContent={align}
+      // Wraps when the column is too narrow for both buttons side by side.
+      sx={{ flexWrap: "wrap", columnGap: "16px", rowGap: "8px" }}
     >
       {showPlayStore && googlePlay()}
       {showAppStore && appleStore()}

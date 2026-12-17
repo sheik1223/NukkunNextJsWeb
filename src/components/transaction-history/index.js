@@ -15,7 +15,7 @@ import {
   Typography,
 } from "@mui/material";
 import { Box, Stack } from "@mui/system";
-import moment from "moment";
+import dayjs from "dayjs";
 import Image from "next/image";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -230,17 +230,14 @@ const TransactionHistory = (props) => {
                               ? item?.debit
                               : item?.credit
                             : getAmountWithSign(
-                                item?.transaction_type === "point_to_wallet" ||
-                                  item?.transaction_type ===
-                                    "partial_payment" ||
-                                  item?.transaction_type === "order_place" || item?.transaction_type === "pro_subscription"
+                                Number(item?.debit) > 0
                                   ? item?.debit
                                   : item?.credit + item?.admin_bonus
                               )}
                         </Typography>
                       </CustomTableCell>
                       <CustomTableCell>
-                        {moment(item?.created_at).format("D MMMM h:mm A")}
+                        {dayjs(item?.created_at).format("D MMMM h:mm A")}
                       </CustomTableCell>
                     </TableRow>
                   );

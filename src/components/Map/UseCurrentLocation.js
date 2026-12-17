@@ -4,6 +4,7 @@ import GpsFixedIcon from "@mui/icons-material/GpsFixed";
 import { t } from "i18next";
 import AllowLocationDialog from "./AllowLocationDialog";
 import { IconButton } from "@mui/material";
+import { setZoneId } from "utils/zoneIdStorage";
 const UseCurrentLocation = ({
   isLoadingCurrentLocation,
   setLoadingCurrentLocation,
@@ -34,6 +35,7 @@ const UseCurrentLocation = ({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
+          "&:hover": { backgroundColor: "background.paper" },
         }}
         onClick={async (e) => {
           e.preventDefault();
@@ -48,7 +50,7 @@ const UseCurrentLocation = ({
             setLoadingCurrentLocation(false);
             if (!fromMapModal) {
               if (zoneId) {
-                localStorage.setItem("zoneid", zoneId);
+                setZoneId(zoneId);
                 // router.push('/home')
                 // handleClose()
               }

@@ -3,6 +3,7 @@ import { top_rated_stores } from "../../../ApiRoutes";
 import { useInfiniteQuery } from "react-query";
 import { onErrorResponse } from "../../../api-error-response/ErrorResponses";
 import { getApiCollection } from "../../../getApiContent";
+import { getModuleId } from "helper-functions/getModuleId";
 
 const getData = async (pageParams) => {
   const { offset, limit, type, pageParam } = pageParams;
@@ -15,7 +16,7 @@ const getData = async (pageParams) => {
 export default function useGetTopRatedStores({ pageParams, enabled = false }) {
   const { offset, limit, type } = pageParams;
   return useInfiniteQuery(
-    ["top rated stores", type],
+    ["top rated stores", type, getModuleId()],
     ({ pageParam = 1 }) => getData({ ...pageParams, pageParam }),
     {
       getNextPageParam: (lastPage, allPages) => {

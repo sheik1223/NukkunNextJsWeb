@@ -4,7 +4,7 @@ import { Box, Stack } from "@mui/system";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import { ModuleTypes } from "helper-functions/moduleTypes";
 import { t } from "i18next";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useSelector } from "react-redux";
 import {
   CustomBoxFullWidth,
@@ -12,6 +12,7 @@ import {
 } from "styled-components/CustomStyles.style";
 import { HomeComponentsWrapper } from "../HomePageComponents";
 import AllStores from "./AllStores";
+import useScrollableTabs from "hooks/useScrollableTabs";
 
 const menus = [
   { label: t("All"), value: "all" },
@@ -44,59 +45,76 @@ const PillTabs = ({
   const theme = useTheme();
   const currentModule = getCurrentModuleType();
   const activeMenus = ModuleWiseMenu[currentModule] ?? menus;
+
+  const { mobileTabsRef, desktopTabsRef, scrollTabIntoView, getTabsContainerProps } =
+    useScrollableTabs(activeMenus?.length);
+
+  const setTabsRef = useCallback(
+    (node) => {
+      mobileTabsRef.current = node;
+      desktopTabsRef.current = node;
+    },
+    [mobileTabsRef, desktopTabsRef],
+  );
+
+  const handleTabClick = (item, index) => {
+    setSelectedMenuIndex(index);
+    setFilteredData(item.value);
+    scrollTabIntoView(index);
+  };
+
   return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      gap="8px"
+    <Box
+      {...getTabsContainerProps(setTabsRef)}
       sx={{
-        overflowX: "auto",
+        overflowX: "scroll",
         scrollbarWidth: "none",
+        cursor: "grab",
+        userSelect: "none",
         "&::-webkit-scrollbar": { display: "none" },
-        flexWrap: { xs: "nowrap", md: "wrap" },
         width: { xs: "100%", md: "auto" },
         ml: { xs: 0, md: "auto" },
+        minWidth: 0,
       }}
     >
-      {activeMenus.map((item, index) => {
-        const isActive = selectedMenuIndex === index;
-        return (
-          <Box
-            key={index}
-            onClick={() => {
-              setSelectedMenuIndex(index);
-              setFilteredData(item.value);
-            }}
-            sx={{
-              height: 32,
-              px: "12px",
-              borderRadius: "6px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              flexShrink: 0,
-              backgroundColor: isActive
-                ? theme.palette.primary.main
-                : "transparent",
-              transition: "background-color 0.2s ease",
-            }}
-          >
-            <Typography
+      <Stack direction="row" alignItems="center" gap="8px" sx={{ width: "max-content" }}>
+        {activeMenus.map((item, index) => {
+          const isActive = selectedMenuIndex === index;
+          return (
+            <Box
+              key={index}
+              onClick={() => handleTabClick(item, index)}
               sx={{
-                fontSize: "14px",
-                fontWeight: isActive ? 600 : 400,
-                color: isActive ? "#ffffff" : "neutral.500",
-                lineHeight: 1.3,
-                whiteSpace: "nowrap",
+                height: 32,
+                px: "12px",
+                borderRadius: "6px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                flexShrink: 0,
+                backgroundColor: isActive
+                  ? theme.palette.primary.main
+                  : "transparent",
+                transition: "background-color 0.2s ease",
               }}
             >
-              {t(item.label)}
-            </Typography>
-          </Box>
-        );
-      })}
-    </Stack>
+              <Typography
+                sx={{
+                  fontSize: "14px",
+                  fontWeight: isActive ? 600 : 400,
+                  color: isActive ? "#ffffff" : "neutral.500",
+                  lineHeight: 1.3,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {t(item.label)}
+              </Typography>
+            </Box>
+          );
+        })}
+      </Stack>
+    </Box>
   );
 };
 

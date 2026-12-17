@@ -1,6 +1,6 @@
 import { Skeleton, Stack, Typography, alpha } from "@mui/material";
 import { useTheme } from "@mui/material";
-import moment from "moment";
+import dayjs from "dayjs";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -78,7 +78,7 @@ const EstimatedArrival: React.FC<EstimatedArrivalProps> = ({
               fontWeight="700"
               color={statusColor}
             >
-              {moment(deliveredAt).format("h:mm A")}
+              {dayjs(deliveredAt).format("h:mm A")}
             </Typography>
           </>
         ) : null}

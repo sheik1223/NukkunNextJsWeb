@@ -47,6 +47,13 @@ const LandingPage = ({ configData, landingPageData }) => {
   const handleClose = () => {
     setOpen(false)
   };
+  const handleLocationSaved = (address) => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("locationUpdated", { detail: address })
+      );
+    }
+  };
   const router = useRouter();
   const handleOrderNow = () => {
     if (location) {
@@ -163,6 +170,8 @@ const LandingPage = ({ configData, landingPageData }) => {
             handleClose={handleClose}
             coords={coords}
             disableAutoFocus
+            variant="pick"
+            onLocationSaved={handleLocationSaved}
           />
         )}
         <NoSsr>

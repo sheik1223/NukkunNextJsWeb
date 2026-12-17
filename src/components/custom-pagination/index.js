@@ -1,6 +1,6 @@
 import React from "react";
 import { Box } from "@mui/system";
-import { Pagination } from "@mui/lab";
+import { Pagination } from "@mui/material";
 import PropTypes from "prop-types";
 
 const CustomPagination = (props) => {

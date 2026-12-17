@@ -15,6 +15,7 @@ import {
   useTheme,
 } from "@mui/material";
 import { useGetCategories } from "api-manage/hooks/react-query/all-category/all-categorys";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -90,18 +91,6 @@ const ModuleHomeSidebarLayout = ({
   const moduleQuery = moduleQueryParam
     ? { module: moduleQueryParam }
     : undefined;
-
-  const handleCategoryNavigate = (category: any) => {
-    router.push({
-      pathname: `/home/category/${
-        category?.slug || String(category?.id ?? "")
-      }`,
-      query: {
-        id: String(category?.id ?? ""),
-        ...(moduleQueryParam ? { module: moduleQueryParam } : {}),
-      },
-    });
-  };
 
   const handleSectionChange = (section: SidebarSection) => {
     if (section.onClick) {
@@ -196,12 +185,13 @@ const ModuleHomeSidebarLayout = ({
             <List disablePadding sx={{ pb: 1 }}>
               {sections.filter(filterDiscountMenuFromSideBar).map((section) => {
                 const isActive = activeSection === section.id;
-                return (
+                const buttonContent = (
                   <ListItemButton
-                    key={section.id}
                     selected={isActive}
-                    onClick={() => handleSectionChange(section)}
                     sx={itemSx}
+                    {...(section.onClick
+                      ? { onClick: () => handleSectionChange(section) }
+                      : {})}
                   >
                     {section.icon && (
                       <Box
@@ -229,6 +219,27 @@ const ModuleHomeSidebarLayout = ({
                       }}
                     />
                   </ListItemButton>
+                );
+
+                if (section.onClick) {
+                  return (
+                    <React.Fragment key={section.id}>
+                      {buttonContent}
+                    </React.Fragment>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={section.id}
+                    href={{
+                      pathname: `/home/${section.id}`,
+                      query: moduleQuery,
+                    }}
+                    style={{ display: "contents" }}
+                  >
+                    {buttonContent}
+                  </Link>
                 );
               })}
             </List>
@@ -274,50 +285,62 @@ const ModuleHomeSidebarLayout = ({
                 String(category?.id) === activeCategoryId ||
                 hasActiveChild;
 
+              const categoryHref = {
+                pathname: `/home/category/${catParam}`,
+                query: {
+                  id: String(category?.id ?? ""),
+                  ...(moduleQueryParam ? { module: moduleQueryParam } : {}),
+                },
+              };
+
               return (
                 <Box key={category?.id}>
-                  <ListItemButton
-                    onClick={() => handleCategoryNavigate(category)}
-                    sx={{ ...itemSx, pr: "8px" }}
+                  <Link
+                    href={categoryHref}
+                    style={{ display: "contents" }}
                   >
-                    <ListItemText
-                      primary={category?.name}
-                      primaryTypographyProps={{
-                        sx: {
-                          fontSize: "16px",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          // Bold when this category or one of its children is active
-                          fontWeight: isParentActive ? 700 : 400,
-                          color: "neutral.1050",
-                          letterSpacing: "-0.48px",
-                          lineHeight: 1.1,
-                          textTransform: "capitalize",
-                        },
-                      }}
-                    />
-                    {hasChildren &&
-                      (isExpanded ? (
-                        <KeyboardArrowUpIcon
-                          fontSize="small"
-                          sx={{ color: "text.secondary", flexShrink: 0 }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggle(category?.id);
-                          }}
-                        />
-                      ) : (
-                        <KeyboardArrowDownIcon
-                          fontSize="small"
-                          sx={{ color: "text.secondary", flexShrink: 0 }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggle(category?.id);
-                          }}
-                        />
-                      ))}
-                  </ListItemButton>
+                    <ListItemButton sx={{ ...itemSx, pr: "8px" }}>
+                      <ListItemText
+                        primary={category?.name}
+                        primaryTypographyProps={{
+                          sx: {
+                            fontSize: "16px",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            // Bold when this category or one of its children is active
+                            fontWeight: isParentActive ? 700 : 400,
+                            color: "neutral.1050",
+                            letterSpacing: "-0.48px",
+                            lineHeight: 1.1,
+                            textTransform: "capitalize",
+                          },
+                        }}
+                      />
+                      {hasChildren &&
+                        (isExpanded ? (
+                          <KeyboardArrowUpIcon
+                            fontSize="small"
+                            sx={{ color: "text.secondary", flexShrink: 0 }}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleToggle(category?.id);
+                            }}
+                          />
+                        ) : (
+                          <KeyboardArrowDownIcon
+                            fontSize="small"
+                            sx={{ color: "text.secondary", flexShrink: 0 }}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleToggle(category?.id);
+                            }}
+                          />
+                        ))}
+                    </ListItemButton>
+                  </Link>
 
                   {hasChildren && (
                     <Collapse in={isExpanded} timeout="auto" unmountOnExit>
@@ -327,59 +350,72 @@ const ModuleHomeSidebarLayout = ({
                           const isChildActive =
                             activeCategoryId === childParam ||
                             String(child?.id) === activeCategoryId;
+                          const childHref = {
+                            pathname: `/home/category/${childParam}`,
+                            query: {
+                              id: String(child?.id ?? ""),
+                              ...(moduleQueryParam
+                                ? { module: moduleQueryParam }
+                                : {}),
+                            },
+                          };
                           return (
-                            <ListItemButton
+                            <Link
                               key={child?.id}
-                              onClick={() => handleCategoryNavigate(child)}
-                              sx={{
-                                ...itemSx,
-                                // Active sub-category gets secondary bg
-                                ...(isChildActive && {
-                                  backgroundColor: (t: any) =>
-                                    t.palette.background.secondary,
-                                  "&:hover": {
+                              href={childHref}
+                              style={{ display: "contents" }}
+                            >
+                              <ListItemButton
+                                sx={{
+                                  ...itemSx,
+                                  // Active sub-category gets secondary bg
+                                  ...(isChildActive && {
                                     backgroundColor: (t: any) =>
                                       t.palette.background.secondary,
-                                  },
-                                }),
-                              }}
-                            >
-                              <Box
-                                sx={{
-                                  mr: 1,
-                                  display: "flex",
-                                  alignItems: "center",
-                                  flexShrink: 0,
-                                  color: "text.secondary",
+                                    "&:hover": {
+                                      backgroundColor: (t: any) =>
+                                        t.palette.background.secondary,
+                                    },
+                                  }),
                                 }}
                               >
-                                <i
-                                  className="fi fi-sr-arrow-turn-down-right"
-                                  style={{
-                                    fontSize: "16px",
-                                    lineHeight: 1,
+                                <Box
+                                  sx={{
+                                    mr: 1,
                                     display: "flex",
-                                    fontWeight: 500,
+                                    alignItems: "center",
+                                    flexShrink: 0,
+                                    color: "text.secondary",
                                   }}
-                                ></i>
-                              </Box>
-                              <ListItemText
-                                primary={child?.name}
-                                primaryTypographyProps={{
-                                  sx: {
-                                    fontSize: "16px",
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                    whiteSpace: "nowrap",
-                                    fontWeight: 400,
-                                    color: "neutral.1050",
-                                    letterSpacing: "-0.48px",
-                                    lineHeight: 1.1,
-                                    textTransform: "capitalize",
-                                  },
-                                }}
-                              />
-                            </ListItemButton>
+                                >
+                                  <i
+                                    className="fi fi-sr-arrow-turn-down-right"
+                                    style={{
+                                      fontSize: "16px",
+                                      lineHeight: 1,
+                                      display: "flex",
+                                      fontWeight: 500,
+                                    }}
+                                  ></i>
+                                </Box>
+                                <ListItemText
+                                  primary={child?.name}
+                                  primaryTypographyProps={{
+                                    sx: {
+                                      fontSize: "16px",
+                                      overflow: "hidden",
+                                      textOverflow: "ellipsis",
+                                      whiteSpace: "nowrap",
+                                      fontWeight: 400,
+                                      color: "neutral.1050",
+                                      letterSpacing: "-0.48px",
+                                      lineHeight: 1.1,
+                                      textTransform: "capitalize",
+                                    },
+                                  }}
+                                />
+                              </ListItemButton>
+                            </Link>
                           );
                         })}
                       </List>

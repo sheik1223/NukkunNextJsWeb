@@ -3,6 +3,9 @@ import { getApiList } from "api-manage/getApiContent";
 import Document, { Head, Html, Main, NextScript } from "next/document";
 import createEmotionServer from "@emotion/server/create-instance";
 import createEmotionCache from "../src/utils/create-emotion-cache";
+import fetchWithTimeoutRetry from "../src/utils/fetchWithTimeoutRetry";
+import { appendServerTiming } from "../src/utils/serverTiming";
+import { getOrCreateServerSessionUuid } from "helper-functions/sessionUuid";
 
 class CustomDocument extends Document {
   render() {
@@ -11,6 +14,14 @@ class CustomDocument extends Document {
     return (
       <Html lang="en">
         <Head>
+          <link rel="manifest" href="/manifest.json" />
+          <link rel="apple-touch-icon" href="/icon-192.png" />
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+          <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&family=Rubik:wght@300;400;500;600;700&display=swap"
+          />
           <script
             dangerouslySetInnerHTML={{
               __html: `
@@ -44,16 +55,6 @@ class CustomDocument extends Document {
               `,
             }}
           />
-          {/* Fonts */}
-          <link rel="manifest" href="/manifest.json" />
-          <link rel="apple-touch-icon" href="/icon-192.png" />
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-          <link
-            href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Rubik:wght@300;400;500;600;700&display=swap"
-            rel="stylesheet"
-          />
-
           {/* Social login scripts */}
           <script
             type="application/javascript"
@@ -205,6 +206,8 @@ let cachedAnalyticsConfig = null;
 let cachedAnalyticsAt = 0;
 
 CustomDocument.getInitialProps = async (ctx) => {
+  const documentStartedAt = performance.now();
+  const uuid = getOrCreateServerSessionUuid(ctx.req, ctx.res);
   const originalRenderPage = ctx.renderPage;
   const cache = createEmotionCache();
   const { extractCriticalToChunks } = createEmotionServer(cache);
@@ -240,13 +243,18 @@ CustomDocument.getInitialProps = async (ctx) => {
       const baseUrl =
         (process.env.NEXT_PUBLIC_BASE_URL || "").replace(/\/+$/, "") ||
         "https://yourdomain.com";
-      const res = await fetch(`${baseUrl}/api/v1/config/get-analytic-scripts`, {
+      const analyticsStartedAt = performance.now();
+      const res = await fetchWithTimeoutRetry(`${baseUrl}/api/v1/config/get-analytic-scripts`, {
+        timeoutMs: 1500,
+        retries: 0,
         headers: {
           "X-software-id": 33571750,
           "X-server": "server",
           origin: process.env.NEXT_CLIENT_HOST_URL || "http://localhost:3000",
+          uuid,
         },
       });
+      if (!res.ok) throw new Error(`Analytics config failed with status ${res.status}`);
       // v4.2 wraps the script list in the standard envelope, so a raw
       // Array.isArray() check silently skipped every analytics tag.
       const data = getApiList(await res.json());
@@ -258,10 +266,14 @@ CustomDocument.getInitialProps = async (ctx) => {
       }
       cachedAnalyticsConfig = analyticsConfig;
       cachedAnalyticsAt = Date.now();
+      appendServerTiming(ctx.res, "analytics", performance.now() - analyticsStartedAt);
     } catch (err) {
       console.error("Error fetching analytics config:", err);
+      analyticsConfig = cachedAnalyticsConfig || {};
     }
   }
+
+  appendServerTiming(ctx.res, "document", performance.now() - documentStartedAt);
 
   return {
     ...initialProps,

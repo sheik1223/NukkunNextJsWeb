@@ -13,7 +13,10 @@ import {
 } from "@mui/material";
 import { Stack } from "@mui/system";
 import TrackOrderMap from "components/track-order/TrackOrderMap";
-import moment from "moment";
+import dayjs from "dayjs";
+import advancedFormat from "dayjs/plugin/advancedFormat";
+
+dayjs.extend(advancedFormat);
 import { useEffect, useState } from "react";
 import { useGeolocated } from "react-geolocated";
 import { useTranslation } from "react-i18next";
@@ -283,7 +286,7 @@ const TrackOrder = ({
                   {t(labels?.label)}
                   {labels?.time && (
                     <Typography mt="10px" variant="body2" textAlign="center">
-                      {moment(labels?.time).format("ddd, Do MMM")}
+                      {dayjs(labels?.time).format("ddd, Do MMM")}
                     </Typography>
                   )}
                 </Stack>
@@ -316,7 +319,7 @@ const TrackOrder = ({
               </StepLabel>
               {labels?.time && (
                 <Typography mt="10px" variant="body2" textAlign="center">
-                  {moment(labels?.time).format("ddd, Do MMM")}
+                  {dayjs(labels?.time).format("ddd, Do MMM")}
                 </Typography>
               )}
             </Step>

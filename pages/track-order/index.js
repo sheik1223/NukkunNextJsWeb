@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useEffect } from "react";
+import { useDispatch } from "react-redux";
+import { setConfigData } from "redux/slices/configData";
 import TrackOrderInput from "../../src/components/track-order/TrackOrderInput";
 import CssBaseline from "@mui/material/CssBaseline";
 import SEO from "../../src/components/seo";
@@ -8,6 +10,13 @@ import CustomContainer from "../../src/components/container";
 import SimpleMobileHeader from "components/common/SimpleMobileHeader";
 
 const TrackOrder = ({ configData }) => {
+  const dispatch = useDispatch();
+  useEffect(() => {
+    if (configData) {
+      dispatch(setConfigData(configData));
+    }
+  }, [configData, dispatch]);
+
   return (
     <div>
       <CssBaseline />

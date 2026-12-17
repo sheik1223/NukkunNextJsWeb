@@ -17,9 +17,11 @@ import routePNG from "./assets/route.png";
 import { CustomAvatar } from "../chat/Message.style";
 import CustomRatings from "../search/CustomRatings";
 import { handleDistance } from "../../utils/CustomFunctions";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 
 const DeliverymanInfo = (props) => {
   const { data, configData, t } = props;
+  const isLoggedIn = useIsLoggedIn();
   const productImage = configData?.base_urls?.delivery_man_image_url;
   const origin = {
     latitude: data?.delivery_man?.lat,
@@ -104,7 +106,7 @@ const DeliverymanInfo = (props) => {
             />
           </Stack>
         </Stack>
-        {data?.order_status !== "delivered" && (
+        {data?.order_status !== "delivered" && isLoggedIn && (
           <Stack direction="row" spacing={2}>
             <Stack sx={{ cursor: "pointer" }}>
               <Link

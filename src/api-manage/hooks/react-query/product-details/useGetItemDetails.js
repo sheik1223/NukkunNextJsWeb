@@ -16,7 +16,7 @@ export const getData = async (params) => {
   return getApiContent(data)
 }
 
-export const useGetItemDetails = (params, itemSuccess,productUpdate) => {
+export const useGetItemDetails = (params, itemSuccess, productUpdate, options = {}) => {
   // Create a query key that includes the relevant parameters
   const queryKey = ['item-Details', params.id, params.campaign]
 
@@ -31,5 +31,6 @@ export const useGetItemDetails = (params, itemSuccess,productUpdate) => {
     // refetchOnMount: false,
     // refetchOnWindowFocus: false,
     // refetchOnReconnect: false,
+    ...options,
   })
 }

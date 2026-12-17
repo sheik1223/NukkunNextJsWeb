@@ -32,9 +32,13 @@ const ECOMMERCE_SECTIONS: SectionEntry[] = [
   { id: "verified-seller", defaultLabel: "Verified Seller", sidebarLabel: "Verified Seller" },
 ];
 
-// Service module uses "Available Now" instead of "Offers"
+// Service module uses "Available Now" instead of "Offers" on desktop, but the
+// mobile bottom nav's "Offers" tab is shared across every module - "offers"
+// stays a valid URL here too (serving the same Available Now content), just
+// hidden from the desktop sidebar.
 const SERVICE_SECTIONS: SectionEntry[] = [
   { id: "discounted", defaultLabel: "Discounted Items", hiddenFromSidebar: true },
+  { id: "offers", defaultLabel: "Available Now", hiddenFromSidebar: true },
   { id: "available-now", defaultLabel: "Available Now", sidebarLabel: "Available Now" },
   { id: "free-delivery", defaultLabel: "Free Delivery", sidebarLabel: "Free Delivery" },
   { id: "top-rated", defaultLabel: "Top Rated", sidebarLabel: "Top Rated" },

@@ -206,6 +206,7 @@ const ReceiverInfoFrom = ({
           toparcel="1"
           handleLocation={handleLocation}
           fromReceiver="1"
+          variant="pick"
         />
       )}
     </CustomStackFullWidth>

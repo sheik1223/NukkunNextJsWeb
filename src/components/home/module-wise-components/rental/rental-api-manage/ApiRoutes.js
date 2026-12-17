@@ -16,6 +16,8 @@ export const update_location = "api/v1/rental/user/cart/update-user-data";
 export const trip_details = "api/v1/rental/user/trip/get-trip-details";
 export const trip_list = "api/v1/rental/user/trip/get-trip-list";
 export const trip_cancel_booking = "api/v1/rental/user/trip/cancel-trip";
+export const rental_cancellation_reasons =
+  "/api/v1/rental/customer/trip/cancellation-reasons";
 export const trip_booking = "/api/v1/rental/user/trip/trip-booking";
 export const rental_apply_coupon = "/api/v1/rental/coupon/apply";
 export const wishlist_api = "/api/v1/rental/user/wish-list";
@@ -24,9 +26,11 @@ export const delete_wishlist_api = "/api/v1/rental/user/wish-list/remove";
 export const remove_multiple_cart =
   "api/v1/rental/user/cart/remove-multiple-cart";
 export const make_payment = "api/v1/rental/user/trip/payment";
+export const rental_deposit_claim = "/api/v1/rental/user/trip/deposit-claim";
 
 export const submit_rental_review_api = "api/v1/rental/user/review/add";
 export const get_store_reviews = "/api/v1/rental/provider/get-provider-reviews";
 export const provider_banner = "api/v1/rental/banners";
 export const rental_get_tax = "/api/v1/rental/user/trip/get-tax";
 export const verified_providers = "/api/v1/stores/verified";
+export const rental_user_documents = "/api/v1/rental/user/documents";

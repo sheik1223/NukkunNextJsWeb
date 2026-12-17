@@ -91,6 +91,7 @@ const warning = {
   lighter: "#fffbeb",
   dark: "#FE961C",
   secondary: "#bf6a02",
+  tagBg: "#fff1c2", // background-warning-secondary (status tags)
   contrastText: "#FFFFFF",
   new: "#FFC817",
 };
@@ -104,6 +105,8 @@ const error = {
   // Figma danger tokens
   danger: "#ec221f", // background-danger-default (discount badge)
   dangerLight: "#fdd3d0", // background-danger-secondary (free delivery badge)
+  dangerBorder: "#fcb3ad", // border-danger-tertiary (deduct reason box)
+  dangerTertiary: "#fee9e7", // background-danger-tertiary (denied/cancel note banners)
   dangerText: "#c00f0c", // text-danger-secondary
   red: "#f44336", // standard red (heart, trash icons)
 };
@@ -138,9 +141,13 @@ const customColor = {
   vegGreen: "#4caf50", // veg indicator green
   vegIcon: "#71B63A", // veg SVG icon fill
   textNeutral: "#303030", // Figma text-neutral-default (item name)
+  textSecondary: "#757575", // Figma text-default-secondary (hints, captions)
   newBadge: "#e8b931", // "New" store badge bg (Figma warning)
   ratingCount: "#949494", // rating review count color (Figma text-neutral-tertiary)
   deliveryText: "#5a5a5a", // delivery info text (Figma text-neutral-secondary)
+  iconButtonBg: "#F5F5F5", // small round icon button bg (e.g. description expand toggle)
+  textDefaultSecondary: "#757575",
+  ratingStar: "#E5A000", // rating star icon (Figma icon-warning)
   tagBg: "#e0e0e0", // "+N" overflow badge, dividers (Figma background-default-tertiary)
   statusPendingBg: "#DBE9FF",
   statusPendingText: "#224A8A",
@@ -149,6 +156,12 @@ const customColor = {
   statusCancelledBg: "#FDF0DC",
   statusCancelledText: "#B5680A",
   proBannerBlueBg: "#3979E0",
+  sliderDot: "#A3A3A3",
+  radioSelected: "#14AE5C", // radio selected ring/dot (Figma icon-brand)
+  featureSeparator: "#CDCDCD", // small dot between inline item features, e.g. "500mg • Tablet"
+  mapPin: "#E54362", // location picker pin
+  mapSearchBg: "#FAFAFA", // search field floating on a map
+  mapSearchPlaceholder: "#999999", // placeholder of the map search field
 };
 const whiteContainer = {
   main: "#ffffff",

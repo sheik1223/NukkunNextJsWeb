@@ -20,7 +20,10 @@ import { MainLayoutRoot } from "./LandingLayout";
 import SearchProductModal from "../home/search/SearchProductModal";
 // import { MainLayoutRoot } from "./LandingLayout";
 import FloatingCartButton from "../header/new-navbar/FloatingCartButton";
+import MobileFloatingCartButton from "../common/MobileFloatingCartButton";
 import HappyHourBanner from "../happy-hour/HappyHourBanner";
+import { shouldShowBottomNav } from "../../helper-functions/shouldShowBottomNav";
+import { MOBILE_NAV_QUERY } from "utils/navBreakpoint";
 
 const HAPPY_HOUR_FLOATING_ROUTES = new Set(["/home"]);
 const HAPPY_HOUR_BANNER_BOTTOM = 65;
@@ -81,6 +84,7 @@ const FULL_BLEED_MOBILE_ROUTES = new Set([
 // never changes layout, so the content offset must not react to it either.
 const getMobileMarginTop = ({ pathname, currentModuleType }) => {
   if (FULL_BLEED_MOBILE_ROUTES.has(pathname)) return "0px";
+  if (pathname === "/interest") return "3.2rem";
   // BOGO list & details render only the compact address + cart header on
   // mobile (no module tabs, search bar or section chips), so they need a much
   // smaller offset than the home header's default 11.9rem — otherwise a large
@@ -100,9 +104,8 @@ const MainLayout = ({ children, configData, onHappyHourActiveChange }) => {
   const [rerenderUi, setRerenderUi] = useState(false);
   const { data, refetch } = useGetModule();
   const theme = useTheme();
-  const isSmall = useMediaQuery("(max-width:1180px)");
+  const isSmall = useMediaQuery(MOBILE_NAV_QUERY);
   const router = useRouter();
-  const { page } = router.query;
   const dispatch = useDispatch();
   const [happyHourActive, setHappyHourActive] = useState(false);
   const isHappyHourRoute = HAPPY_HOUR_FLOATING_ROUTES.has(router.pathname);
@@ -120,14 +123,16 @@ const MainLayout = ({ children, configData, onHappyHourActiveChange }) => {
     // stays hidden (`renderModuleBar` bails on `!modules?.length`) unless we
     // explicitly refetch here too, not just on /home.
     if (
-      router.pathname === "/home" ||
-      router.pathname.startsWith("/home/") ||
-      router.pathname === "/bogo-list" ||
-      router.pathname === "/bogo-list/[id]" ||
-      router.pathname === "/search"
+      !data?.length &&
+      (router.pathname === "/home" ||
+        router.pathname.startsWith("/home/") ||
+        router.pathname === "/bogo-list" ||
+        router.pathname === "/bogo-list/[id]" ||
+        router.pathname === "/search")
     ) {
       refetch();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -170,11 +175,15 @@ const MainLayout = ({ children, configData, onHappyHourActiveChange }) => {
   );
   const queryModuleType =
     typeof router.query.module === "string" ? router.query.module : null;
-  const currentModuleType =
-    selectedModule?.module_type ??
-    getCurrentModuleType() ??
-    queryModuleType ??
-    null;
+  // The module type lives in localStorage, which the server can't read. React
+  // keeps the server-rendered class on hydration, so on a hard reload the
+  // offset would stay at the server's default (a large gap above rental/ride
+  // homes) — resolve it only after mount so the change is actually applied.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const currentModuleType = mounted
+    ? selectedModule?.module_type ?? getCurrentModuleType() ?? queryModuleType ?? null
+    : null;
   // ── Cross-tab module sync ──
   // The active module is shared across the whole browser (localStorage "module").
   // When another tab switches modules the `storage` event fires here, so this tab
@@ -217,6 +226,11 @@ const MainLayout = ({ children, configData, onHappyHourActiveChange }) => {
     router.pathname?.startsWith("/home/") ||
     router.pathname?.startsWith("/search");
 
+  const isOrdersList =
+    router.pathname === "/profile" &&
+    router.query.page === "my-orders" &&
+    !router.query.orderId;
+
   return (
     <MainLayoutRoot justifyContent="space-between" key={rerenderUi}>
       <header>
@@ -249,7 +263,12 @@ const MainLayout = ({ children, configData, onHappyHourActiveChange }) => {
         {/* Reserve viewport height while content is still fetching so the
             footer stays below the fold on mobile reload instead of flashing up
             into an empty (auto-height) content area. */}
-        <CustomStackFullWidth sx={{ minHeight: { xs: "70dvh", md: "70vh" } }}>
+        <CustomStackFullWidth
+          sx={{
+            // A short orders list shows no blank gap above the footer.
+            minHeight: { xs: isOrdersList ? 0 : "70dvh", md: "70vh" },
+          }}
+        >
           {children}
         </CustomStackFullWidth>
       </CustomStackFullWidth>
@@ -274,14 +293,10 @@ const MainLayout = ({ children, configData, onHappyHourActiveChange }) => {
           />
         </Box>
       )}
-      {isSmall &&
-        page !== "parcel" &&
-        router.pathname !== "/store/[id]" &&
-        router.pathname !== "/product/[id]" &&
-        router.pathname !== "/service/provider/[id]" &&
-        router.pathname !== "/service/service-details/[id]" && <BottomNav />}
+      {isSmall && shouldShowBottomNav(router) && <BottomNav />}
       <SearchProductModal />
       <FloatingCartButton />
+      <MobileFloatingCartButton />
     </MainLayoutRoot>
   );
 };

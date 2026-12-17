@@ -27,7 +27,8 @@ import {
   getProductRedirectURL,
   handleProductRedirect,
 } from "helper-functions/handleProductRedirect";
-import { handleStoreRedirect } from "helper-functions/handleStoreRedirect";
+import { handleStoreRedirect, getSafeIdentifier } from "helper-functions/handleStoreRedirect";
+import { getCategoryUrlParam } from "helper-functions/getCategoryUrlParam";
 import { ModuleTypes } from "helper-functions/moduleTypes";
 import { getModuleIdentifier, saveModuleParam } from "utils/moduleParamManager";
 import CustomModal from "components/modal";
@@ -55,6 +56,7 @@ import {
   type ChatProduct,
   type ChatStore,
 } from "./types";
+import { scrollPageToTop } from "hooks/useScrollDirection";
 
 const FoodDetailModal = dynamic(
   () => import("components/food-details/foodDetail-modal/FoodDetailModal")
@@ -374,13 +376,18 @@ const ChatBotPopover = ({ open, onClose }: ChatBotPopoverProps) => {
         // No in-page quick-view exists for stores — always a full
         // navigation, so an explicit module override on the URL is enough.
         if (isCrossModule) {
+          const identifier = getSafeIdentifier(store);
+          if (!identifier) {
+            onClose();
+            return;
+          }
           const moduleParam = getModuleIdentifier(moduleItem);
           const basePath =
             itemModuleType === ModuleTypes.RENTAL
-              ? `/rental/provider/${store?.id}`
+              ? `/rental/provider/${identifier}`
               : itemModuleType === ModuleTypes.SERVICE
-              ? `/service/provider/${store?.id}`
-              : `/store/${store?.id}`;
+              ? `/service/provider/${identifier}`
+              : `/store/${identifier}`;
           router.push({ pathname: basePath, query: { module: moduleParam } });
         } else {
           handleStoreRedirect(store, router);
@@ -426,7 +433,7 @@ const ChatBotPopover = ({ open, onClose }: ChatBotPopoverProps) => {
               pathname: `/service/service-details/${product?.id}`,
               query: moduleParam ? { module: moduleParam } : router.query,
             })
-            .then(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+            .then(() => scrollPageToTop());
           onClose();
           return;
         }
@@ -441,7 +448,7 @@ const ChatBotPopover = ({ open, onClose }: ChatBotPopoverProps) => {
                   getModuleIdentifier(moduleItem)
                 )
               )
-              .then(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+              .then(() => scrollPageToTop());
           } else {
             handleProductRedirect(product, router);
           }
@@ -482,13 +489,18 @@ const ChatBotPopover = ({ open, onClose }: ChatBotPopoverProps) => {
         !!itemModuleType && itemModuleType !== activeModuleType;
 
       const openCategory = () => {
+        const param = getCategoryUrlParam(category?.slug, category?.id);
+        if (!param) {
+          onClose();
+          return;
+        }
         const moduleValue = isCrossModule
           ? getModuleIdentifier(moduleItem)
           : router?.query?.module ||
             router?.query?.module_id ||
             getCurrentModuleId();
         router.push({
-          pathname: `/home/category/${category?.slug || category?.id}`,
+          pathname: `/home/category/${param}`,
           query: {
             id: category?.id,
             ...(moduleValue ? { module: String(moduleValue) } : {}),
@@ -569,13 +581,18 @@ const ChatBotPopover = ({ open, onClose }: ChatBotPopoverProps) => {
 
       const openStore = () => {
         if (isCrossModule) {
+          const identifier = getSafeIdentifier(store);
+          if (!identifier) {
+            onClose();
+            return;
+          }
           const moduleParam = getModuleIdentifier(moduleItem);
           const basePath =
             itemModuleType === ModuleTypes.RENTAL
-              ? `/rental/provider/${store.id}`
+              ? `/rental/provider/${identifier}`
               : itemModuleType === ModuleTypes.SERVICE
-              ? `/service/provider/${store.id}`
-              : `/store/${store.id}`;
+              ? `/service/provider/${identifier}`
+              : `/store/${identifier}`;
           router.push({ pathname: basePath, query: { module: moduleParam } });
         } else {
           handleStoreRedirect(store, router);

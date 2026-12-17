@@ -40,6 +40,7 @@ import CartClearModal from "components/product-details/product-details-section/C
 import useAddCartItem from "api-manage/hooks/react-query/add-cart/useAddCartItem";
 import { Router, useRouter } from "next/router";
 import { useGetProviderDetails } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/provider/useGetProviderDetails";
+import { providerAllowsSchedule } from "components/home/module-wise-components/rental/components/utils/providerSchedule";
 const CarBookingModal = dynamic(() =>
   import(
     "components/home/module-wise-components/rental/components/global/CarBookingModal"
@@ -66,7 +67,7 @@ const RentalWishListCard = ({ item }) => {
   const { rentalSearch } = useSelector((state) => state?.rentalSearch);
   const { mutate: addToMutate, isLoading } = useAddCartItem();
   const { data: providerDetails } = useGetProviderDetails(item?.provider?.id);
-  const scheduleOrderEnabled = providerDetails?.schedule_order !== false;
+  const scheduleOrderEnabled = providerAllowsSchedule(providerDetails);
   const handleCloseCart = () => {
     dispatch({ type: ACTION.setOpenModal, payload: false });
   };
@@ -138,17 +139,6 @@ const RentalWishListCard = ({ item }) => {
   }, [item]);
   const handleSuccess = (res) => {
     if (res) {
-      let product = {};
-      res?.forEach((item) => {
-        product = {
-          ...item?.item,
-          cartItemId: item?.id,
-          quantity: item?.quantity,
-          totalPrice: item?.price,
-          selectedOption: [],
-        };
-      });
-      reduxDispatch(setCart(product));
       toast.success(t("Item added to cart"));
       dispatch({ type: ACTION.setClearCartModal, payload: false });
     }

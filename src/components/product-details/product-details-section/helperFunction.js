@@ -11,45 +11,62 @@ export const handleInitialTotalPriceVarPriceQuantitySet = (
   modalData
 ) => {
   if (productDetailsData) {
+    const storeIdToMatch = productDetailsData?.store_id;
+    const findCartMatch = (selectedOption) =>
+      cartList?.find(
+        (item) =>
+          String(item?.id) === String(productDetailsData?.id) &&
+          (storeIdToMatch == null ||
+            String(item?.store_id) === String(storeIdToMatch)) &&
+          (selectedOption?.length > 0
+            ? JSON.stringify(item?.selectedOption?.[0]) ===
+              JSON.stringify(selectedOption[0])
+            : true)
+      );
+
     if (productDetailsData?.selectedOption?.length > 0) {
+      const cartMatch = findCartMatch(productDetailsData.selectedOption);
       dispatch({
         type: ACTION.setModalData,
         payload: {
           ...productDetailsData,
-          quantity: productDetailsData?.quantity
-            ? productDetailsData?.quantity
-            : 1,
-          totalPrice: productDetailsData?.totalPrice
-            ? productDetailsData?.totalPrice
-            : productDetailsData?.selectedOption[0]?.price,
+          quantity:
+            productDetailsData?.quantity ?? cartMatch?.quantity ?? 1,
+          totalPrice:
+            productDetailsData?.totalPrice ??
+            cartMatch?.totalPrice ??
+            productDetailsData?.selectedOption[0]?.price,
         },
       });
     } else {
       if (productDetailsData?.variations?.length > 0) {
+        const selectedOption = [productDetailsData.variations[0]];
+        const cartMatch = findCartMatch(selectedOption);
         dispatch({
           type: ACTION.setModalData,
           payload: {
             ...productDetailsData,
-            selectedOption: [productDetailsData.variations[0]],
-            quantity: productDetailsData?.quantity
-              ? productDetailsData?.quantity
-              : 1,
-            totalPrice: productDetailsData?.totalPrice
-              ? productDetailsData?.totalPrice
-              : productDetailsData?.variations?.[0]?.price,
+            selectedOption,
+            quantity:
+              productDetailsData?.quantity ?? cartMatch?.quantity ?? 1,
+            totalPrice:
+              productDetailsData?.totalPrice ??
+              cartMatch?.totalPrice ??
+              selectedOption?.[0]?.price,
           },
         });
       } else {
+        const cartMatch = findCartMatch(null);
         dispatch({
           type: ACTION.setModalData,
           payload: {
             ...productDetailsData,
-            quantity: productDetailsData?.quantity
-              ? productDetailsData?.quantity
-              : 1,
-            totalPrice: productDetailsData?.totalPrice
-              ? productDetailsData?.totalPrice
-              : productDetailsData?.price,
+            quantity:
+              productDetailsData?.quantity ?? cartMatch?.quantity ?? 1,
+            totalPrice:
+              productDetailsData?.totalPrice ??
+              cartMatch?.totalPrice ??
+              productDetailsData?.price,
             selectedOption: [],
           },
         });
@@ -183,6 +200,17 @@ export const isVariationAvailable = (productDetailsData) => {
   } else {
     return true;
   }
+};
+
+export const isItemInStock = (productDetailsData) =>
+  productDetailsData?.stock > 0 && isVariationAvailable(productDetailsData);
+
+export const isAllVariationsOutOfStock = (productDetailsData) => {
+  const variations = productDetailsData?.variations;
+  if (Array.isArray(variations) && variations.length > 0) {
+    return variations.every((variation) => Number(variation?.stock) === 0);
+  }
+  return !isItemInStock(productDetailsData);
 };
 
 export const getAvailableStock = (productDetailsData) => {

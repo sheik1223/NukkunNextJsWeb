@@ -52,6 +52,7 @@ const SearchMenu = (props) => {
 	const [showView, setShowView] = useState(true);
 	const [isSticky, setIsSticky] = useState(false);
 	const stickyRef = useRef(null);
+	const scrollTimeoutRef = useRef(null);
 	const theme = useTheme();
 	const isSmallSize = useMediaQuery(theme.breakpoints.down("sm"));
 	useEffect(() => {
@@ -71,11 +72,22 @@ const SearchMenu = (props) => {
 			}
 		};
 
-		window.addEventListener('scroll', handleScroll);
+		const throttledScroll = () => {
+			if (scrollTimeoutRef.current) return;
+			scrollTimeoutRef.current = setTimeout(() => {
+				handleScroll();
+				scrollTimeoutRef.current = null;
+			}, 16); // ~60fps
+		};
+
+		window.addEventListener('scroll', throttledScroll, { passive: true });
 		handleScroll(); // Check initial state
 
 		return () => {
-			window.removeEventListener('scroll', handleScroll);
+			window.removeEventListener('scroll', throttledScroll);
+			if (scrollTimeoutRef.current) {
+				clearTimeout(scrollTimeoutRef.current);
+			}
 		};
 	}, []);
 	const found = t("Found");

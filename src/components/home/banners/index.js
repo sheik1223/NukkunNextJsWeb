@@ -23,6 +23,7 @@ import {
   handleProductRedirect,
   handleServiceRedirect,
 } from "helper-functions/handleProductRedirect";
+import { scrollPageToTop } from "hooks/useScrollDirection";
 
 // Service module banners come in 3 flavors:
 // - "default"    → admin sets a custom URL directly on the banner (banner.link)
@@ -56,6 +57,9 @@ export const BannersWrapper = styled(Box)(({ theme }) => ({
     width: "100% !important",
     height: "100% !important",
     objectFit: "fill !important",
+  },
+  "&.banner-no-image img": {
+    objectFit: "cover !important",
   },
 
   "&:hover": {
@@ -137,7 +141,7 @@ const Banners = ({ feature }) => {
         .then(() => {
           // Add slight delay to ensure new page is mounted
           setTimeout(() => {
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            scrollPageToTop();
           }, 100); // delay helps after DOM updates
         });
       return;
@@ -245,7 +249,6 @@ const Banners = ({ feature }) => {
             opacity: 1,
             transform: "scale(1.1)",
           },
-          marginInlineStart: { xs: 0, sm: "-8px" },
         }}
       >
         {!isFetched ? (
@@ -274,6 +277,7 @@ const Banners = ({ feature }) => {
                         ? undefined
                         : () => handleBannerClick(item)
                     }
+                    className={!item?.image_full_url ? "banner-no-image" : undefined}
                     sx={{
                       cursor:
                         item?.type === "default" && item?.link === null
@@ -286,7 +290,7 @@ const Banners = ({ feature }) => {
                       alt={item?.title}
                       fill
                       sizes="(max-width: 600px) 100vw, 300px"
-                      objectFit="fill"
+                      objectFit={item?.image_full_url ? "fill" : "cover"}
                       borderRadius="16px"
                     />
                   </BannersWrapper>

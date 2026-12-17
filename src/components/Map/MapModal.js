@@ -1,11 +1,19 @@
 import React, { memo, useEffect, useState } from "react";
+import { notifyLocationChanged } from "utils/locationChange";
+import { setZoneId as persistZoneId } from "../../utils/zoneIdStorage";
 import {
   Autocomplete,
   Backdrop,
+  Box,
   Button,
+  CircularProgress,
+  Drawer,
   IconButton,
+  InputAdornment,
   Modal,
   Skeleton,
+  Stack,
+  TextField,
   Typography,
   useMediaQuery,
   useTheme,
@@ -36,10 +44,7 @@ import toast from "react-hot-toast";
 import "simplebar-react/dist/simplebar.min.css";
 import SimpleBar from "simplebar-react";
 
-import { useRouter } from "next/router";
-import { ModuleSelection } from "../landing-page/hero-section/module-selection";
 import { useGeolocated } from "react-geolocated";
-import { module_select_success } from "src/utils/toasterMessages";
 import { FacebookCircularProgress } from "../loading-spinners/FacebookLoading";
 import { setWishList } from "src/redux/slices/wishList";
 import { useWishListGet } from "src/api-manage/hooks/react-query/wish-list/useWishListGet";
@@ -47,6 +52,9 @@ import { getToken } from "src/helper-functions/getToken";
 import ModalExtendShrink from "./ModalExtendShrink";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import { useGetWishList } from "api-manage/hooks/react-query/rental-wishlist/useGetWishlist";
+import { useRouter } from "next/router";
+import { ModuleSelection } from "../landing-page/hero-section/module-selection";
+import { module_select_success } from "src/utils/toasterMessages";
 
 const MapModal = ({
   open,
@@ -59,9 +67,13 @@ const MapModal = ({
   fromStore,
   selectedLocation,
   fromparcel,
+  fromAddAddress,
+  variant,
+  onLocationSaved,
+  alwaysInlineOnLocationSaved,
 }) => {
-  const router = useRouter();
   const theme = useTheme();
+  const router = useRouter();
 
   const isXSmall = useMediaQuery(theme.breakpoints.down("sm"));
   const { configData } = useSelector((state) => state.configData);
@@ -86,11 +98,20 @@ const MapModal = ({
   const [zoneIdEnabled, setZoneIdEnabled] = useState(true);
   const [loadingAuto, setLoadingAuto] = useState(false);
   const [isDisablePickButton, setDisablePickButton] = useState(false);
+  const [pickMapBoxHeightPx, setPickMapBoxHeightPx] = useState(null);
+  const [openModuleSelection, setOpenModuleSelection] = useState(false);
+
+  useEffect(() => {
+    if (variant !== "pick" || !open || !isXSmall) return;
+    const measure = () => setPickMapBoxHeightPx(Math.round(window.innerHeight * 0.92));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [variant, open, isXSmall]);
   const [isModalExpand, setIsModalExpand] = useState(false);
   const [currentLocationValue, setCurrentLactionValue] = useState({
     description: null,
   });
-  const [openModuleSelection, setOpenModuleSelection] = useState(false);
   const { data: places, isLoading: placesIsLoading } = useGetAutocompletePlace(
     searchKey,
     enabled
@@ -160,8 +181,8 @@ const MapModal = ({
     if (typeof window !== "undefined") {
       if (zoneData) {
         setZoneId(zoneData?.zone_id);
-        if (fromReceiver !== "1" && toparcel !== "1") {
-          localStorage.setItem("zoneid", zoneData?.zone_id);
+        if (fromReceiver !== "1" && toparcel !== "1" && !fromAddAddress) {
+          persistZoneId(zoneData?.zone_id);
         }
       }
       if (!zoneData) {
@@ -233,20 +254,26 @@ const MapModal = ({
           wishlistRefetch();
         }
       }
-      if (fromReceiver !== "1" && toparcel !== "1") {
-        localStorage.setItem("zoneid", zoneId);
+      if (fromReceiver !== "1" && toparcel !== "1" && !fromAddAddress) {
+        persistZoneId(zoneId);
       }
-      if (fromReceiver !== "1" && toparcel !== "1") {
+      if (fromReceiver !== "1" && toparcel !== "1" && !fromAddAddress) {
         localStorage.setItem(
           "location",
           geoCodeResults?.results?.[0]?.formatted_address
         );
         localStorage.setItem("currentLatLng", JSON.stringify(location));
-      } else {
+      } else if (!fromAddAddress) {
         toast.success(t("New location has been set."));
       }
 
-      if (toparcel === "1") {
+      if (fromAddAddress) {
+        handleLocation(
+          location,
+          geoCodeResults?.results?.[0]?.formatted_address,
+          zoneId
+        );
+      } else if (toparcel === "1") {
         handleLocation(location, geoCodeResults?.results?.[0]?.formatted_address);
         handleClose();
       } else {
@@ -259,14 +286,26 @@ const MapModal = ({
             localStorage.setItem("currentLatLng", JSON.stringify(location));
             handleClose();
           } else {
-            window.location.reload();
             handleClose();
+            notifyLocationChanged();
           }
-        } else if (location && selectedModule) {
-          window.location.reload();
+        } else if (location && selectedModule && !alwaysInlineOnLocationSaved) {
           handleClose();
+          notifyLocationChanged();
+          if (onLocationSaved) {
+            setTimeout(() => {
+              onLocationSaved?.(geoCodeResults?.results?.[0]?.formatted_address);
+            }, 300);
+          }
         } else {
-          setOpenModuleSelection(true);
+          if (onLocationSaved) {
+            handleClose();
+            setTimeout(() => {
+              onLocationSaved?.(geoCodeResults?.results?.[0]?.formatted_address);
+            }, 300);
+          } else {
+            setOpenModuleSelection(true);
+          }
         }
       }
     }
@@ -280,6 +319,360 @@ const MapModal = ({
     setOpenModuleSelection(false);
     handleClose?.();
   };
+
+  if (variant === "pick") {
+    const notReady =
+      isLoading ||
+      !geoCodeResults?.results?.[0]?.formatted_address ||
+      !zoneId;
+
+    const pickContent = (
+      <>
+        <Stack
+            direction="row"
+            alignItems="flex-start"
+            gap="12px"
+            sx={{
+              position: { xs: "absolute", sm: "static" },
+              top: 0,
+              left: 0,
+              right: 0,
+              zIndex: 2,
+              bgcolor: theme.palette.background.paper,
+              px: "12px",
+              pt: "8px",
+              pb: "12px",
+              pr: "6px",
+              flexShrink: 0,
+              borderBottom: `1px solid ${theme.palette.divider}`,
+            }}
+          >
+            <Stack flex={1} minWidth={0} gap="4px" sx={{ pt: "8px", px: "8px" }}>
+              <Typography
+                sx={{
+                  fontSize: "20px",
+                  fontWeight: 700,
+                  lineHeight: 1.1,
+                  letterSpacing: "-0.6px",
+                  color: theme.palette.neutral[1050],
+                }}
+              >
+                {t("Pick a location")}
+              </Typography>
+              <Typography
+                sx={{
+                  fontSize: "14px",
+                  lineHeight: 1.2,
+                  letterSpacing: "-0.42px",
+                  color: theme.palette.neutral[500],
+                }}
+              >
+                {t("Drag the pin or search to set your address")}
+              </Typography>
+            </Stack>
+            <IconButton onClick={handleClose} sx={{ p: "12px", borderRadius: "16px" }}>
+              <i
+                className="fi fi-rr-cross-circle"
+                style={{
+                  fontSize: "20px",
+                  display: "flex",
+                  lineHeight: 1,
+                  color: theme.palette.neutral[1050],
+                }}
+              />
+            </IconButton>
+          </Stack>
+
+          <Box
+            sx={{
+              position: { xs: "absolute", sm: "relative" },
+              top: { xs: 0, sm: "auto" },
+              left: { xs: 0, sm: "auto" },
+              right: { xs: 0, sm: "auto" },
+              bottom: { xs: 0, sm: "auto" },
+              zIndex: 1,
+              flex: { xs: "none", sm: "none" },
+              minHeight: 0,
+              height: { xs: "100%", sm: "450px" },
+            }}
+          >
+            {!!location && (!isXSmall || pickMapBoxHeightPx) ? (
+              <GoogleMapComponent
+                mapmodal
+                setDisablePickButton={setDisablePickButton}
+                setLocationEnabled={setLocationEnabled}
+                setLocation={handleLocationSet}
+                setCurrentLocation={setCurrentLocation}
+                locationLoading={locationLoading}
+                location={location}
+                setPlaceDetailsEnabled={setPlaceDetailsEnabled}
+                placeDetailsEnabled={placeDetailsEnabled}
+                locationEnabled={locationEnabled}
+                setPlaceDescription={setPlaceDescription}
+                height={isXSmall ? `${pickMapBoxHeightPx}px` : "450px"}
+                maxHeight={isXSmall ? `${pickMapBoxHeightPx}px` : "450px"}
+                left={isXSmall ? "16px" : undefined}
+                bottom={isXSmall ? "96px" : undefined}
+                zoomToLocationToken={zoomToLocationToken}
+              />
+            ) : (
+              <Stack
+                alignItems="center"
+                justifyContent="center"
+                sx={{ position: "absolute", inset: 0 }}
+              >
+                <FacebookCircularProgress />
+                <CustomTypographyGray nodefaultfont="true">
+                  {t("Please wait sometimes")}
+                </CustomTypographyGray>
+              </Stack>
+            )}
+
+            <Box
+              sx={{
+                position: "absolute",
+                top: { xs: "76px", sm: "20px" },
+                left: "50%",
+                transform: "translateX(-50%)",
+                width: { xs: "calc(100% - 32px)", sm: "680px" },
+                maxWidth: "calc(100% - 32px)",
+                zIndex: 5,
+              }}
+            >
+              {loadingAuto ? (
+                <Skeleton width="100%" height="44px" variant="rectangular" />
+              ) : (
+                <Autocomplete
+                  fullWidth
+                  freeSolo
+                  id="combo-box-demo-pick-variant"
+                  getOptionLabel={(option) =>
+                    typeof option === "string" ? option : option?.description || ""
+                  }
+                  filterOptions={(x) => x}
+                  options={predictions || []}
+                  onChange={(event, value) => {
+                    if (value) {
+                      if (typeof value === "string") {
+                        setLoadingAuto(true);
+                        handleLocationSelection(predictions?.[0]);
+                      } else {
+                        handleLocationSelection(value);
+                      }
+                    }
+                    setPlaceDetailsEnabled(true);
+                  }}
+                  inputValue={searchKey}
+                  onInputChange={(event, newInputValue, reason) => {
+                    if (reason === "reset") return;
+                    setSearchKey(newInputValue);
+                    setEnabled(!!newInputValue);
+                  }}
+                  clearOnBlur={false}
+                  value={currentLocationValue}
+                  loading={placesIsLoading}
+                  loadingText={t("Search suggestions are loading...")}
+                  slotProps={{ popper: { sx: { zIndex: 1700 } } }}
+                  componentsProps={{ popper: { sx: { zIndex: 1700 } } }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      label={null}
+                      placeholder={t("Search location")}
+                      sx={{
+                        width: "100%",
+                        backgroundColor: theme.palette.background.paper,
+                        borderRadius: "8px",
+                        boxShadow: "0px 0px 8px rgba(0,0,0,0.1)",
+                        "& .MuiOutlinedInput-root": {
+                          height: "44px",
+                          borderRadius: "8px",
+                          gap: "8px",
+                          pl: "16px !important",
+                          pr: "16px !important",
+                          color: theme.palette.neutral[1050],
+                        },
+                        "& .MuiOutlinedInput-notchedOutline": {
+                          borderColor: `${theme.palette.divider} !important`,
+                          borderWidth: "1px !important",
+                        },
+                        "& .MuiOutlinedInput-input, & .MuiAutocomplete-input": {
+                          p: "0 !important",
+                        },
+                      }}
+                      InputProps={{
+                        ...params.InputProps,
+                        startAdornment: (
+                          <InputAdornment position="start" sx={{ m: 0 }}>
+                            <i
+                              className="fi fi-rr-marker"
+                              style={{
+                                fontSize: "16px",
+                                display: "flex",
+                                lineHeight: 1,
+                                color: theme.palette.neutral[500],
+                              }}
+                            />
+                          </InputAdornment>
+                        ),
+                        endAdornment: (
+                          <InputAdornment position="end" sx={{ m: 0 }}>
+                            <i
+                              className="fi fi-rr-search"
+                              style={{
+                                fontSize: "16px",
+                                display: "flex",
+                                lineHeight: 1,
+                                color: theme.palette.neutral[500],
+                              }}
+                            />
+                          </InputAdornment>
+                        ),
+                      }}
+                      onChange={(event) => {
+                        setSearchKey(event.target.value);
+                        setEnabled(!!event.target.value);
+                      }}
+                      onKeyPress={(e) => {
+                        if (e.key === "Enter") setSearchKey(e.target.value);
+                      }}
+                    />
+                  )}
+                />
+              )}
+            </Box>
+
+            <Box
+              sx={{
+                position: "absolute",
+                right: "16px",
+                bottom: { xs: "96px", sm: "16px" },
+                zIndex: 5,
+              }}
+            >
+              <UseCurrentLocation
+                setLoadingCurrentLocation={setLoadingCurrentLocation}
+                setLocationEnabled={setLocationEnabled}
+                setLocation={setLocation}
+                coords={coords}
+                refetchCurrentLocation={refetchCurrentLocation}
+                setRerenderMap={setRerenderMap}
+                isLoadingCurrentLocation={isLoadingCurrentLocation}
+                isGeolocationEnabled={isGeolocationEnabled}
+                fromMapModal={true}
+                onZoomRequest={() => setZoomToLocationToken((prev) => prev + 1)}
+              />
+            </Box>
+          </Box>
+
+          <Stack
+            gap="8px"
+            sx={{
+              position: { xs: "absolute", sm: "static" },
+              bottom: 0,
+              left: 0,
+              right: 0,
+              zIndex: 2,
+              bgcolor: theme.palette.background.paper,
+              flexShrink: 0,
+              px: { xs: "16px", sm: "32px" },
+              pt: "16px",
+              pb: { xs: "16px", sm: "20px" },
+              borderTop: `1px solid ${theme.palette.divider}`,
+            }}
+          >
+            {!isLoading &&
+              geoCodeResults?.results?.[0]?.formatted_address &&
+              !zoneId && (
+                <Typography
+                  color="error"
+                  sx={{ fontSize: "13px", textAlign: "center" }}
+                >
+                  {t("Sorry, we are not available in this area yet.")}
+                </Typography>
+              )}
+            <Button
+              fullWidth
+              onClick={() => {
+                if (notReady) return;
+                handlePickLocationOnClick();
+              }}
+              sx={{
+                height: "40px",
+                borderRadius: "8px",
+                fontSize: "16px",
+                fontWeight: 700,
+                letterSpacing: "-0.48px",
+                textTransform: "capitalize",
+                gap: "8px",
+                color: `${theme.palette.primary.contrastText} !important`,
+                backgroundColor: theme.palette.primary.main,
+                "&:hover": { backgroundColor: theme.palette.primary.dark },
+              }}
+            >
+              {isLoading && <CircularProgress size={16} color="inherit" />}
+              {t("Confirm Location")}
+            </Button>
+          </Stack>
+        </>
+      );
+
+    if (isXSmall) {
+      return (
+        <Drawer
+          anchor="bottom"
+          open={open}
+          onClose={handleClose}
+          sx={{
+            zIndex: 1600,
+            "& .MuiDrawer-paper": {
+              height: "92dvh",
+              maxHeight: "92dvh",
+              borderTopLeftRadius: "20px",
+              borderTopRightRadius: "20px",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+            },
+          }}
+        >
+          {pickContent}
+        </Drawer>
+      );
+    }
+
+    return (
+      <Modal
+        open={open}
+        onClose={handleClose}
+        closeAfterTransition
+        slots={{ backdrop: Backdrop }}
+        slotProps={{ backdrop: { timeout: 500 } }}
+        sx={{ zIndex: 1600 }}
+      >
+        <Box
+          sx={{
+            position: "absolute",
+            top: "50%",
+            left: "50%",
+            transform: "translate(-50%, -50%)",
+            width: { sm: "90%", md: "800px" },
+            height: "auto",
+            maxHeight: "90vh",
+            maxWidth: "100vw",
+            bgcolor: theme.palette.background.paper,
+            borderRadius: "20px",
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+            outline: "none",
+          }}
+        >
+          {pickContent}
+        </Box>
+      </Modal>
+    );
+  }
 
   return (
     <>
@@ -573,7 +966,7 @@ const MapModal = ({
                     }}
                     onClick={() => {
                       if (zoneId) {
-                        localStorage.setItem("zoneid", zoneId);
+                        persistZoneId(zoneId);
                       }
                       handleClose();
                     }}
@@ -593,18 +986,24 @@ const MapModal = ({
                         </Typography>
                       )}
                     <Button
-                      disabled={
-                        isLoading ||
-                        !geoCodeResults?.results?.[0]?.formatted_address ||
-                        !zoneId
-                      }
                       variant="contained"
                       sx={{
                         width: { xs: "100%", md: "auto" }, // 👈 full width only mobile
                         minWidth: { md: "150px" },
+                        gap: "8px",
                       }}
-                      onClick={() => handlePickLocationOnClick()}
+                      onClick={() => {
+                        const notReady =
+                          isLoading ||
+                          !geoCodeResults?.results?.[0]?.formatted_address ||
+                          !zoneId;
+                        if (notReady) return;
+                        handlePickLocationOnClick();
+                      }}
                     >
+                      {isLoading && (
+                        <CircularProgress size={16} color="inherit" />
+                      )}
                       {t("Pick Locations")}
                     </Button>
                   </>

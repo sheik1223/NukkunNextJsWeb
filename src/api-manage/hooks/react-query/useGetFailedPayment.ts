@@ -10,10 +10,15 @@ const getData = async (order_id: string) => {
   return getApiContent(data);
 };
 
-export const useGetFailedPayment = (order_id: string, onSuccess: (data: any) => void) => {
+export const useGetFailedPayment = (
+  order_id: string,
+  onSuccess: (data: any) => void,
+  options: { enabled?: boolean } = {},
+) => {
   return useQuery(["failed-payment", order_id], () => getData(order_id), {
     onSuccess,
-    enabled:false,
+    enabled: false,
     retry: 1,
+    ...options,
   });
 };

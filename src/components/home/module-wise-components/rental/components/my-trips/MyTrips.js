@@ -10,6 +10,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import dayjs from "dayjs";
 import { data_limit } from "api-manage/ApiRoutes";
 import {
   CustomBoxFullWidth,
@@ -29,6 +30,31 @@ const TAB_HISTORY = "previous";
 const Shimmer = () => {
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("md"));
+  if (isSmall) {
+    return (
+      <Stack spacing="20px" divider={<Divider sx={{ borderColor: "customColor.tagBg" }} />}>
+        {[...Array(4)].map((_, i) => (
+          <Stack key={i} gap="8px">
+            <Stack direction="row" alignItems="center" gap="8px">
+              <Skeleton variant="rounded" width={40} height={40} sx={{ borderRadius: "8px" }} />
+              <Stack gap="4px" sx={{ flex: 1, minWidth: 0 }}>
+                <Skeleton variant="text" width="60%" height={18} />
+                <Skeleton variant="text" width="50%" height={18} />
+              </Stack>
+            </Stack>
+            <Stack gap="4px">
+              <Skeleton variant="text" width="80px" height={14} />
+              <Skeleton variant="text" width="130px" height={14} />
+              <Stack direction="row" alignItems="center" justifyContent="space-between">
+                <Skeleton variant="text" width="80px" height={20} />
+                <Skeleton variant="rounded" width={76} height={36} sx={{ borderRadius: "8px" }} />
+              </Stack>
+            </Stack>
+          </Stack>
+        ))}
+      </Stack>
+    );
+  }
   return (
     <CustomBoxFullWidth>
       <Grid container spacing={3}>
@@ -83,6 +109,8 @@ const MyTrips = ({
   setOffset,
 }) => {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const isSmall = useMediaQuery(theme.breakpoints.down("md"));
 
   const allCount = ordersData?.total_size ?? 0;
   const displayTrips = ordersData?.orders ?? [];
@@ -112,6 +140,7 @@ const MyTrips = ({
     yesterday.setDate(today.getDate() - 1);
     if (date.toDateString() === today.toDateString()) return t("Today");
     if (date.toDateString() === yesterday.toDateString()) return t("Yesterday");
+    if (isSmall) return dayjs(date).format("DD MMM YYYY");
     return date.toLocaleDateString(undefined, {
       day: "numeric",
       month: "long",
@@ -137,11 +166,8 @@ const MyTrips = ({
   return (
     <Box
       sx={{
-        p: {
-          xs: "16px",
-          md: "24px",
-          backgroundColor: { xs: "background.default", md: "background.paper" },
-        },
+        p: { xs: "8px 16px 0", md: "24px" },
+        backgroundColor: { xs: "background.default", md: "background.paper" },
       }}
     >
       {/* ── Tab bar ── */}
@@ -153,7 +179,7 @@ const MyTrips = ({
           zIndex: 1,
         }}
       >
-        <Stack direction="row" alignItems="center" gap="8px">
+        <Stack direction="row" alignItems="center" gap={{ xs: "16px", md: "8px" }}>
           {tabs.map((tab) => {
             const isActive = activeFilterTab === tab.key;
             return (
@@ -161,8 +187,8 @@ const MyTrips = ({
                 key={tab.key}
                 onClick={() => onFilterTabChange(tab)}
                 sx={{
-                  px: "16px",
-                  height: "40px",
+                  px: { xs: "4px", md: "16px" },
+                  height: { xs: "36px", md: "40px" },
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -177,11 +203,13 @@ const MyTrips = ({
               >
                 <Typography
                   sx={{
-                    fontSize: { xs: "14px", md: "18px" },
-                    fontWeight: isActive ? 700 : 400,
-                    color: isActive ? "primary.main" : "neutral.500",
-                    lineHeight: 1.2,
-                    letterSpacing: "-0.54px",
+                    fontSize: { xs: "16px", md: "18px" },
+                    fontWeight: isActive ? 700 : { xs: 500, md: 400 },
+                    color: isActive
+                      ? "primary.main"
+                      : { xs: "customColor.textDefaultSecondary", md: "neutral.500" },
+                    lineHeight: { xs: 1.1, md: 1.2 },
+                    letterSpacing: { xs: "-0.48px", md: "-0.54px" },
                     whiteSpace: "nowrap",
                     fontVariantNumeric: "tabular-nums",
                   }}
@@ -195,7 +223,7 @@ const MyTrips = ({
       </Box>
 
       {/* ── Trip list ── */}
-      <CustomStackFullWidth spacing={3} sx={{ pt: "16px" }}>
+      <CustomStackFullWidth spacing={3} sx={{ pt: { xs: "20px", md: "16px" } }}>
         {isLoadingOrder ? (
           <Shimmer />
         ) : displayTrips.length === 0 ? (
@@ -206,7 +234,7 @@ const MyTrips = ({
             height="128px"
           />
         ) : (
-          <Stack spacing={{ xs: "16px", md: "32px" }}>
+          <Stack spacing="32px">
             {groupByDay(displayTrips).map(({ day, trips: dayTrips }) => (
               <Stack key={day} spacing={2}>
                 {/* Date divider */}
@@ -223,11 +251,11 @@ const MyTrips = ({
                   />
                   <Typography
                     sx={{
-                      fontSize: { xs: "14px", md: "18px" },
+                      fontSize: { xs: "16px", md: "18px" },
                       fontWeight: 700,
-                      color: "neutral.500",
+                      color: { xs: "customColor.textDefaultSecondary", md: "neutral.500" },
                       lineHeight: 1.1,
-                      letterSpacing: "-0.54px",
+                      letterSpacing: { xs: "-0.48px", md: "-0.54px" },
                       whiteSpace: "nowrap",
                     }}
                   >
@@ -251,25 +279,23 @@ const MyTrips = ({
                     <Divider
                       sx={{
                         borderColor: {
-                          xs: "neutral.200",
+                          xs: "customColor.tagBg",
                           md: "background.secondary",
                         },
                       }}
                     />
                   }
-                  spacing={0}
+                  spacing={{ xs: "20px", md: 0 }}
                 >
                   {dayTrips.map((trip) => (
                     <Box
                       key={trip?.id}
                       sx={{
-                        py: { xs: "10px", md: "16px" },
-                        px: { xs: "12px", md: 0 },
+                        py: { xs: 0, md: "16px" },
                         backgroundColor: {
                           xs: "background.default",
                           md: "background.paper",
                         },
-                        borderRadius: { xs: "12px", md: 0 },
                       }}
                     >
                       <Trip order={trip} t={t} configData={configData} />

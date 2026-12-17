@@ -1,6 +1,6 @@
 import { useMediaQuery } from "@mui/material";
 import { useRouter } from "next/router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { setModules } from "redux/slices/configData";
 import { setResetStoredData } from "redux/slices/storedData";
@@ -12,7 +12,6 @@ import ModuleSelect from "../module-select/ModuleSelect";
 import { getModuleIdentifier, saveModuleParam } from "../../utils/moduleParamManager";
 
 const ModuleWiseLayout = ({ configData, landingPageData, routeSection, routeCategory }) => {
-	const [rerender, setRerender] = useState(false);
 	const { selectedModule } = useSelector((state) => state.utilsData);
 	const { data, refetch } = useGetModule();
 	const dispatch = useDispatch();
@@ -34,14 +33,9 @@ const ModuleWiseLayout = ({ configData, landingPageData, routeSection, routeCate
 
 	useEffect(() => {
 		if (selectedModule) {
-			handleModuleSelect();
+			dispatch(setResetStoredData());
 		}
-	}, [selectedModule]);
-
-	const handleModuleSelect = () => {
-		dispatch(setResetStoredData());
-		setRerender((prevState) => !prevState);
-	};
+	}, [selectedModule, dispatch]);
 
 	const moduleSelectHandler = async (item) => {
 		const moduleIdentifier = getModuleIdentifier(item);
@@ -70,7 +64,6 @@ const ModuleWiseLayout = ({ configData, landingPageData, routeSection, routeCate
 		<CustomStackFullWidth>
 			{/* ModuleSelect sidebar hidden */}
 			<HomePageComponents
-				key={rerender}
 				configData={configData}
 				landingPageData={landingPageData}
 				routeSection={routeSection}

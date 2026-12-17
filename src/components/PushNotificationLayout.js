@@ -1,112 +1,34 @@
 import React, { useEffect, useState } from "react";
 import "firebase/messaging";
-import { fetchToken, onMessageListener } from "../firebase";
+import { useQueryClient } from "react-query";
+import { fetchToken, subscribeToMessages } from "../firebase";
+import { isFirstSight } from "../libs/notificationSeen";
 import { toast } from "react-hot-toast";
-import {
-  IconButton,
-  Paper,
-  Stack,
-  styled,
-  Typography,
-  useTheme,
-} from "@mui/material";
 import { useRouter } from "next/router";
 import { useStoreFcm } from "api-manage/hooks/react-query/push-notifications/usePushNotification";
-import CongratulationsIcon from "../assets/img/CongratulationsIcon";
-import CloseIcon from "@mui/icons-material/Close";
-import NotificationsActiveRoundedIcon from "@mui/icons-material/NotificationsActiveRounded";
-import { t } from "i18next";
-
-const CustomPaperRefer = styled(Paper)(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  padding: "17px 28px 22px 28px",
-  borderRadius: "12px",
-  gap: "18px",
-  maxWidth: "375px",
-
-  [theme.breakpoints.down("md")]: {
-    width: "350px",
-  },
-  [theme.breakpoints.down("sm")]: {
-    width: "301px",
-  },
-}));
+import RedeemRoundedIcon from "@mui/icons-material/RedeemRounded";
+import {
+  CustomToast,
+  showOrderStatusNotificationToast,
+  showChatMessageToast,
+} from "./NotificationToast";
+import { devLog } from "../utils/devLog";
+import { getCurrentModuleType } from "../helper-functions/getCurrentModuleType";
+import { ModuleTypes } from "../helper-functions/moduleTypes";
 
 const PushNotificationLayout = ({
   children,
   refetch,
+  refetchChannelList,
   pathName,
   refetchTrackOrder,
 }) => {
-  const theme = useTheme();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [notification, setNotification] = useState(null);
   const [userToken, setUserToken] = useState(null);
   const [isTokenFound, setTokenFound] = useState(false);
   const [fcmToken, setFcmToken] = useState("");
-  const darkToast = () =>
-    toast("You have a new message", {
-      icon: "",
-      style: {
-        borderRadius: "12px",
-        background: theme.palette.primary.main,
-        color: theme.palette.neutral[1000],
-        height: "60px",
-      },
-      position: "top-center",
-    });
-  const CustomToast = ({ title, description, icon, onClick, toastId }) => (
-    <CustomPaperRefer sx={{ position: "relative" }}>
-      <Stack
-        direction="row"
-        gap="14px"
-        sx={{ cursor: onClick ? "pointer" : "default", flex: 1, minWidth: 0 }}
-        onClick={() => {
-          onClick?.();
-          toast.dismiss(toastId);
-        }}
-      >
-        {icon && (
-          <Stack
-            alignItems="center"
-            justifyContent="center"
-            sx={{
-              width: 40,
-              height: 40,
-              borderRadius: "50%",
-              flexShrink: 0,
-              backgroundColor: (t) => `${t.palette.primary.main}1a`,
-              color: "primary.main",
-            }}
-          >
-            {icon}
-          </Stack>
-        )}
-        <Stack gap="4px" sx={{ minWidth: 0 }}>
-          <Typography
-            fontSize="14px"
-            fontWeight={700}
-            sx={{ color: "primary.main" }}
-          >
-            {t(title)}
-          </Typography>
-          <Typography
-            fontSize="12px"
-            sx={{ width: "100%", maxWidth: "283px", color: "text.secondary" }}
-          >
-            {t(description)}
-          </Typography>
-        </Stack>
-      </Stack>
-      <IconButton
-        sx={{ position: "absolute", top: 10, right: 15 }}
-        onClick={() => toast.dismiss(toastId)}
-      >
-        <CloseIcon sx={{ fontSize: "16px" }} />
-      </IconButton>
-    </CustomPaperRefer>
-  );
   useEffect(() => {
     handleFetchToken();
   }, []);
@@ -131,47 +53,68 @@ const PushNotificationLayout = ({
     }
   }, [fcmToken]);
 
-  const clickHandler = () => {
-    if (notification.type === "message") {
-      router.push(
-        {
-          pathname: "/chatting",
-          query: {
-            conversationId: notification?.conversation_id,
-            type: notification.sender_type,
-            chatFrom: "true",
-          },
-        },
-        undefined,
-        { shallow: true }
-      );
-    }
-    if (notification.type === "order_status") {
-      // router.push(`/order-history/${notification.order_id}`, undefined, {
-      //   shallow: true,
-      // });
-      router.push(
-        `/profile?orderId=${notification.order_id}&page=my-orders&from=checkout`,
-        undefined,
-        {
-          shallow: true,
-        }
-      );
-    }
-  };
-
   useEffect(() => {
-    onMessageListener()
-      .then((payload) => {
-        setNotification(payload.data);
-        // toast.success(payload.data.title)
+    let unsubscribe;
+    subscribeToMessages((payload) => {
+      devLog("[notification] firebase", payload.data);
+      if (!isFirstSight(payload.data?.notification_id)) return;
+      setNotification(payload.data);
+    })
+      .then((fn) => {
+        unsubscribe = fn;
       })
       .catch((err) => toast(err));
+    return () => unsubscribe?.();
+  }, []);
+
+  // A message the service worker received while this page was in the
+  // background: reload what the page shows, as for a foreground message.
+  const refetchOnBackgroundRef = React.useRef(null);
+  refetchOnBackgroundRef.current = pathName === "profile" ? refetchTrackOrder : null;
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !navigator.serviceWorker) return;
+    const onWorkerMessage = (event) => {
+      if (event.data?.source !== "fcm-background") return;
+      const type = event.data.data?.type;
+      if (["message", "referral_code", "pharmacy_restock"].includes(type)) return;
+      refetchOnBackgroundRef.current?.();
+    };
+    navigator.serviceWorker.addEventListener("message", onWorkerMessage);
+    return () =>
+      navigator.serviceWorker.removeEventListener("message", onWorkerMessage);
+  }, []);
+
+  useEffect(() => {
     if (notification) {
       if (pathName === "chat" && notification.type === "message") {
         refetch();
+        refetchChannelList?.();
+        queryClient.invalidateQueries("get_channel_list");
       } else if (notification.type === "message") {
-        darkToast();
+        queryClient.invalidateQueries("get_channel_list");
+        const strippedName = notification.title?.replace(
+          /^Message from /i,
+          "",
+        );
+        showChatMessageToast({
+          senderName:
+            notification.sender_type === "admin" ? "Admin" : strippedName,
+          conversationId: String(notification.conversation_id),
+          senderType: notification.sender_type,
+          router,
+        });
+      } else if (notification.type === "pharmacy_restock") {
+        if (getCurrentModuleType() === ModuleTypes.PHARMACY) {
+          queryClient.invalidateQueries(["item-Details"]);
+          queryClient.invalidateQueries(["restock-requests"]);
+          if (pathName === "product" && router.pathname === "/product/[id]") {
+            refetch?.();
+          }
+        }
+        showOrderStatusNotificationToast(notification, router);
+      } else if (notification.type === "prescription_offer") {
+        queryClient.invalidateQueries(["prescription-request-list"]);
+        showOrderStatusNotificationToast(notification, router);
       } else if (notification.type === "referral_code") {
         toast.custom(
           (customToast) => (
@@ -179,26 +122,7 @@ const PushNotificationLayout = ({
               toastId={customToast.id}
               title={notification?.title}
               description={notification?.body}
-              icon={<CongratulationsIcon />}
-            />
-          ),
-          {
-            position: "top-right",
-            duration: 5000,
-          }
-        );
-      } else {
-        if (pathName === "profile") {
-          refetchTrackOrder?.();
-        }
-        toast.custom(
-          (customToast) => (
-            <CustomToast
-              toastId={customToast.id}
-              title={notification?.title}
-              description={notification?.body}
-              icon={<NotificationsActiveRoundedIcon sx={{ fontSize: 20 }} />}
-              onClick={clickHandler}
+              icon={<RedeemRoundedIcon sx={{ fontSize: 20 }} />}
             />
           ),
           {
@@ -206,6 +130,11 @@ const PushNotificationLayout = ({
             duration: 5000,
           }
         );
+      } else {
+        if (pathName === "profile") {
+          refetchTrackOrder?.();
+        }
+        showOrderStatusNotificationToast(notification, router);
       }
     }
   }, [notification]);

@@ -13,8 +13,7 @@ import { getToken } from "helper-functions/getToken";
 import ModuleSearchBanner from "components/home/module-wise-components/shared/ModuleSearchBanner";
 import SectionSearchBar from "components/home/module-wise-components/shared/SectionSearchBar";
 import FoodSearchFilterDrawer from "components/home/search/FoodSearchFilterDrawer";
-import SimpleMobileHeader from "components/common/SimpleMobileHeader";
-import SectionMobileActionBar from "components/home/section-page/SectionMobileActionBar";
+import MobileHeaderSearchBar from "components/common/MobileHeaderSearchBar";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import NewProductCard from "components/cards/newCard/NewProductCard";
 import ProductCardSimmer from "components/Shimmer/ProductCardSimmer";
@@ -495,26 +494,29 @@ const WishListLayout = ({ configData }) => {
 
   return (
     <>
-      <SimpleMobileHeader title="Favourite" />
-      <SectionMobileActionBar
+      <MobileHeaderSearchBar
+        title={t("Favourite")}
         searchValue={mobileSearch}
         onSearchChange={setMobileSearch}
         onSearchCommit={commitMobileSearch}
+        searchPlaceholder={searchPlaceholder}
         onFilterOpen={() => setFilterAnchorEl(document.body)}
         filterCount={appliedFilterCount}
       />
-      <Stack spacing={2} sx={{ pt: { xs: 0, md: 0 } }}>
-        {/* Search banner */}
-        <ModuleSearchBanner
-          zoneid={
-            typeof window !== "undefined"
-              ? localStorage.getItem("zoneid")
-              : undefined
-          }
-          title={bannerTitle}
-          subtitle="Easy search to easy order & get fast delivery for your need."
-          component={<SectionSearchBar placeholder={searchPlaceholder} />}
-        />
+      <Stack>
+        {/* Search banner — desktop only */}
+        <Box sx={{ display: { xs: "none", md: "block" } }}>
+          <ModuleSearchBanner
+            zoneid={
+              typeof window !== "undefined"
+                ? localStorage.getItem("zoneid")
+                : undefined
+            }
+            title={bannerTitle}
+            subtitle="Easy search to easy order & get fast delivery for your need."
+            component={<SectionSearchBar placeholder={searchPlaceholder} />}
+          />
+        </Box>
 
         {/* Breadcrumb + tabs + filter */}
         <Stack
@@ -525,9 +527,10 @@ const WishListLayout = ({ configData }) => {
             flexWrap: "nowrap",
             backgroundColor: "background.default",
             py: { xs: "8px", md: "12px" },
-            position: { xs: "static", md: "sticky" },
-            top: { md: "63px" },
-            zIndex: { md: 10 },
+            mt: { xs: 0, md: "16px" },
+            position: "sticky",
+            top: { xs: "var(--mobile-sticky-header-height, 112px)", md: "63px" },
+            zIndex: (theme) => theme.zIndex.appBar - 2,
             px: { xs: "20px", md: 0 },
           }}
         >
@@ -620,7 +623,7 @@ const WishListLayout = ({ configData }) => {
           </Box>
         </Stack>
 
-        {showTabWiseView(activeTab)}
+        <Box sx={{ mt: "16px" }}>{showTabWiseView(activeTab)}</Box>
       </Stack>
 
       <FoodSearchFilterDrawer

@@ -1,7 +1,6 @@
 import MainApi from "../../../MainApi";
-import { order_cancel_api, track_order_api } from "../../../ApiRoutes";
-import { useMutation, useQuery } from "react-query";
-import { onSingleErrorResponse } from "../../../api-error-response/ErrorResponses";
+import { order_cancel_api } from "../../../ApiRoutes";
+import { useMutation, useQueryClient } from "react-query";
 
 const postData = async (formData) => {
   const { data } = await MainApi.post(order_cancel_api, formData);
@@ -9,5 +8,13 @@ const postData = async (formData) => {
 };
 
 export default function usePostOrderCancel() {
-  return useMutation("order-cancel", postData);
+  const queryClient = useQueryClient();
+
+  return useMutation("order-cancel", postData, {
+    onSuccess: () => {
+      queryClient.invalidateQueries(["order-details"]);
+      queryClient.invalidateQueries(["track-order-data"]);
+      queryClient.invalidateQueries(["my-orders-list"]);
+    },
+  });
 }

@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
 import {
+  Box,
   Button,
   Dialog,
-  DialogContent,
   Divider,
+  Drawer,
   IconButton,
   Stack,
   Typography,
+  useMediaQuery,
   useTheme,
 } from "@mui/material";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
@@ -40,6 +42,7 @@ const CheckoutAddressPickerModal = ({
   token,
 }) => {
   const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const [openMapModal, setOpenMapModal] = useState(false);
 
   const isServiceModule = getCurrentModuleType() === ModuleTypes.SERVICE;
@@ -98,135 +101,171 @@ const CheckoutAddressPickerModal = ({
     onClose();
   };
 
-  return (
-    <>
-      <Dialog
-        open={open}
-        onClose={onClose}
-        maxWidth="xs"
-        fullWidth
-        PaperProps={{
-          sx: { borderRadius: "16px", p: 0 },
+  const content = (
+    <Stack sx={{ height: "100%" }}>
+      {/* Header */}
+      <Stack
+        direction="row"
+        alignItems="flex-start"
+        justifyContent="space-between"
+        sx={{ p: "16px 16px 0", flexShrink: 0 }}
+      >
+        <Stack spacing={0.3}>
+          <Typography fontSize="18px" fontWeight={700} color="text.primary" lineHeight={1.2}>
+            {modalTitle}
+          </Typography>
+          <Typography fontSize="12px" color="text.secondary" lineHeight={1.4}>
+            {t("Select a saved address or choose a new location")}
+          </Typography>
+        </Stack>
+        <IconButton size="small" onClick={onClose} sx={{ ml: 1, mt: "-4px" }}>
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      </Stack>
+
+      {/* Saved address section — scrollable, capped so the footer actions stay visible */}
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          maxHeight: { xs: "50dvh", sm: "45vh" },
+          p: "16px",
         }}
       >
-        <DialogContent sx={{ p: "16px 16px 20px" }}>
-          <Stack spacing={2}>
-            {/* Header */}
+        <Stack spacing={2}>
+          {token ? (
+            <>
+              <AddressSelectionList
+                data={data}
+                allAddress={allAddress}
+                handleLatLng={handleSelectSavedAddress}
+                t={t}
+                address={address}
+                renderOnNavbar="true"
+                isLoading={isLoading}
+              />
+
+              {/* Add new address — part of saved addresses section */}
+              {onAddNewAddress && (
+                <Button
+                  fullWidth
+                  onClick={onAddNewAddress}
+                  startIcon={
+                    <AddCircleOutlineIcon
+                      sx={{ color: theme.palette.primary.main }}
+                    />
+                  }
+                  sx={{
+                    fontWeight: 600,
+                    color: theme.palette.primary.main,
+                    justifyContent: "center",
+                  }}
+                >
+                  {t("Add New Address")}
+                </Button>
+              )}
+            </>
+          ) : (
+            /* Guest user — prompt to sign in */
             <Stack
               direction="row"
-              alignItems="flex-start"
-              justifyContent="space-between"
-            >
-              <Stack spacing={0.3}>
-                <Typography fontSize="18px" fontWeight={700} color="text.primary" lineHeight={1.2}>
-                  {modalTitle}
-                </Typography>
-                <Typography fontSize="12px" color="text.secondary" lineHeight={1.4}>
-                  {t("Select a saved address or choose a new location")}
-                </Typography>
-              </Stack>
-              <IconButton size="small" onClick={onClose} sx={{ ml: 1, mt: "-4px" }}>
-                <CloseIcon fontSize="small" />
-              </IconButton>
-            </Stack>
-
-            {/* Saved address section */}
-            {token ? (
-              <>
-                <AddressSelectionList
-                  data={data}
-                  allAddress={allAddress}
-                  handleLatLng={handleSelectSavedAddress}
-                  t={t}
-                  address={address}
-                  renderOnNavbar="true"
-                  isLoading={isLoading}
-                />
-
-                {/* Add new address — part of saved addresses section */}
-                {onAddNewAddress && (
-                  <Button
-                    fullWidth
-                    onClick={onAddNewAddress}
-                    startIcon={
-                      <AddCircleOutlineIcon
-                        sx={{ color: theme.palette.primary.main }}
-                      />
-                    }
-                    sx={{
-                      fontWeight: 600,
-                      color: theme.palette.primary.main,
-                      justifyContent: "center",
-                    }}
-                  >
-                    {t("Add New Address")}
-                  </Button>
-                )}
-              </>
-            ) : (
-              /* Guest user — prompt to sign in */
-              <Stack
-                direction="row"
-                alignItems="center"
-                spacing={1.5}
-                sx={{
-                  px: 2,
-                  py: 1.5,
-                  borderRadius: "10px",
-                  bgcolor: theme.palette.primary.main + "14",
-                  border: `1px solid ${theme.palette.primary.main}33`,
-                }}
-              >
-                <i
-                  className="fi fi-rr-user"
-                  style={{
-                    fontSize: "20px",
-                    display: "flex",
-                    lineHeight: 1,
-                    flexShrink: 0,
-                    color: theme.palette.primary.main,
-                  }}
-                />
-                <Typography fontSize="13px" color="text.secondary" lineHeight={1.4}>
-                  {t("To select from saved addresses, you need to sign in.")}
-                </Typography>
-              </Stack>
-            )}
-
-            <Divider />
-
-            {/* Use Current Location */}
-            <Button
-              fullWidth
-              onClick={handleUseCurrentLocation}
-              startIcon={
-                <i
-                  className="fi fi-rr-marker"
-                  style={{ fontSize: "16px", display: "flex", lineHeight: 1, color: theme.palette.primary.main }}
-                />
-              }
+              alignItems="center"
+              spacing={1.5}
               sx={{
-                fontWeight: 600,
-                color: theme.palette.primary.main,
-                justifyContent: "center",
+                px: 2,
+                py: 1.5,
+                borderRadius: "10px",
+                bgcolor: theme.palette.primary.main + "14",
+                border: `1px solid ${theme.palette.primary.main}33`,
               }}
             >
-              {t("Use Current Location")}
-            </Button>
-
-            {/* Pick from map */}
-            <Stack width="100%" alignItems="center">
-              <CustomButtonPrimary
-                fullWidth
-                onClick={() => setOpenMapModal(true)}
-              >
-                {t("Pick from map")}
-              </CustomButtonPrimary>
+              <i
+                className="fi fi-rr-user"
+                style={{
+                  fontSize: "20px",
+                  display: "flex",
+                  lineHeight: 1,
+                  flexShrink: 0,
+                  color: theme.palette.primary.main,
+                }}
+              />
+              <Typography fontSize="13px" color="text.secondary" lineHeight={1.4}>
+                {t("To select from saved addresses, you need to sign in.")}
+              </Typography>
             </Stack>
+          )}
+        </Stack>
+      </Box>
 
-          </Stack>
-        </DialogContent>
-      </Dialog>
+      {/* Footer actions — always visible, never scrolled away */}
+      <Stack spacing={2} sx={{ p: "0 16px 20px", flexShrink: 0 }}>
+        <Divider />
+
+        <Button
+          fullWidth
+          onClick={handleUseCurrentLocation}
+          startIcon={
+            <i
+              className="fi fi-rr-marker"
+              style={{ fontSize: "16px", display: "flex", lineHeight: 1, color: theme.palette.primary.main }}
+            />
+          }
+          sx={{
+            fontWeight: 600,
+            color: theme.palette.primary.main,
+            justifyContent: "center",
+          }}
+        >
+          {t("Use Current Location")}
+        </Button>
+
+        <Stack width="100%" alignItems="center">
+          <CustomButtonPrimary
+            fullWidth
+            onClick={() => setOpenMapModal(true)}
+          >
+            {t("Pick from map")}
+          </CustomButtonPrimary>
+        </Stack>
+      </Stack>
+    </Stack>
+  );
+
+  return (
+    <>
+      {isMobile ? (
+        <Drawer
+          anchor="bottom"
+          open={open}
+          onClose={onClose}
+          sx={{ zIndex: 1600 }}
+          PaperProps={{
+            sx: {
+              borderTopLeftRadius: "16px",
+              borderTopRightRadius: "16px",
+              maxHeight: "92dvh",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+            },
+          }}
+        >
+          {content}
+        </Drawer>
+      ) : (
+        <Dialog
+          open={open}
+          onClose={onClose}
+          maxWidth="xs"
+          fullWidth
+          PaperProps={{
+            sx: { borderRadius: "16px", p: 0 },
+          }}
+        >
+          {content}
+        </Dialog>
+      )}
 
       {openMapModal && (
         <MapModal
@@ -234,6 +273,7 @@ const CheckoutAddressPickerModal = ({
           handleClose={() => setOpenMapModal(false)}
           toparcel="1"
           handleLocation={handleMapLocation}
+          variant="pick"
         />
       )}
     </>

@@ -5,7 +5,13 @@ import NextImage from "components/NextImage";
 import ClosedNow from "components/closed-now";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import { getStoreItemCardPricing } from "helper-functions/getStoreItemCardPricing";
-import { handleStoreRedirect } from "helper-functions/handleStoreRedirect";
+import {
+  handleStoreRedirect,
+  getStoreRedirectURL,
+} from "helper-functions/handleStoreRedirect";
+import RouteLink from "components/common/RouteLink";
+import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import { ModuleTypes } from "helper-functions/moduleTypes";
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
 
@@ -173,8 +179,11 @@ const ExpressStoreCard = ({
   const theme = useTheme();
   const { t } = useTranslation();
   const router = useRouter();
+  const currentModule = getCurrentModuleType();
 
   const handleClick = () => handleStoreRedirect(store, router);
+  const storeHref = getStoreRedirectURL(store);
+  const handleNameClick = (e) => e.stopPropagation();
 
   return (
     <CardRoot
@@ -192,7 +201,16 @@ const ExpressStoreCard = ({
         ) : (
           <EmptyItems>
             <i
-              className="fi fi-rr-restaurant"
+              className={`fi ${
+                currentModule === ModuleTypes.SERVICE
+                  ? "fi-rr-sign-posts-wrench"
+                  : currentModule === ModuleTypes.PHARMACY
+                  ? "fi-rr-capsules"
+                  : currentModule === ModuleTypes.GROCERY ||
+                    currentModule === ModuleTypes.ECOMMERCE
+                  ? "fi-tr-box-open"
+                  : "fi-rr-hamburger-soda"
+              }`}
               style={{
                 fontSize: "16px",
                 lineHeight: 1,
@@ -217,15 +235,13 @@ const ExpressStoreCard = ({
       {/* Bottom — Store bar */}
       <StoreBar showProducts={showProducts}>
         <Logo>
-          {store?.logo_full_url && (
-            <NextImage
-              src={store.logo_full_url}
-              alt={store?.name}
-              width="44"
-              height="44"
-              objectFit="cover"
-            />
-          )}
+          <NextImage
+            src={store?.logo_full_url}
+            alt={store?.name}
+            width="44"
+            height="44"
+            objectFit="cover"
+          />
           <ClosedNow
             active={store?.active}
             open={store?.open}
@@ -234,22 +250,25 @@ const ExpressStoreCard = ({
         </Logo>
         <Stack sx={{ flex: 1, minWidth: 0, gap: "6px" }}>
           <Stack direction="row" alignItems="center" sx={{ minWidth: 0 }}>
-            <Typography
-              sx={{
-                fontSize: "14px",
-                fontWeight: 700,
-                color: "neutral.1050",
-                lineHeight: 1.1,
-                letterSpacing: "-0.42px",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                textTransform: "capitalize",
-                minWidth: 0,
-              }}
-            >
-              {store?.name}
-            </Typography>
+            <RouteLink href={storeHref} onClick={handleNameClick}>
+              <Typography
+                component="span"
+                sx={{
+                  fontSize: "14px",
+                  fontWeight: 700,
+                  color: "neutral.1050",
+                  lineHeight: 1.1,
+                  letterSpacing: "-0.42px",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  textTransform: "capitalize",
+                  minWidth: 0,
+                }}
+              >
+                {store?.name}
+              </Typography>
+            </RouteLink>
             <VerifiedStoreBadge
               verified={store?.verified_seller}
               fontSize="14px"

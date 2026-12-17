@@ -13,40 +13,72 @@ import BorderColorOutlinedIcon from "@mui/icons-material/BorderColorOutlined";
 import { isCurrentTime } from "../rental-checkout/checkoutHeplerFunction";
 import { useSelector } from "react-redux";
 import { FormatedDateWithTime } from "utils/CustomFunctions";
-import moment from "moment";
+import dayjs from "dayjs";
+import customParseFormat from "dayjs/plugin/customParseFormat";
 
-const TripDetails = ({ tripDetails, setModalType, setOpenModal,checkOut,setOpenTripChange,setOpenModalCheckout }) => {
+dayjs.extend(customParseFormat);
+
+const TripDetails = ({
+  tripDetails,
+  setModalType,
+  setOpenModal,
+  checkOut,
+  setOpenTripChange,
+  setOpenModalCheckout,
+  flat = false,
+}) => {
   const { cartList } = useSelector((state) => state.cart);
   const { configData } = useSelector((state) => state.configData);
+  const Wrapper = flat ? Box : RentalCardWrapper;
+  const wrapperProps = flat
+    ? {
+        sx: {
+          border: (theme) => `1px solid ${theme.palette.divider}`,
+          borderRadius: "8px",
+          p: "15px",
+          backgroundColor: (theme) => theme.palette.background.paper,
+        },
+      }
+    : {};
   return (
-    <Box sx={{ mt: 3 }}>
-      <RentalCardWrapper>
-        <Stack
-          direction="row"
-          justifyContent="space-between"
-
-        >
-          <Typography fontWeight="600" fontSize="1rem">
+    <Box sx={{ mt: flat ? 2.5 : 3 }}>
+      <Wrapper {...wrapperProps}>
+        <Stack direction="row" justifyContent="space-between">
+          <Typography
+            sx={{
+              fontSize: flat ? "18px" : "1rem",
+              fontWeight: flat ? 700 : 600,
+              color: (theme) =>
+                flat ? theme.palette.neutral[1050] : "inherit",
+            }}
+          >
             {t("Trip Details")}
           </Typography>
 
-          { checkOut && <BorderColorOutlinedIcon
-            onClick={() => setOpenModalCheckout?.(true)}
-            sx={{
-              fontSize: "16px",
-              cursor: "pointer",
-              color: (theme) => theme.palette.main,
-            }}
-          />}
+          {checkOut && (
+            <BorderColorOutlinedIcon
+              onClick={() => setOpenModalCheckout?.(true)}
+              sx={{
+                fontSize: "16px",
+                cursor: "pointer",
+                color: (theme) => theme.palette.main,
+              }}
+            />
+          )}
         </Stack>
 
         {/* Trip Information Section */}
         <Box
           sx={{
             borderRadius: 2,
-            mt: 3,
+            mt: flat ? 1.5 : 3,
             mb: 2,
-            border: (theme) => `1px solid ${theme.palette.neutral[200]}`,
+            border: flat
+              ? "none"
+              : (theme) => `1px solid ${theme.palette.neutral[200]}`,
+            backgroundColor: flat
+              ? (theme) => theme.palette.background.default
+              : "transparent",
           }}
         >
           <CardDetailsSingleCard
@@ -73,29 +105,31 @@ const TripDetails = ({ tripDetails, setModalType, setOpenModal,checkOut,setOpenT
                 {tripDetails?.pickup_location?.location_name}
               </Typography>
             </Box>
-            {!checkOut && <Typography
-              onClick={() => {
-                setModalType("map");
-                setOpenModal(true);
-              }}
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                fontSize: { xs: "12px", md: "16px" },
-                color: (theme) => theme.palette.info.main,
-                textDecoration: "underline",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {t("Map View")}{" "}
-              <RoomIcon
-                sx={{
-                  color: (theme) => theme.palette.primary.main,
-                  ml: 0.5,
+            {!checkOut && (
+              <Typography
+                onClick={() => {
+                  setModalType("map");
+                  setOpenModal(true);
                 }}
-              />
-            </Typography>}
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  fontSize: { xs: "12px", md: "16px" },
+                  color: (theme) => theme.palette.info.main,
+                  textDecoration: "underline",
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {t("Map View")}{" "}
+                <RoomIcon
+                  sx={{
+                    color: (theme) => theme.palette.primary.main,
+                    ml: 0.5,
+                  }}
+                />
+              </Typography>
+            )}
           </CardDetailsSingleCard>
 
           <CardDetailsSingleCard
@@ -119,8 +153,8 @@ const TripDetails = ({ tripDetails, setModalType, setOpenModal,checkOut,setOpenT
                 position: "absolute",
                 top: "-15px",
                 left: {
-                  xs:"11%",
-                  md:"4%"
+                  xs: "11%",
+                  md: "4%",
                 },
               }}
             ></Box>
@@ -156,7 +190,12 @@ const TripDetails = ({ tripDetails, setModalType, setOpenModal,checkOut,setOpenT
               sx={{
                 borderRadius: 2,
                 justifyContent: "space-between",
-                border: (theme) => `1px solid ${theme.palette.neutral[200]}`,
+                border: flat
+                  ? "none"
+                  : (theme) => `1px solid ${theme.palette.neutral[200]}`,
+                backgroundColor: flat
+                  ? (theme) => theme.palette.background.default
+                  : "transparent",
               }}
               isShowEdit={false}
               icon={
@@ -178,7 +217,9 @@ const TripDetails = ({ tripDetails, setModalType, setOpenModal,checkOut,setOpenT
                 <Typography sx={{ fontWeight: 500, fontSize: 14 }}>
                   {isCurrentTime(cartList)
                     ? t("Schedule at")
-                    : !checkOut?t("Pickup Time"):t("Pickup Now")}
+                    : !checkOut
+                    ? t("Pickup Time")
+                    : t("Pickup Now")}
                 </Typography>
                 <Typography
                   component="span"
@@ -189,14 +230,13 @@ const TripDetails = ({ tripDetails, setModalType, setOpenModal,checkOut,setOpenT
                   }}
                 >
                   {checkOut
-                    ? (isCurrentTime(cartList)
+                    ? isCurrentTime(cartList)
                       ? FormatedDateWithTime(cartList?.user_data?.pickup_time)
-                      : FormatedDateWithTime(new Date()))
-                    : moment(
-                      tripDetails?.schedule_at,
-                      "YYYY-MM-DD HH:mm:ss"
-                    ).format("DD MMM, YYYY, hh:mm a")}
-
+                      : FormatedDateWithTime(new Date())
+                    : dayjs(
+                        tripDetails?.schedule_at,
+                        "YYYY-MM-DD HH:mm:ss"
+                      ).format("DD MMM, YYYY, hh:mm a")}
                 </Typography>
               </Box>
             </CardDetailsSingleCard>
@@ -207,7 +247,12 @@ const TripDetails = ({ tripDetails, setModalType, setOpenModal,checkOut,setOpenT
               sx={{
                 borderRadius: 2,
                 justifyContent: "space-between",
-                border: (theme) => `1px solid ${theme.palette.neutral[200]}`,
+                border: flat
+                  ? "none"
+                  : (theme) => `1px solid ${theme.palette.neutral[200]}`,
+                backgroundColor: flat
+                  ? (theme) => theme.palette.background.default
+                  : "transparent",
               }}
               isShowEdit={false}
               icon={
@@ -235,30 +280,34 @@ const TripDetails = ({ tripDetails, setModalType, setOpenModal,checkOut,setOpenT
                 >
                   {tripDetails?.trip_type?.replace("_", " ")}
                 </Typography>
-                {tripDetails?.estimated_hours > 0 && tripDetails?.trip_type === "hourly" && (
-                  <Typography
-                    component="span"
-                    sx={{
-                      fontWeight: 400,
-                      fontSize: 14,
-                      color: (theme) => theme.palette.neutral[400],
-                    }}
-                  >
-                    {t("Estimated")} {formatNumber(tripDetails?.estimated_hours)} hr
-                  </Typography>
-                )}
-                {tripDetails?.estimated_hours > 0 && tripDetails?.trip_type === "day_wise" && (
-                  <Typography
-                    component="span"
-                    sx={{
-                      fontWeight: 400,
-                      fontSize: 14,
-                      color: (theme) => theme.palette.neutral[400],
-                    }}
-                  >
-                    {t("Estimated")} {formatNumber(tripDetails?.estimated_hours / 24)} days
-                  </Typography>
-                )}
+                {tripDetails?.estimated_hours > 0 &&
+                  tripDetails?.trip_type === "hourly" && (
+                    <Typography
+                      component="span"
+                      sx={{
+                        fontWeight: 400,
+                        fontSize: 14,
+                        color: (theme) => theme.palette.neutral[400],
+                      }}
+                    >
+                      {t("Estimated")}{" "}
+                      {formatNumber(tripDetails?.estimated_hours)} hr
+                    </Typography>
+                  )}
+                {tripDetails?.estimated_hours > 0 &&
+                  tripDetails?.trip_type === "day_wise" && (
+                    <Typography
+                      component="span"
+                      sx={{
+                        fontWeight: 400,
+                        fontSize: 14,
+                        color: (theme) => theme.palette.neutral[400],
+                      }}
+                    >
+                      {t("Estimated")}{" "}
+                      {formatNumber(tripDetails?.estimated_hours / 24)} days
+                    </Typography>
+                  )}
 
                 {tripDetails?.trip_type === "distance_wise" &&
                   tripDetails?.distance > 0 && (
@@ -280,7 +329,7 @@ const TripDetails = ({ tripDetails, setModalType, setOpenModal,checkOut,setOpenT
             </CardDetailsSingleCard>
           </Grid>
         </Grid>
-      </RentalCardWrapper>
+      </Wrapper>
     </Box>
   );
 };

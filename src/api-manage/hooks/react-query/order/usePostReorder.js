@@ -101,7 +101,8 @@ export const reOrderToastMessageHandler = (apiResponse, isSuccess = true) => {
         t(isRental ? "Car is unavailable" : "Order items is unavailable")
       );
     }
-    if (addedCount > 0) {
+    // A rental reorder goes straight to checkout; there is no cart to point at.
+    if (addedCount > 0 && getCurrentModuleType() !== "rental") {
       toast.success(apiResponse?.message || t("Added to cart successfully"));
     }
 

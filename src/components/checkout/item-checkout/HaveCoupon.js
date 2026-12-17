@@ -23,7 +23,7 @@ import { useQuery } from "react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
-import moment from "moment";
+import dayjs from "dayjs";
 
 import { CouponApi } from "api-manage/another-formated-api/couponApi";
 import { onErrorResponse } from "api-manage/api-error-response/ErrorResponses";
@@ -117,12 +117,12 @@ const couponDescription = (coupon, t) => (
         {t("Minimum order")} {getAmountWithSign(coupon?.min_purchase)}
       </>
     )}
-    {(moment(coupon?.start_date).isValid() ||
-      moment(coupon?.end_date).isValid()) && (
+    {(dayjs(coupon?.start_date).isValid() ||
+      dayjs(coupon?.end_date).isValid()) && (
       <>
         {". "}
-        {t("Validity")}: {moment(coupon?.start_date).format("DD MMM, YYYY")}{" "}
-        {t("to")} {moment(coupon?.end_date).format("DD MMM, YYYY")}
+        {t("Validity")}: {dayjs(coupon?.start_date).format("DD MMM, YYYY")}{" "}
+        {t("to")} {dayjs(coupon?.end_date).format("DD MMM, YYYY")}
       </>
     )}
   </>
@@ -657,63 +657,54 @@ const HaveCoupon = (props) => {
         sx={{
           width: "100%",
           backgroundColor: theme.palette.background.paper,
-          borderRadius: { xs: "10px", md: "14px" },
-          boxShadow: `0 1px 4px ${alpha("#000", 0.06)}`,
-          px: { xs: 2, md: 3 },
-          py: { xs: 1.5, md: 2 },
+          borderRadius: "16px",
+          p: "20px",
         }}
       >
         <Stack
           direction="row"
           alignItems="center"
           justifyContent="space-between"
-          gap={1}
+          gap={2}
         >
-          <Stack spacing={0.25} flex={1} minWidth={0}>
+          <Stack spacing={0.5} flex={1} minWidth={0}>
             <Typography
               sx={{
                 fontWeight: 700,
-                fontSize: { xs: "14px", md: "16px" },
-                color: theme.palette.text.primary,
+                fontSize: "18px",
+                letterSpacing: "-0.54px",
+                color: theme.palette.neutral[1050],
               }}
             >
               {t("Add Coupon")}
             </Typography>
             <Typography
               sx={{
-                fontSize: { xs: "11px", md: "12px" },
-                color: theme.palette.text.secondary,
+                fontSize: "14px",
+                color: theme.palette.neutral[500],
               }}
             >
               {t("To save more use available coupons")}
             </Typography>
           </Stack>
           <IconButton
-            size="small"
             onClick={handleOpen}
             sx={{
-              backgroundColor: alpha(
-                theme.palette.neutral?.[400] || theme.palette.text.secondary,
-                0.12
-              ),
+              width: "36px",
+              height: "36px",
+              backgroundColor: theme.palette.background.secondary,
               borderRadius: "8px",
-              padding: "6px",
-              color: couponInfo
-                ? theme.palette.primary.main
-                : theme.palette.text.primary,
+              color: theme.palette.neutral[1050],
               flexShrink: 0,
               "&:hover": {
-                backgroundColor: alpha(
-                  theme.palette.neutral?.[400] || theme.palette.text.secondary,
-                  0.18
-                ),
+                backgroundColor: theme.palette.background.secondary,
               },
             }}
           >
             {couponInfo ? (
-              <EditOutlinedIcon fontSize="small" />
+              <EditOutlinedIcon sx={{ fontSize: 18 }} />
             ) : (
-              <AddIcon fontSize="small" />
+              <AddIcon sx={{ fontSize: 18 }} />
             )}
           </IconButton>
         </Stack>

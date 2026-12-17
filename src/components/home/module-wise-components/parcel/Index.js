@@ -10,6 +10,7 @@ import { useDispatch, useSelector } from "react-redux";
 import OrderDetailsModal from "../../../order-details-modal/OrderDetailsModal";
 import { getToken } from "helper-functions/getToken";
 import { setParcelData } from "redux/slices/parcelDeliveryInfo";
+import { setOpenSignInModal } from "redux/slices/utils";
 import ModuleSearchBanner from "../shared/ModuleSearchBanner";
 import ParcelSearchPanel from "../../../parcel/ParcelSearchPanel";
 import LastOrdersSection from "../food/LastOrdersSection";
@@ -270,6 +271,7 @@ const Parcel = ({ configData }) => {
                       onSubscribe={() => {
                         if (!hasToken) {
                           toast.error(t("Please login to use this feature"));
+                          dispatch(setOpenSignInModal(true));
                           return;
                         }
                         setProModalOpen(true);

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -26,8 +26,8 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import StarIcon from "@mui/icons-material/Star";
+import CheckIcon from "@mui/icons-material/Check";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import SimpleBar from "simplebar-react";
@@ -47,6 +47,7 @@ import {
   cartItemsTotalAmount,
   getInfoFromZoneData,
   getTotalVariationsPrice,
+  getCartItemPricing,
 } from "../../utils/CustomFunctions";
 import useGetZoneId from "../../api-manage/hooks/react-query/google-api/useGetZone";
 import {
@@ -55,12 +56,7 @@ import {
   out_of_stock,
   not_logged_in_message,
 } from "../../utils/toasterMessages";
-import {
-  setCartPrefs,
-  setClearCart,
-  setIncrementToCartItem,
-  setRemoveItemFromCart,
-} from "../../redux/slices/cart";
+import { setCartPrefs, setClearCart } from "../../redux/slices/cart";
 import useDeleteCartItem from "../../api-manage/hooks/react-query/add-cart/useDeleteCartItem";
 import useCartItemUpdate from "../../api-manage/hooks/react-query/add-cart/useCartItemUpdate";
 import useClearCart from "../../api-manage/hooks/react-query/add-cart/useClearCart";
@@ -85,6 +81,9 @@ import BogoCartItemConnected from "components/added-cart-view/BogoCartItemConnec
 import { isBogoCartRow } from "helper-functions/bogoCartRow";
 import CartDiscountEligibilityBanner from "components/added-cart-view/CartDiscountEligibilityBanner";
 import useGetCartDiscountEligibility from "api-manage/hooks/react-query/add-cart/useGetCartDiscountEligibility";
+import PrescriptionOrderDrawer from "components/home/module-wise-components/pharmacy/PrescriptionOrderDrawer";
+import { scrollPageToTop } from "hooks/useScrollDirection";
+import { productUnavailableData } from "components/checkout/item-checkout/demoData";
 
 const ProPlanSubscriptionModal = dynamic(() =>
   import("../pro-plan/ProPlanSubscriptionModal"),
@@ -123,8 +122,8 @@ const SidebarPrescriptionCard = styled(Box)(({ theme }) => ({
   },
   flexDirection: "row",
   alignItems: "center",
-  gap: "14px",
-  padding: "16px 20px",
+  gap: "12px",
+  padding: "20px",
   "& .prescription-icon": {
     transition: "transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)",
   },
@@ -161,8 +160,7 @@ const CartItemRow = ({ cartItem }) => {
 
   const { mutate: deleteMutate, isLoading: removeIsLoading } =
     useDeleteCartItem();
-  const { mutate: updateMutate, isLoading: qtyIsLoading } =
-    useCartItemUpdate();
+  const { mutate: updateMutate, isLoading: qtyIsLoading } = useCartItemUpdate();
 
   const serverQuantity = Number(cartItem?.quantity) || 1;
   const displayQuantity = serverQuantity;
@@ -175,25 +173,7 @@ const CartItemRow = ({ cartItem }) => {
   }, [serverQuantity, targetQty]);
   const isSyncingQty = qtyIsLoading || targetQty != null;
 
-  const onQuantitySuccess = (res) => {
-    if (res) {
-      res?.forEach((item) => {
-        if (cartItem?.cartItemId === item?.id) {
-          const product = {
-            ...item?.item,
-            cartItemId: item?.id,
-            totalPrice: item?.price,
-            quantity: item?.quantity,
-            food_variations: item?.item?.food_variations,
-            selectedAddons: item?.item?.addons,
-            itemBasePrice: item?.item?.price,
-            selectedOption: item?.variation,
-          };
-          dispatch(setIncrementToCartItem(product));
-        }
-      });
-    }
-  };
+  const onQuantitySuccess = () => {};
 
   const syncQuantityToServer = (nextQty) => {
     const price =
@@ -261,7 +241,6 @@ const CartItemRow = ({ cartItem }) => {
     };
     deleteMutate(cartIdAndGuestId, {
       onSuccess: () => {
-        dispatch(setRemoveItemFromCart(cartItem));
         toast.success(t(cart_item_remove));
       },
       onError: onErrorResponse,
@@ -269,43 +248,13 @@ const CartItemRow = ({ cartItem }) => {
   };
 
   const quantity = displayQuantity;
-  const isFood = cartItem?.module_type === ModuleTypes.FOOD;
 
-  const optionsTotal = (cartItem?.selectedOption ?? []).reduce(
-    (sum, o) =>
-      o?.isSelected === false ? sum : sum + (Number(o?.optionPrice) || 0),
-    0,
-  );
-
-  const addonsTotal = (cartItem?.selectedAddons ?? []).reduce(
-    (sum, a) => sum + (Number(a?.price) || 0) * (Number(a?.quantity) || 0),
-    0,
-  );
-
-  // Addons are never discounted (the discounted/discount-free item price is
-  // what the % or fixed discount applies to; the addon total is added back
-  // afterward on both the discounted and strike-through figures).
-  let basePrice;
-  if (isFood) {
-    basePrice = (Number(cartItem?.price) || 0) + optionsTotal;
-  } else {
-    const variationPrice = Number(cartItem?.selectedOption?.[0]?.price);
-    basePrice =
-      Number.isFinite(variationPrice) && variationPrice > 0
-        ? variationPrice
-        : Number(cartItem?.price) || 0;
-  }
-  const discountValue = Number(cartItem?.discount) || 0;
-  const discountPerUnit =
-    cartItem?.discount_type === "percent" || cartItem?.discount_type === "fixed"
-      ? (discountValue / 100) * basePrice
-      : discountValue;
-  const discountedBasePrice = Math.max(basePrice - discountPerUnit, 0);
-
-  const unitPrice = basePrice + addonsTotal;
-  const discountedUnitPrice = discountedBasePrice + addonsTotal;
-
-  const showStrike = unitPrice > discountedUnitPrice;
+  const {
+    originalPrice: unitPrice,
+    discountedPrice: discountedUnitPrice,
+    hasDiscount,
+  } = getCartItemPricing(cartItem);
+  const showStrike = hasDiscount && unitPrice > discountedUnitPrice;
 
   return (
     <>
@@ -489,7 +438,8 @@ const FreeDeliveryHint = ({ zoneData, sx }) => {
   const isOfferActive =
     freeDelivery?.status === true &&
     (isAllStoreFree ||
-      (freeDelivery?.type === "specific_criteria" && freeDeliveryThreshold > 0));
+      (freeDelivery?.type === "specific_criteria" &&
+        freeDeliveryThreshold > 0));
 
   if (!isOfferActive) return null;
 
@@ -722,22 +672,13 @@ const StoreCartSidebar = ({
   const { t } = useTranslation();
   const router = useRouter();
   const dispatch = useDispatch();
+  const isPharmacy = getCurrentModuleType() === ModuleTypes.PHARMACY;
+  const pharmacyStoreId = isPharmacy && storeDetails?.id ? storeDetails.id : undefined;
+  const [prescriptionDrawerOpen, setPrescriptionDrawerOpen] = useState(false);
 
   const handlePrescriptionClick = () => {
     if (getToken()) {
-      router.push(
-        {
-          pathname: "/checkout",
-          query: {
-            page: "prescription",
-            store_id: storeDetails?.id,
-            ...(storeDetails?.slug && { store_slug: storeDetails.slug }),
-            ...(getCurrentModuleType() && { module: getCurrentModuleType() }),
-          },
-        },
-        undefined,
-        { shallow: true },
-      );
+      setPrescriptionDrawerOpen(true);
     } else {
       toast.error(t(not_logged_in_message));
     }
@@ -813,8 +754,13 @@ const StoreCartSidebar = ({
   // charged.
   const [extraPackaging, setExtraPackaging] = useState(false);
   const [addCutlery, setAddCutlery] = useState(true);
-  const [unavailableExpanded, setUnavailableExpanded] = useState(false);
-  const [unavailableChoice, setUnavailableChoice] = useState("remove");
+  const unavailableTriggerRef = useRef(null);
+  const [unavailableAnchorEl, setUnavailableAnchorEl] = useState(null);
+  const [unavailableChoice, setUnavailableChoice] = useState(
+    productUnavailableData[0],
+  );
+  const [unavailableChoiceTouched, setUnavailableChoiceTouched] =
+    useState(false);
   const [subtotalCollapsed, setSubtotalCollapsed] = useState(false);
 
   // Mirror the sidebar's packaging / cutlery / unavailable-item preferences
@@ -827,10 +773,18 @@ const StoreCartSidebar = ({
         extraPackaging,
         addCutlery,
         unavailableChoice,
+        unavailableChoiceTouched,
         monthlySubscribe: monthlyOrder,
       }),
     );
-  }, [extraPackaging, addCutlery, unavailableChoice, monthlyOrder, dispatch]);
+  }, [
+    extraPackaging,
+    addCutlery,
+    unavailableChoice,
+    unavailableChoiceTouched,
+    monthlyOrder,
+    dispatch,
+  ]);
 
   useEffect(() => {
     if (!monthlySubKey) return;
@@ -994,80 +948,29 @@ const StoreCartSidebar = ({
   const subtotal =
     moduleCartList?.reduce((sum, item) => {
       const itemQty = Number(item?.quantity) || 1;
-      const isFood = item?.module_type === ModuleTypes.FOOD;
       const bundleDetails = item?.bundle_details;
 
-      let discountedUnitPrice;
-      if (bundleDetails?.bundle_id) {
-        // Bundle's own discount is already reflected in `price`/`final_price`;
-        // the item-level discount fields don't apply to bundle rows.
-        discountedUnitPrice =
-          Number(bundleDetails?.final_price ?? item?.price) || 0;
-      } else {
-        let unitPrice;
-        if (isFood) {
-          const optionsTotal = (item?.selectedOption ?? []).reduce(
-            (s, o) =>
-              o?.isSelected === false ? s : s + (Number(o?.optionPrice) || 0),
-            0,
-          );
-          unitPrice = (Number(item?.price) || 0) + optionsTotal;
-        } else {
-          const variationPrice = Number(item?.selectedOption?.[0]?.price);
-          unitPrice =
-            Number.isFinite(variationPrice) && variationPrice > 0
-              ? variationPrice
-              : Number(item?.price) || 0;
-        }
+      // Bundle's own discount is already reflected in `price`/`final_price`;
+      // the item-level discount fields don't apply to bundle rows.
+      const discountedUnitPrice = bundleDetails?.bundle_id
+        ? Number(bundleDetails?.final_price ?? item?.price) || 0
+        : getCartItemPricing(item).discountedPrice;
 
-        const discountValue = Number(item?.discount) || 0;
-        const discountPerUnit =
-          item?.discount_type === "percent" || item?.discount_type === "fixed"
-            ? (discountValue / 100) * unitPrice
-            : discountValue;
-        discountedUnitPrice = Math.max(unitPrice - discountPerUnit, 0);
-      }
-
-      const addons = item?.selectedAddons ?? [];
-      const addonsTotal = addons.reduce(
-        (t, a) => t + (Number(a?.price) || 0) * (Number(a?.quantity) || 0),
-        0,
-      );
-
-      return sum + discountedUnitPrice * itemQty + addonsTotal;
+      return sum + discountedUnitPrice * itemQty;
     }, 0) ?? 0;
 
   const originalSubtotal = moduleCartList?.reduce((sum, item) => {
     const itemQty = item?.quantity || 1;
-    const isFood = item?.module_type === ModuleTypes.FOOD;
     const bundleDetails = item?.bundle_details;
-    let unitPrice;
-    if (bundleDetails?.bundle_id) {
-      // A bundle row's `price` is already the discounted bundle price — the
-      // "before discount" reference is `bundle_details.base_price`, or this
-      // row's own discount never shows up in Items Total.
-      unitPrice = Number(bundleDetails?.base_price) || 0;
-    } else if (isFood) {
-      // Food: variation values are additive on top of the base price.
-      unitPrice =
-        (item?.price || 0) + getTotalVariationsPrice(item?.food_variations);
-    } else {
-      // Grocery / pharmacy / ecommerce: the selected variation in
-      // `selectedOption[0].price` IS the line price (replaces the base
-      // `item.price`). Fall back to base when no variation is picked.
-      const variationPrice = Number(item?.selectedOption?.[0]?.price);
-      unitPrice =
-        Number.isFinite(variationPrice) && variationPrice > 0
-          ? variationPrice
-          : Number(item?.price) || 0;
-    }
-    // Addons are priced by the addon's own quantity, independent of item qty.
-    const addons = item?.selectedAddons ?? item?.addons ?? [];
-    const addonTotal = addons.reduce(
-      (t, a) => t + (Number(a?.price) || 0) * (Number(a?.quantity) || 0),
-      0,
-    );
-    return sum + unitPrice * itemQty + addonTotal;
+
+    // A bundle row's `price` is already the discounted bundle price — the
+    // "before discount" reference is `bundle_details.base_price`, or this
+    // row's own discount never shows up in Items Total.
+    const unitPrice = bundleDetails?.bundle_id
+      ? Number(bundleDetails?.base_price) || 0
+      : getCartItemPricing(item).originalPrice;
+
+    return sum + unitPrice * itemQty;
   }, 0);
 
   const showOriginalSubtotal =
@@ -1103,8 +1006,6 @@ const StoreCartSidebar = ({
       onError: onErrorResponse,
     });
   };
-  console.log("ddd", configData);
-
   const token =
     typeof window !== "undefined" ? localStorage.getItem("token") : null;
 
@@ -1122,6 +1023,13 @@ const StoreCartSidebar = ({
   };
 
   const handleCheckout = () => {
+    const minimumOrder = Number(storeDetails?.minimum_order) || 0;
+    if (moduleCartList?.length > 0 && Number(subtotal) < minimumOrder) {
+      toast.error(
+        `${t("Minimum order amount is")} ${getAmountWithSign(minimumOrder)}`,
+      );
+      return;
+    }
     if (
       moduleCartList?.length > 0 &&
       !token &&
@@ -1135,7 +1043,7 @@ const StoreCartSidebar = ({
         .push({ pathname: "/checkout", query: checkoutQuery }, undefined, {
           shallow: true,
         })
-        .then(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+        .then(() => scrollPageToTop());
       return;
     }
     if (moduleCartList?.length === 0) {
@@ -1153,7 +1061,7 @@ const StoreCartSidebar = ({
       .push({ pathname: "/checkout", query: checkoutQuery }, undefined, {
         shallow: true,
       })
-      .then(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+      .then(() => scrollPageToTop());
   };
 
   return (
@@ -1172,10 +1080,10 @@ const StoreCartSidebar = ({
           <SidebarPrescriptionCard sx={{ alignItems: "center" }}>
             <Stack
               sx={{
-                width: 40,
-                height: 40,
-                borderRadius: "10px",
-                backgroundColor: alpha(theme.palette.primary.main, 0.06),
+                width: 44,
+                height: 44,
+                borderRadius: "8px",
+                backgroundColor: theme.palette.background.default,
                 alignItems: "center",
                 justifyContent: "center",
                 flexShrink: 0,
@@ -1186,7 +1094,7 @@ const StoreCartSidebar = ({
                 style={{
                   fontSize: "22px",
                   display: "flex",
-                  color: theme.palette.primary.main,
+                  color: theme.palette.neutral[1050],
                 }}
               />
             </Stack>
@@ -1196,51 +1104,45 @@ const StoreCartSidebar = ({
                 justifyContent: "space-between",
                 alignItems: "center",
                 width: "100%",
+                gap: "12px",
               }}
             >
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography
                   sx={{
-                    fontSize: "15px",
-                    fontWeight: 600,
-                    color: theme.palette.text.primary,
-                    lineHeight: 1.3,
-                    letterSpacing: "-0.3px",
-                    fontFamily: "'DM Sans', sans-serif",
+                    fontSize: "18px",
+                    fontWeight: 700,
+                    color: theme.palette.neutral[1050],
+                    lineHeight: 1.1,
+                    letterSpacing: "-0.54px",
                   }}
                 >
                   {t("Prescription Order")}
                 </Typography>
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  gap="4px"
-                  sx={{ mt: "2px" }}
+                <Typography
+                  sx={{
+                    fontSize: "14px",
+                    fontWeight: 400,
+                    color: theme.palette.neutral[500],
+                    lineHeight: 1.3,
+                    mt: "4px",
+                  }}
                 >
-                  <Typography
-                    sx={{
-                      fontSize: "13px",
-                      fontWeight: 400,
-                      color: theme.palette.primary.main,
-                      lineHeight: 1,
-                      fontFamily: "'DM Sans', sans-serif",
-                    }}
-                  >
-                    {t("Get your medicine as prescribed.")}
-                  </Typography>
-                </Stack>
+                  {t("Get your medicine as prescribed")}
+                </Typography>
               </Box>
               <IconButton
                 onClick={handlePrescriptionClick}
                 size="small"
                 sx={{
-                  backgroundColor: alpha(theme.palette.primary.main, 0.08),
+                  backgroundColor: theme.palette.background.secondary,
                   color: theme.palette.primary.main,
-                  width: 32,
-                  height: 32,
+                  width: 36,
+                  height: 36,
+                  borderRadius: "8px",
                   flexShrink: 0,
                   "&:hover": {
-                    backgroundColor: alpha(theme.palette.primary.main, 0.16),
+                    backgroundColor: theme.palette.background.secondary,
                   },
                 }}
               >
@@ -1252,6 +1154,13 @@ const StoreCartSidebar = ({
             </Box>
           </SidebarPrescriptionCard>
         ) : null}
+        <PrescriptionOrderDrawer
+          mode="store"
+          storeId={storeDetails?.id}
+          storeSlug={storeDetails?.slug}
+          open={prescriptionDrawerOpen}
+          onClose={() => setPrescriptionDrawerOpen(false)}
+        />
         {/* Header */}
         <SidebarCartLayout>
           <Stack
@@ -1404,218 +1313,227 @@ const StoreCartSidebar = ({
               <FreeDeliveryHint zoneData={zoneData} sx={{ mt: 1 }} />
             </Stack>
           ) : (
-            <SimpleBar
-              style={{ maxHeight: "calc(90vh - 420px)", width: "100%" }}
+            <Box
+              sx={{
+                "& .simplebar-scrollbar:before": {
+                  backgroundColor: "#c1c1c1",
+                  opacity: 1,
+                  borderRadius: "8px",
+                },
+                "& .simplebar-track.simplebar-vertical": {
+                  width: "6px",
+                },
+              }}
             >
-              <Stack sx={{ px: 2.5, pb: 1 }}>
-                {/* Items section with border */}
-                <Stack
-                  sx={{
-                    border: `1px solid ${theme.palette.divider}`,
-                    borderRadius: "8px",
-                    overflow: "hidden",
-                  }}
-                >
-                  {/* Items label */}
-                  <Typography
-                    sx={{
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      color: theme.palette.text.primary,
-                      pt: 1.5,
-                      px: 1.5,
-                      pb: 0.5,
-                    }}
-                  >
-                    {t("Items")}
-                  </Typography>
-                  <Stack>
-                    {moduleCartList.map((item) =>
-                      isBogoCartRow(item) ? (
-                        <BogoCartItemConnected
-                          key={item?.bogo_details?.bogo_group_id}
-                          row={item}
-                        />
-                      ) : isBundleCartRow(item) ? (
-                        <CartBundleItemConnected
-                          key={item?.bundle_details?.bundle_group_id}
-                          row={item}
-                        />
-                      ) : (
-                        <CartItemRow
-                          key={item?.cartItemId || item?.id}
-                          cartItem={item}
-                        />
-                      ),
-                    )}
-                  </Stack>
-                </Stack>
-
-                <FreeDeliveryHint zoneData={zoneData} sx={{ mt: 1 }} />
-
-                {/* Add To Monthly Order — grocery & pharmacy only, hidden when any cart item is a flash sale */}
-                {[ModuleTypes.GROCERY, ModuleTypes.PHARMACY].includes(
-                  getCurrentModuleType(),
-                ) &&
-                configData?.monthly_order_reminder &&
-                !hasFlashSaleItem ? (
+              <SimpleBar
+                style={{ maxHeight: "calc(90vh - 420px)", width: "100%" }}
+              >
+                <Stack sx={{ px: 2.5, pb: 1 }}>
+                  {/* Items section with border */}
                   <Stack
-                    direction="row"
-                    alignItems="center"
-                    justifyContent="space-between"
                     sx={{
-                      mt: 1.5,
-                      px: 1.25,
-                      py: 1,
-                      borderRadius: 1,
-                      backgroundColor: alpha(
-                        theme.palette.warning?.main || "#F59E0B",
-                        0.12,
-                      ),
+                      border: `1px solid ${theme.palette.divider}`,
+                      borderRadius: "8px",
+                      overflow: "hidden",
                     }}
                   >
-                    <Stack direction="row" alignItems="center" spacing={0.75}>
-                      <Box
-                        sx={{
-                          width: 16,
-                          height: 16,
-                          borderRadius: "50%",
-                          backgroundColor:
-                            theme.palette.warning?.main || "#F59E0B",
-                          color: "#fff",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: 11,
-                          fontWeight: 700,
-                        }}
-                      >
-                        i
-                      </Box>
-                      <Typography
-                        sx={{
-                          fontSize: "13px",
-                          fontWeight: 600,
-                          color: theme.palette.text.primary,
-                        }}
-                      >
-                        {t("Add To Monthly Order")}
-                      </Typography>
-                      <MonthlyOrderInfo />
-                    </Stack>
-                    <Checkbox
-                      checked={monthlyOrder}
-                      onChange={(e) => {
-                        if (!token) {
-                          toast.error(t("Please login to use this feature"));
-                          setModalFor("sign-in");
-                          setAuthOpen(true);
-                          return;
-                        }
-                        setMonthlyOrder(e.target.checked);
+                    {/* Items label */}
+                    <Typography
+                      sx={{
+                        fontSize: "13px",
+                        fontWeight: 700,
+                        color: theme.palette.text.primary,
+                        pt: 1.5,
+                        px: 1.5,
+                        pb: 0.5,
                       }}
-                      size="small"
-                      sx={{ p: 0.25 }}
-                      name="monthly_subscribe"
-                    />
+                    >
+                      {t("Items")}
+                    </Typography>
+                    <Stack>
+                      {moduleCartList.map((item) =>
+                        isBogoCartRow(item) ? (
+                          <BogoCartItemConnected
+                            key={item?.bogo_details?.bogo_group_id}
+                            row={item}
+                          />
+                        ) : isBundleCartRow(item) ? (
+                          <CartBundleItemConnected
+                            key={item?.bundle_details?.bundle_group_id}
+                            row={item}
+                          />
+                        ) : (
+                          <CartItemRow
+                            key={item?.cartItemId || item?.id}
+                            cartItem={item}
+                          />
+                        ),
+                      )}
+                    </Stack>
                   </Stack>
-                ) : null}
 
-                {/* Settings rows */}
-                <Stack sx={{ mt: 2 }}>
-                  {extraPackagingAmount > 0 && (
+                  <FreeDeliveryHint zoneData={zoneData} sx={{ mt: 1 }} />
+
+                  {/* Add To Monthly Order — grocery & pharmacy only, hidden when any cart item is a flash sale */}
+                  {[ModuleTypes.GROCERY, ModuleTypes.PHARMACY].includes(
+                    getCurrentModuleType(),
+                  ) &&
+                  configData?.monthly_order_reminder &&
+                  !hasFlashSaleItem ? (
                     <Stack
                       direction="row"
                       alignItems="center"
                       justifyContent="space-between"
                       sx={{
-                        pb: 1.5,
-                        mb: 1.5,
-                        borderBottom: `1px solid ${theme.palette.divider}`,
+                        mt: 1.5,
+                        px: 1.25,
+                        py: 1,
+                        borderRadius: 1,
+                        backgroundColor: alpha(
+                          theme.palette.warning?.main || "#F59E0B",
+                          0.12,
+                        ),
                       }}
                     >
-                      <Stack spacing={0.25} flex={1} minWidth={0}>
+                      <Stack direction="row" alignItems="center" spacing={0.75}>
+                        <Box
+                          sx={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: "50%",
+                            backgroundColor:
+                              theme.palette.warning?.main || "#F59E0B",
+                            color: "#fff",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 11,
+                            fontWeight: 700,
+                          }}
+                        >
+                          i
+                        </Box>
                         <Typography
                           sx={{
-                            fontSize: "16px",
+                            fontSize: "13px",
                             fontWeight: 600,
                             color: theme.palette.text.primary,
                           }}
                         >
-                          {t("Need Extra Packaging?")}
+                          {t("Add To Monthly Order")}
                         </Typography>
-                        <Typography
-                          sx={{
-                            fontSize: "11.5px",
-                            color: theme.palette.text.secondary,
-                          }}
-                        >
-                          {`${t("An additional")} ${getAmountWithSign(
-                            extraPackagingAmount,
-                          )} ${t("will be applied.")}`}
-                        </Typography>
+                        <MonthlyOrderInfo />
                       </Stack>
                       <Checkbox
-                        checked={extraPackaging}
-                        onChange={(e) => setExtraPackaging(e.target.checked)}
+                        checked={monthlyOrder}
+                        onChange={(e) => {
+                          if (!token) {
+                            toast.error(t("Please login to use this feature"));
+                            setModalFor("sign-in");
+                            setAuthOpen(true);
+                            return;
+                          }
+                          setMonthlyOrder(e.target.checked);
+                        }}
                         size="small"
                         sx={{ p: 0.25 }}
+                        name="monthly_subscribe"
                       />
                     </Stack>
-                  )}
+                  ) : null}
 
-                  {getCurrentModuleType() !== ModuleTypes.GROCERY && (
-                    <Stack
-                      direction="row"
-                      alignItems="center"
-                      justifyContent="space-between"
-                      sx={{
-                        pb: 1.5,
-                        mb: 1.5,
-                        borderBottom: `1px solid ${theme.palette.divider}`,
-                      }}
-                    >
-                      <Stack spacing={0.25} flex={1} minWidth={0}>
-                        <Typography
-                          sx={{
-                            fontSize: "16px",
-                            fontWeight: 600,
-                            color: theme.palette.text.primary,
-                          }}
-                        >
-                          {t("Add Cutlery")}
-                        </Typography>
-                        <Typography
-                          sx={{
-                            fontSize: "11.5px",
-                            color: theme.palette.text.secondary,
-                          }}
-                        >
-                          {t(
-                            "If available, your order will come with cutlery.",
-                          )}
-                        </Typography>
+                  {/* Settings rows */}
+                  <Stack sx={{ mt: 2 }}>
+                    {extraPackagingAmount > 0 && (
+                      <Stack
+                        direction="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                        sx={{
+                          pb: 1.5,
+                          mb: 1.5,
+                          borderBottom: `1px solid ${theme.palette.divider}`,
+                        }}
+                      >
+                        <Stack spacing={0.25} flex={1} minWidth={0}>
+                          <Typography
+                            sx={{
+                              fontSize: "16px",
+                              fontWeight: 600,
+                              color: theme.palette.text.primary,
+                            }}
+                          >
+                            {t("Need Extra Packaging?")}
+                          </Typography>
+                          <Typography
+                            sx={{
+                              fontSize: "11.5px",
+                              color: theme.palette.text.secondary,
+                            }}
+                          >
+                            {`${t("An additional")} ${getAmountWithSign(
+                              extraPackagingAmount,
+                            )} ${t("will be applied.")}`}
+                          </Typography>
+                        </Stack>
+                        <Checkbox
+                          checked={extraPackaging}
+                          onChange={(e) => setExtraPackaging(e.target.checked)}
+                          size="small"
+                          sx={{ p: 0.25 }}
+                        />
                       </Stack>
-                      <CustomSwitch
-                        checked={addCutlery}
-                        onChange={(e) => setAddCutlery(e.target.checked)}
-                        noimage="true"
-                      />
-                    </Stack>
-                  )}
+                    )}
 
-                  <Stack
-                    spacing={0.5}
-                    sx={{
-                      pb: 1.5,
-                    }}
-                  >
+                    {![ModuleTypes.GROCERY, ModuleTypes.PHARMACY].includes(
+                      getCurrentModuleType(),
+                    ) && (
+                      <Stack
+                        direction="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                        sx={{
+                          pb: 1.5,
+                          mb: 1.5,
+                          borderBottom: `1px solid ${theme.palette.divider}`,
+                        }}
+                      >
+                        <Stack spacing={0.25} flex={1} minWidth={0}>
+                          <Typography
+                            sx={{
+                              fontSize: "16px",
+                              fontWeight: 600,
+                              color: theme.palette.text.primary,
+                            }}
+                          >
+                            {t("Add Cutlery")}
+                          </Typography>
+                          <Typography
+                            sx={{
+                              fontSize: "11.5px",
+                              color: theme.palette.text.secondary,
+                            }}
+                          >
+                            {t(
+                              "If available, your order will come with cutlery.",
+                            )}
+                          </Typography>
+                        </Stack>
+                        <CustomSwitch
+                          checked={addCutlery}
+                          onChange={(e) => setAddCutlery(e.target.checked)}
+                          noimage="true"
+                        />
+                      </Stack>
+                    )}
+
                     <Stack
+                      ref={unavailableTriggerRef}
                       direction="row"
                       alignItems="center"
                       justifyContent="space-between"
-                      sx={{ cursor: "pointer" }}
-                      onClick={() => setUnavailableExpanded((v) => !v)}
+                      sx={{ cursor: "pointer", pb: 1.5 }}
+                      onClick={(e) => setUnavailableAnchorEl(e.currentTarget)}
                     >
                       <Stack spacing={0.25} flex={1} minWidth={0}>
                         <Typography
@@ -1627,140 +1545,153 @@ const StoreCartSidebar = ({
                         >
                           {t("If Any Items Is Not Available")}
                         </Typography>
-                        <Typography
-                          sx={{
-                            fontSize: "11.5px",
-                            color: theme.palette.text.secondary,
-                          }}
-                        >
-                          {unavailableChoice === "remove"
-                            ? t("Remove it form my cart")
-                            : t("Call me ASAP")}
-                        </Typography>
-                      </Stack>
-                      {unavailableExpanded ? (
-                        <KeyboardArrowUpIcon sx={{ fontSize: 22 }} />
-                      ) : (
-                        <KeyboardArrowDownIcon sx={{ fontSize: 22 }} />
-                      )}
-                    </Stack>
-                    {unavailableExpanded && (
-                      <Stack
-                        spacing={0.5}
-                        sx={{
-                          p: 1.25,
-                          borderRadius: 2,
-                          backgroundColor: alpha(
-                            theme.palette.text.primary,
-                            0.03,
-                          ),
-                        }}
-                      >
-                        {[
-                          ["remove", t("Remove it form my cart")],
-                          ["call", t("Call me ASAP")],
-                        ].map(([key, label]) => (
-                          <Stack
-                            key={key}
-                            direction="row"
-                            alignItems="center"
-                            spacing={1}
-                            sx={{ cursor: "pointer" }}
-                            onClick={() => setUnavailableChoice(key)}
+                        {unavailableChoiceTouched && (
+                          <Typography
+                            sx={{
+                              fontSize: "11.5px",
+                              color: theme.palette.text.secondary,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
                           >
-                            <Box
+                            {t(unavailableChoice)}
+                          </Typography>
+                        )}
+                      </Stack>
+                      <KeyboardArrowDownIcon
+                        sx={{ fontSize: 22, color: theme.palette.text.secondary }}
+                      />
+                    </Stack>
+                    <Popover
+                      open={Boolean(unavailableAnchorEl)}
+                      anchorEl={unavailableAnchorEl}
+                      onClose={() => setUnavailableAnchorEl(null)}
+                      anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+                      transformOrigin={{ vertical: "top", horizontal: "left" }}
+                      disableRestoreFocus
+                      PaperProps={{
+                        sx: {
+                          borderRadius: "10px",
+                          boxShadow: "0px 8px 24px rgba(0,0,0,0.12)",
+                          width: unavailableTriggerRef.current?.offsetWidth,
+                          mt: "6px",
+                          py: 0.5,
+                        },
+                      }}
+                    >
+                      <Stack>
+                        {productUnavailableData.map((option) => {
+                          const isSelected = unavailableChoice === option;
+                          return (
+                            <Stack
+                              key={option}
+                              direction="row"
+                              alignItems="center"
+                              justifyContent="space-between"
+                              spacing={1}
                               sx={{
-                                width: 14,
-                                height: 14,
-                                borderRadius: "50%",
-                                border: `2px solid ${
-                                  unavailableChoice === key
-                                    ? theme.palette.primary.main
-                                    : theme.palette.divider
-                                }`,
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                flexShrink: 0,
+                                px: 2,
+                                py: 1.25,
+                                cursor: "pointer",
+                                backgroundColor: isSelected
+                                  ? theme.palette.background.secondary
+                                  : "transparent",
+                                "&:hover": {
+                                  backgroundColor: theme.palette.background.secondary,
+                                },
+                              }}
+                              onClick={() => {
+                                setUnavailableChoice(option);
+                                setUnavailableChoiceTouched(true);
+                                setUnavailableAnchorEl(null);
                               }}
                             >
-                              {unavailableChoice === key && (
-                                <Box
+                              <Typography
+                                sx={{
+                                  fontSize: "13px",
+                                  fontWeight: isSelected ? 700 : 400,
+                                  color: theme.palette.text.primary,
+                                }}
+                              >
+                                {t(option)}
+                              </Typography>
+                              {isSelected && (
+                                <CheckIcon
                                   sx={{
-                                    width: 6,
-                                    height: 6,
-                                    borderRadius: "50%",
-                                    backgroundColor: theme.palette.primary.main,
+                                    fontSize: 18,
+                                    color: theme.palette.text.primary,
+                                    flexShrink: 0,
                                   }}
                                 />
                               )}
-                            </Box>
-                            <Typography fontSize={12.5}>{label}</Typography>
-                          </Stack>
-                        ))}
+                            </Stack>
+                          );
+                        })}
                       </Stack>
-                    )}
+                    </Popover>
                   </Stack>
-                </Stack>
 
-                {/* Pro Plan: subscribe banner for non-members, savings banner
+                  {/* Pro Plan: subscribe banner for non-members, savings banner
                 for active members. Hidden entirely when the feature flag
                 (configData.pro_member_status) is off. */}
 
-                {/* Also Brought Together — falls back to demo data when the
+                  {/* Also Brought Together — falls back to demo data when the
                 backend hasn't returned related_items yet. */}
-                {(() => {
-                  const broughtItems = suggestedItems;
-                  if (broughtItems.length === 0) return null;
-                  return (
-                    <Box
-                      sx={{
-                        mt: 2,
-                        pt: 1.5,
-                        pb: 1.5,
-                        pl: 1.5,
-                        borderRadius: "14px",
-                        backgroundColor:
-                          theme.palette.background?.secondary ||
-                          theme.palette.neutral?.[100] ||
-                          "#F5F5F5",
-                      }}
-                    >
-                      <Typography
+                  {(() => {
+                    const broughtItems = suggestedItems;
+                    if (broughtItems.length === 0) return null;
+                    return (
+                      <Box
                         sx={{
-                          mb: 1.25,
-                          pr: 1.5,
-                          fontSize: "14px",
-                          fontWeight: 700,
-                          color: theme.palette.text.primary,
+                          mt: 2,
+                          pt: 1.5,
+                          pb: 1.5,
+                          pl: 1.5,
+                          borderRadius: "14px",
+                          backgroundColor:
+                            theme.palette.background?.secondary ||
+                            theme.palette.neutral?.[100] ||
+                            "#F5F5F5",
                         }}
                       >
-                        {t("Frequently Bought Together")}
-                      </Typography>
-                      <CustomSlider
-                        items={broughtItems}
-                        getKey={(rel) => rel?.id}
-                        renderItem={(rel) => (
-                          <NewProductCard
-                            variant="vertical"
-                            item={rel}
-                            isPharmacy={
-                              ModuleTypes.PHARMACY === getCurrentModuleType()
-                            }
-                            isStore
-                            cardWidth={{ xs: "120px", md: "120px" }}
-                          />
-                        )}
-                        arrowVariant="none"
-                        speed={400}
-                        slidesPerView={Math.min(2.5, broughtItems.length)}
-                        spaceBetween={8}
-                      />
-                    </Box>
-                  );
-                })()}
-              </Stack>
-            </SimpleBar>
+                        <Typography
+                          sx={{
+                            mb: 1.25,
+                            pr: 1.5,
+                            fontSize: "14px",
+                            fontWeight: 700,
+                            color: theme.palette.text.primary,
+                          }}
+                        >
+                          {t("Frequently Bought Together")}
+                        </Typography>
+                        <CustomSlider
+                          items={broughtItems}
+                          getKey={(rel) => rel?.id}
+                          renderItem={(rel) => (
+                            <NewProductCard
+                              variant="vertical"
+                              item={rel}
+                              isPharmacy={
+                                ModuleTypes.PHARMACY === getCurrentModuleType()
+                              }
+                              isStore
+                              cardWidth={{ xs: "120px", md: "120px" }}
+                              storeId={pharmacyStoreId}
+                            />
+                          )}
+                          arrowVariant="none"
+                          speed={400}
+                          slidesPerView={Math.min(2.5, broughtItems.length)}
+                          spaceBetween={8}
+                        />
+                      </Box>
+                    );
+                  })()}
+                </Stack>
+              </SimpleBar>
+            </Box>
           )}
 
           {/* Footer with subtotal and checkout */}

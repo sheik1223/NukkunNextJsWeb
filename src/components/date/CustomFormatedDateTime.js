@@ -1,15 +1,18 @@
 import React from "react";
 import { useSelector } from "react-redux";
-import moment from "moment/moment";
+import dayjs from "dayjs";
+import localizedFormat from "dayjs/plugin/localizedFormat";
+
+dayjs.extend(localizedFormat);
 
 const CustomFormatedDateTime = ({ date }) => {
   const { configData } = useSelector((state) => state.configData);
   let timeFormat = configData?.timeformat;
 
   if (timeFormat === "12") {
-    return moment(date).format("ll hh:mm a");
+    return dayjs(date).format("ll hh:mm a");
   } else {
-    return moment(date).format("ll HH:mm");
+    return dayjs(date).format("ll HH:mm");
   }
 };
 

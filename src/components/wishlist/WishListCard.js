@@ -81,22 +81,9 @@ const WishListCard = ({ item, onOpenModal }) => {
       });
     }
   }, [item]);
-  const handleSuccess = (res) => {
-    if (res) {
-      let product = {};
-      res?.forEach((item) => {
-        product = {
-          ...item?.item,
-          cartItemId: item?.id,
-          quantity: item?.quantity,
-          totalPrice: item?.price,
-          selectedOption: [],
-        };
-      });
-      reduxDispatch(setCart(product));
-      toast.success(t("Item added to cart"));
-      dispatch({ type: ACTION.setClearCartModal, payload: false });
-    }
+  const handleSuccess = () => {
+    toast.success(t("Item added to cart"));
+    dispatch({ type: ACTION.setClearCartModal, payload: false });
   };
   const addToCartHandler = () => {
     if (cartList.length > 0) {

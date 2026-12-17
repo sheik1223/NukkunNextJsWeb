@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Pagination, Mousewheel, FreeMode } from "swiper/modules";
 import "swiper/css";
@@ -50,8 +50,7 @@ const NavBtn = ({ onClick, icon, disabled }) => {
         width: 28,
         height: 28,
         borderRadius: "9999px",
-        backgroundColor: "background.paper",
-        border: `1px solid ${theme.palette.divider}`,
+        backgroundColor: "background.secondary",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -60,7 +59,7 @@ const NavBtn = ({ onClick, icon, disabled }) => {
         opacity: disabled ? 0.35 : 1,
         transition: "opacity 0.2s, background-color 0.2s",
         "&:hover": {
-          backgroundColor: disabled ? "background.paper" : "action.hover",
+          backgroundColor: disabled ? "background.secondary" : "action.hover",
         },
       }}
     >
@@ -207,6 +206,39 @@ const CustomSlider = ({
 
   const prevIcon = isRTL ? "angle-small-right" : "angle-small-left";
   const nextIcon = isRTL ? "angle-small-left" : "angle-small-right";
+
+  // The slides are built once per change of their inputs, not on every render.
+  // This component sets state while a slider is dragged (edges, slide change),
+  // and rebuilding the elements then re-rendered every card (a 26-card slider
+  // froze for hundreds of ms on a throttled phone). Unchanged elements let
+  // React skip the cards.
+  const slides = useMemo(
+    () =>
+      items.map((item, i) => (
+        <SwiperSlide
+          key={resolveKey(item, i)}
+          style={slidesPerView === "auto" ? { width: "auto" } : undefined}
+        >
+          <Box
+            sx={{
+              width: slidesPerView === "auto" ? "auto" : "100%",
+              minWidth: 0,
+              ...(stretchItems &&
+                slidesPerView !== "auto" && {
+                  "& > *": {
+                    width: "100% !important",
+                    maxWidth: "100% !important",
+                  },
+                }),
+            }}
+          >
+            {renderItem ? renderItem(item, i) : null}
+          </Box>
+        </SwiperSlide>
+      )),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, renderItem, getKey, slidesPerView, stretchItems]
+  );
 
   const modules = [];
   if (mousewheel) modules.push(Mousewheel);
@@ -371,28 +403,7 @@ const CustomSlider = ({
               swiperProps.onFromEdge?.(swiper);
             }}
           >
-            {items.map((item, i) => (
-              <SwiperSlide
-                key={resolveKey(item, i)}
-                style={slidesPerView === "auto" ? { width: "auto" } : undefined}
-              >
-                <Box
-                  sx={{
-                    width: slidesPerView === "auto" ? "auto" : "100%",
-                    minWidth: 0,
-                    ...(stretchItems &&
-                      slidesPerView !== "auto" && {
-                        "& > *": {
-                          width: "100% !important",
-                          maxWidth: "100% !important",
-                        },
-                      }),
-                  }}
-                >
-                  {renderItem ? renderItem(item, i) : null}
-                </Box>
-              </SwiperSlide>
-            ))}
+            {slides}
           </Swiper>
         </Box>
 

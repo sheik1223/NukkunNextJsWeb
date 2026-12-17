@@ -106,7 +106,12 @@ export const getServerSideProps: GetServerSideProps<
     return { notFound: true };
   }
 
-  let moduleType = await findModuleTypeByParam(moduleParam, language);
+  const [moduleTypeResult, baseProps] = await Promise.all([
+    findModuleTypeByParam(moduleParam, language),
+    getCommonServerSideProps(context, "home_page"),
+  ]);
+
+  let moduleType = moduleTypeResult;
   if (!isValidModuleKey(moduleType) && isValidModuleKey(moduleParam)) {
     moduleType = moduleParam;
   }
@@ -115,7 +120,6 @@ export const getServerSideProps: GetServerSideProps<
   }
   const moduleKey: ModuleKey = moduleType;
 
-  const baseProps = await getCommonServerSideProps(context, "home_page");
   const configData = (baseProps as any).props?.configData ?? null;
 
   if (slugSegments.length !== 1) {

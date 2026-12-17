@@ -7,7 +7,7 @@ import { getGuestId } from "helper-functions/getToken";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import { ModuleTypes } from "helper-functions/moduleTypes";
 import { service_search_suggestion_api } from "components/home/module-wise-components/service/service-api-manage/ApiRoutes";
-import { getApiCollection } from "../../../getApiContent";
+import { getApiContent } from "../../../getApiContent";
 
 const getData = async (key) => {
   if (key !== "") {
@@ -31,7 +31,12 @@ const getData = async (key) => {
       };
     }
 
-    return getApiCollection(data, ["items", "stores"]);
+    const content = getApiContent(data) ?? {};
+    return {
+      items: content?.data ?? [],
+      stores: content?.stores ?? [],
+      pagination: content?.pagination,
+    };
   }
 };
 

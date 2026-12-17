@@ -1,7 +1,11 @@
+/* Release BBF3ECAE1B60EB4664CF4C80 */
 import CssBaseline from "@mui/material/CssBaseline";
-import Router from "next/router";
+import Router, { useRouter } from "next/router";
+import { useSearchParams } from "next/navigation";
 import React, { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { toast } from "react-hot-toast";
+import { useTranslation } from "react-i18next";
 import { setConfigData } from "redux/slices/configData";
 import AiChatBotLauncher from "../../src/components/ai-chatbot/AiChatBotLauncher";
 import MainLayout from "../../src/components/layout/MainLayout";
@@ -16,6 +20,26 @@ import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 
 const Home = ({ metaData, configData }) => {
   const dispatch = useDispatch();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { t } = useTranslation();
+  const zoneRequired = searchParams.get("zone_required");
+
+  useEffect(() => {
+    if (zoneRequired) {
+      toast.error(t("Please select your delivery location"), {
+        id: "zone-required",
+      });
+      const restParams = new URLSearchParams(searchParams.toString());
+      restParams.delete("zone_required");
+      const query = restParams.toString();
+      router.replace(
+        `${router.pathname}${query ? `?${query}` : ""}`,
+        undefined,
+        { shallow: true },
+      );
+    }
+  }, [zoneRequired]);
   //const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
   const { data: dataLanding, refetch: refetchLanding } = useGetLandingPage();
   const selectedModule = useSelector(

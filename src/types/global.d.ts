@@ -77,6 +77,9 @@ declare module '@mui/material/styles' {
         neutral: {
             [key: number]: string;
         };
+        customColor: {
+            [key: string]: string;
+        };
     }
 
     interface PaletteOptions {
@@ -86,9 +89,37 @@ declare module '@mui/material/styles' {
         neutral?: {
             [key: number]: string;
         };
+        customColor?: {
+            [key: string]: string;
+        };
     }
 
     interface TypeBackground {
         secondary: string;
+    }
+
+    // Theme files add extra tints to the MUI colour objects (e.g. info.tertiary).
+  interface PaletteColor {
+    dangerTertiary?: string;
+    tertiary?: string;
+    lite?: string;
+    lighter?: string;
+    // Figma danger tokens on `error` (see light/dark theme options).
+    danger?: string;
+    dangerLight?: string;
+    dangerText?: string;
+  }
+  interface SimplePaletteColorOptions {
+    dangerTertiary?: string;
+    tertiary?: string;
+    lite?: string;
+    lighter?: string;
+    danger?: string;
+    dangerLight?: string;
+    dangerText?: string;
+  }
+  interface TypeText {
+        info: string;
+        link: string;
     }
 }

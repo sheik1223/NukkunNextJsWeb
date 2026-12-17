@@ -9,9 +9,9 @@ import { display } from "@mui/system";
 export const CustomStackFullWidthVideo = styled(CustomStackFullWidth)(
     ({ }) => ({
       position: "relative",
-        maxWidth: "615px", 
+        maxWidth: "615px",
         width: "100%",
-        paddingTop: "25px",
+        height: "100%",
     })
   );
 

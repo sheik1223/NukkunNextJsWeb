@@ -12,6 +12,7 @@ import languageChangeReducer from "../slices/languageChange";
 import offlinePaymentInfoReducer from "../slices/offlinePaymentData";
 import parcelCategoriesReducers from "../slices/parcelCategoryData";
 import parcelInfoDataReducer from "../slices/parcelDeliveryInfo";
+import prescriptionReducer from "../slices/prescriptionSlice";
 import profileInfoReducers from "../slices/profileInfo";
 import searchFilterReducer from "../slices/searchFilter";
 import storedDataSliceReducer from "../slices/storedData";
@@ -50,4 +51,5 @@ export const rootReducer = combineReducers({
   rentalSearch: rentalSearch,
   searchProductModal: searchProductModalReducer,
   zoneData: zoneDataReducer,
+  prescriptionFiles: prescriptionReducer,
 });

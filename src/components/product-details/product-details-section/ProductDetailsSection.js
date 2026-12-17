@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import CustomImageContainer from "../../CustomImageContainer";
 import OrganicTag from "../../organic-tag";
+import { usePharmacyStoreSelection } from "../pharmacy/PharmacyStoreSelection";
 import ProductImageView from "./ProductImageView";
 import ProductInformation from "./ProductInformation";
 import { useState } from "react";
@@ -53,6 +54,7 @@ const ProductDetailsSection = ({
   productDetailsData,
   configData,
   handleModalClose,
+  onViewDetails,
   productUpdate,
   modalmanage,
   addToWishlistHandler: addToWishlistHandlerProp,
@@ -129,6 +131,21 @@ const ProductDetailsSection = ({
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("sm"));
   const isInModal = modalmanage === "true" || modalmanage === true;
+  const isPharmacyModule =
+    productDetailsData?.module_type === "pharmacy" ||
+    productDetailsData?.module?.module_type === "pharmacy";
+  const selectedPharmacyStore = usePharmacyStoreSelection()?.selectedStore;
+  const imageViewProductDetailsData =
+    isPharmacyModule && selectedPharmacyStore
+      ? {
+          ...productDetailsData,
+          discount: selectedPharmacyStore.discount,
+          discount_type: selectedPharmacyStore.discount_type,
+          stock: selectedPharmacyStore.stock,
+        }
+      : productDetailsData;
+  const showOutOfStockBadge =
+    isPharmacyModule && !(imageViewProductDetailsData?.stock > 0);
   const handleModal = () => {
     return (
       <Box
@@ -136,7 +153,10 @@ const ProductDetailsSection = ({
           width: "100%",
           backgroundColor: theme.palette.background.paper,
           borderRadius: isInModal ? { xs: 0, sm: "12px", md: "16px" } : { xs: "12px", md: "16px" },
-          p: isInModal ? { xs: 0, sm: 1, md: 1.5 } : { xs: 0.5, sm: 1, md: 1.5 },
+          p: isInModal ? { xs: 0, sm: 1, md: "12px 0" } : { xs: 1.5, sm: 2, md: "20px" },
+          boxShadow: isInModal
+            ? undefined
+            : "0px 4px 10px 0px rgba(51, 66, 87, 0.05)",
           ...(isInModal && {
             flex: { md: 1 },
             minHeight: 0,
@@ -165,6 +185,7 @@ const ProductDetailsSection = ({
             xs={12}
             sm={5}
             md={5}
+            lg={isInModal ? undefined : "auto"}
             textAlign="center"
             sx={
               isInModal
@@ -173,7 +194,10 @@ const ProductDetailsSection = ({
                     flexDirection: { md: "column" },
                     overflow: { md: "hidden" },
                   }
-                : undefined
+                : {
+                    width: { lg: `calc(400px + ${theme.spacing(3)})` },
+                    flexShrink: { lg: 0 },
+                  }
             }
           >
             {productDetailsData?.module_type !== "food" && productUpdate ? (
@@ -193,10 +217,15 @@ const ProductDetailsSection = ({
                 addToWishlistHandler={addToWishlistHandler}
                 removeFromWishlistHandler={removeFromWishlistHandler}
                 isWishlisted={isWishlisted}
-                productDetailsData={productDetailsData}
+                productDetailsData={imageViewProductDetailsData}
                 videoMeta={videoMeta}
                 containerRadius={isInModal ? { xs: "0px", md: "12px" } : "12px"}
                 onClose={isInModal ? handleModalClose : undefined}
+                showOutOfStockBadge={showOutOfStockBadge}
+                // Mobile sheet: the image runs edge to edge, but the
+                // thumbnails line up with the 12px text inset below
+                // (10px + the row's own 2px padding).
+                thumbsInset={isInModal ? { xs: "10px", sm: 0 } : 0}
               />
             )}
           </Grid>
@@ -205,6 +234,7 @@ const ProductDetailsSection = ({
             xs={12}
             sm={7}
             md={7}
+            lg={isInModal ? undefined : true}
             sx={
               isInModal
                 ? {
@@ -214,9 +244,27 @@ const ProductDetailsSection = ({
                     overflowX: "hidden",
                     px: { xs: 1.5, sm: 0 },
                     pt: { xs: 2, sm: 0 },
-                    pr: { md: 1 },
+                    pb: { xs: "16px", md: 0 },
+                    paddingInlineEnd: { md: "44px" },
+                    "&::-webkit-scrollbar": { width: "6px !important" },
+                    "&::-webkit-scrollbar-track": {
+                      boxShadow: "none",
+                      backgroundColor: "transparent",
+                    },
+                    "&::-webkit-scrollbar-thumb": {
+                      backgroundColor: "customColor.tagBg",
+                      borderRadius: "9999px",
+                    },
+                    "&::-webkit-scrollbar-thumb:hover": {
+                      backgroundColor: "customColor.tagBg",
+                    },
+                    "@supports not selector(::-webkit-scrollbar)": {
+                      scrollbarWidth: "thin",
+                      scrollbarColor: (theme) =>
+                        `${theme.palette.customColor.tagBg} transparent`,
+                    },
                   }
-                : undefined
+                : { minWidth: 0 }
             }
           >
             {productDetailsData?.module_type !== "food" && (
@@ -225,6 +273,7 @@ const ProductDetailsSection = ({
                 configData={configData}
                 productUpdate={productUpdate}
                 handleModalClose={handleModalClose}
+                onViewDetails={onViewDetails}
                 modalmanage={modalmanage}
                 isSmall={isSmall}
               />

@@ -1,13 +1,13 @@
 import { Box, Stack } from "@mui/material";
 import { useRouter } from "next/router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useGetSearchPageData from "api-manage/hooks/react-query/search/useGetSearchPageData";
 import { useGetCategories } from "api-manage/hooks/react-query/all-category/all-categorys";
 import FoodSearchFilterDrawer from "components/home/search/FoodSearchFilterDrawer";
 import ModuleSearchBanner from "components/home/module-wise-components/shared/ModuleSearchBanner";
 import SectionSearchBar from "components/home/module-wise-components/shared/SectionSearchBar";
-import CategoryMobilePageBar from "components/home/category-page/CategoryMobilePageBar";
+import MobileHeaderSearchBar from "components/common/MobileHeaderSearchBar";
 import TabbedSectionResult from "./TabbedSectionResult";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 
@@ -44,25 +44,41 @@ const TabbedSectionPage = ({ sectionType, defaultTab }) => {
   const sectionTitle = config?.title ?? "";
   const sectionQuickAction = config?.quickAction;
   const storesOnly = config?.storesOnly ?? false;
-  const hideAllTab = config?.hideAllTab ?? false;
+  const isPharmacy = moduleType === "pharmacy";
+  const hideAllTab = (config?.hideAllTab ?? false) || isPharmacy;
 
   const q = typeof router.query.q === "string" ? router.query.q.trim() : "";
   const moduleParam =
     typeof router.query.module === "string" ? router.query.module : undefined;
   const fallbackTab = defaultTab ?? (hideAllTab ? TAB_ITEMS : TAB_ALL);
-  const activeTab = router.query.tab || fallbackTab;
+  const requestedTab = router.query.tab || fallbackTab;
+  const activeTab =
+    isPharmacy && requestedTab === TAB_ALL ? TAB_ITEMS : requestedTab;
 
   const [filterAnchorEl, setFilterAnchorEl] = useState(null);
   const [appliedFilterCount, setAppliedFilterCount] = useState(0);
   const [appliedFilters, setAppliedFilters] = useState({});
+  const [mobileSearch, setMobileSearch] = useState(q);
+
+  const commitMobileSearch = (val) => {
+    const trimmed = val.trim();
+    const { q: _removed, ...rest } = router.query;
+    const nextQuery = trimmed ? { ...rest, q: trimmed } : rest;
+    router.push({ pathname: router.pathname, query: nextQuery }, undefined, {
+      shallow: true,
+    });
+  };
 
   useEffect(() => {
     setAppliedFilters({});
     setAppliedFilterCount(0);
     setFilterAnchorEl(null);
+    setMobileSearch("");
     // also clear tab and q from URL when section changes
     const { tab: _tab, q: _q, ...rest } = router.query;
-    router.replace({ query: rest }, undefined, { shallow: true });
+    if (_tab !== undefined || _q !== undefined) {
+      router.replace({ query: rest }, undefined, { shallow: true });
+    }
   }, [sectionType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data: categoriesResponse } = useGetCategories();
@@ -86,13 +102,20 @@ const TabbedSectionPage = ({ sectionType, defaultTab }) => {
     ];
   }, [moduleParam, sectionTitle, t]);
 
-  const handleTabChange = (tab) => {
-    setAppliedFilters({});
-    setAppliedFilterCount(0);
-    router.push({ query: { ...router.query, tab } }, undefined, {
-      shallow: true,
-    });
-  };
+  const handleTabChange = useCallback(
+    (tab) => {
+      setAppliedFilters({});
+      setAppliedFilterCount(0);
+      router.push({ query: { ...router.query, tab } }, undefined, {
+        shallow: true,
+      });
+    },
+    [router],
+  );
+
+  const handleFilterOpen = useCallback((e) => {
+    setFilterAnchorEl(e?.currentTarget ?? document.body);
+  }, []);
 
   const handleFilterApply = (filters) => {
     const safe = { ...(filters ?? {}) };
@@ -165,8 +188,14 @@ const TabbedSectionPage = ({ sectionType, defaultTab }) => {
     isReady && (storesOnly || isAllTab || isStoresTab),
   );
 
-  const items = itemsData?.pages?.flatMap((p) => p?.products ?? []) ?? [];
-  const stores = storesData?.pages?.flatMap((p) => p?.stores ?? []) ?? [];
+  const items = useMemo(
+    () => itemsData?.pages?.flatMap((p) => p?.products ?? []) ?? [],
+    [itemsData],
+  );
+  const stores = useMemo(
+    () => storesData?.pages?.flatMap((p) => p?.stores ?? []) ?? [],
+    [storesData],
+  );
 
   const itemsLabel =
     moduleType === "food"
@@ -178,7 +207,14 @@ const TabbedSectionPage = ({ sectionType, defaultTab }) => {
       : moduleType === "service"
       ? t("Services")
       : t("Groceries");
-  const storesLabel = moduleType === "food" ? t("Restaurants") : moduleType === "service" ? t("Providers") : t("Stores");
+  const storesLabel =
+    moduleType === "food"
+      ? t("Restaurants")
+      : moduleType === "service"
+      ? t("Providers")
+      : isPharmacy
+      ? t("Pharmacy")
+      : t("Stores");
 
   const searchPlaceholder = t("Search Here...");
 
@@ -227,13 +263,17 @@ const TabbedSectionPage = ({ sectionType, defaultTab }) => {
 
   return (
     <>
-      <CategoryMobilePageBar
-        placeholder={searchPlaceholder}
+      <MobileHeaderSearchBar
+        title={t(sectionTitle)}
+        searchValue={mobileSearch}
+        onSearchChange={setMobileSearch}
+        onSearchCommit={commitMobileSearch}
+        searchPlaceholder={searchPlaceholder}
         onFilterOpen={() => setFilterAnchorEl(document.body)}
         filterCount={appliedFilterCount}
       />
 
-      <Stack spacing={{ xs: 2, md: 0.5 }}>
+      <Stack>
         <Box sx={{ display: { xs: "none", md: "block" } }}>
           <ModuleSearchBanner
             zoneid={
@@ -247,6 +287,7 @@ const TabbedSectionPage = ({ sectionType, defaultTab }) => {
           />
         </Box>
 
+        <Box sx={{ mt: { xs: 0, md: "16px" } }}>
         <TabbedSectionResult
           breadcrumbItems={breadcrumbItems}
           activeTab={activeTab}
@@ -266,10 +307,9 @@ const TabbedSectionPage = ({ sectionType, defaultTab }) => {
           appliedFilterCount={appliedFilterCount}
           storesOnly={storesOnly}
           hideAllTab={hideAllTab}
-          onFilterOpen={(e) =>
-            setFilterAnchorEl(e?.currentTarget ?? document.body)
-          }
+          onFilterOpen={handleFilterOpen}
         />
+        </Box>
       </Stack>
 
       <FoodSearchFilterDrawer

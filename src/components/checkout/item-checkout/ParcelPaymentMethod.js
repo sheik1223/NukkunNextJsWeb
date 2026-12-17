@@ -175,6 +175,20 @@ const ParcelPaymentMethod = (props) => {
     divRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   };
 
+  const handleSelectWallet = () => {
+    dispatch(setOfflineMethod(""));
+    dispatch(setOfflineInfoStep(0));
+    setIsCheckedOffline(false);
+    setPaymentMethod("wallet");
+  };
+
+  const handleSelectCod = () => {
+    dispatch(setOfflineMethod(""));
+    dispatch(setOfflineInfoStep(0));
+    setIsCheckedOffline(false);
+    setPaymentMethod("cash_on_delivery");
+  };
+
   const handleOffline = (e) => {
     router.push(
       { pathname: "/checkout", query: { page: "parcel", method: "offline" } },
@@ -236,7 +250,7 @@ const ParcelPaymentMethod = (props) => {
             <Grid item xs={12} sm={walletGridSm}>
               <PaymentCard
                 selected={paymentMethod === "wallet" ? 1 : 0}
-                onClick={() => setPaymentMethod("wallet")}
+                onClick={() => handleSelectWallet()}
               >
                 <Stack direction="row" alignItems="center" gap={1.25}>
                   <IconCircle
@@ -274,7 +288,7 @@ const ParcelPaymentMethod = (props) => {
                 <Radio
                   sx={{ color: "neutral.400", p: 0 }}
                   checked={paymentMethod === "wallet"}
-                  onChange={() => setPaymentMethod("wallet")}
+                  onChange={() => handleSelectWallet()}
                 />
               </PaymentCard>
             </Grid>
@@ -285,7 +299,7 @@ const ParcelPaymentMethod = (props) => {
             <Grid item xs={12} sm={codGridSm}>
               <PaymentCard
                 selected={paymentMethod === "cash_on_delivery" ? 1 : 0}
-                onClick={() => setPaymentMethod("cash_on_delivery")}
+                onClick={() => handleSelectCod()}
               >
                 <Stack direction="row" alignItems="center" gap={1.25}>
                   <IconCircle bgcolor={theme.palette.primary.main}>
@@ -307,7 +321,7 @@ const ParcelPaymentMethod = (props) => {
                 <Radio
                   sx={{ color: "neutral.400", p: 0 }}
                   checked={paymentMethod === "cash_on_delivery"}
-                  onChange={() => setPaymentMethod("cash_on_delivery")}
+                  onChange={() => handleSelectCod()}
                 />
               </PaymentCard>
             </Grid>

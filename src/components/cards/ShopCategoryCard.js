@@ -3,6 +3,7 @@ import { Box } from "@mui/system";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { getModuleId } from "../../helper-functions/getModuleId";
+import { getCategoryUrlParam } from "../../helper-functions/getCategoryUrlParam";
 import { CustomBoxFullWidth } from "../../styled-components/CustomStyles.style";
 import { textWithEllipsis } from "../../styled-components/TextWithEllipsis";
 import CustomImageContainer from "../CustomImageContainer";
@@ -51,16 +52,22 @@ const ShopCategoryCard = (props) => {
       ? queryModule[0]
       : queryModule || getModuleId();
 
+  const categoryParam = getCategoryUrlParam(item?.slug, item?.id);
+
   return (
     <Wrapper>
       <Link
-        href={{
-          pathname: `/home/category/${item?.slug || item?.id}`,
-          query: {
-            id: item?.id,
-            ...(moduleValue ? { module: String(moduleValue) } : {}),
-          },
-        }}
+        href={
+          categoryParam
+            ? {
+                pathname: `/home/category/${categoryParam}`,
+                query: {
+                  id: item?.id,
+                  ...(moduleValue ? { module: String(moduleValue) } : {}),
+                },
+              }
+            : "#"
+        }
       >
         <Grid container>
           <Grid

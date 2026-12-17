@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { CustomStackFullWidth } from "../../../../styled-components/CustomStyles.style";
 import AddressReselectPopover from "./AddressReselectPopover";
 import { getModule } from "helper-functions/getLanguage";
+import { setZoneId } from "utils/zoneIdStorage";
 import { AddressTypographyGray } from "../TopNavBar";
 
 const AddressReselect = ({ location, setOpenDrawer }) => {
@@ -88,7 +89,7 @@ const AddressReselect = ({ location, setOpenDrawer }) => {
       if (address.zone_ids && address.zone_ids.length > 0) {
         const value = [address.zone_ids];
 
-        localStorage.setItem("zoneid", JSON.stringify(address.zone_ids));
+        setZoneId(JSON.stringify(address.zone_ids));
         toast.success(t(`New ${getModule()?.module_type === "rental" ? "Pickup" : "Delivery"} address selected.`));
         setOpenPopover(false);
       }

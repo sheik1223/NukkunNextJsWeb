@@ -12,8 +12,8 @@ const getData = async (apiLink) => {
   return getApiContent(data);
 };
 export default function useGetPolicyPage(apiLink) {
-  return useQuery("refund-policy", () => getData(apiLink), {
-    // enabled: false,
+  return useQuery(["policy-page", apiLink], () => getData(apiLink), {
+    enabled: Boolean(apiLink),
     cacheTime: 100000,
     staleTime: 100000,
   });

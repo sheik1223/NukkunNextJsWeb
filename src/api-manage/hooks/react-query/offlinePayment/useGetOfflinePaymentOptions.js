@@ -9,9 +9,10 @@ const getOfflinePaymentOptions = async () => {
     const { data } = await MainApi.get(offline_payment_options);
     return getApiList(data);
 }
-export default function useGetOfflinePaymentOptions() {
+export default function useGetOfflinePaymentOptions(options = {}) {
     return useQuery("offline-payments", getOfflinePaymentOptions, {
         enabled: false,
-        onError: onErrorResponse
+        onError: onErrorResponse,
+        ...options,
     });
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { setZoneId } from "../../../utils/zoneIdStorage";
 import {
   alpha,
   Grid,
@@ -43,7 +44,10 @@ import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 const MapModal = dynamic(() => import("../../Map/MapModal"));
 const HeroLocationForm = ({ onLocationSaved }) => {
   const theme = useTheme();
-  const isXSmall = useMediaQuery(theme.breakpoints.down(600));
+  const isXSmallQuery = useMediaQuery(theme.breakpoints.down(600));
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const isXSmall = mounted && isXSmallQuery;
   const { t } = useTranslation();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -64,10 +68,21 @@ const HeroLocationForm = ({ onLocationSaved }) => {
   const [isSelectedByGps, setIsSelectedByGps] = useState(false);
   const dispatch = useDispatch();
   const divId = useId();
+  const [mountMapModal, setMountMapModal] = useState(false);
+  const unmountMapModalTimeoutRef = useRef(null);
   const handleClose = () => {
     setOpen(false);
+    clearTimeout(unmountMapModalTimeoutRef.current);
+    unmountMapModalTimeoutRef.current = setTimeout(
+      () => setMountMapModal(false),
+      300
+    );
   };
-  const handleOpen = () => setOpen(true);
+  const handleOpen = () => {
+    clearTimeout(unmountMapModalTimeoutRef.current);
+    setMountMapModal(true);
+    setOpen(true);
+  };
 
   //****getting current location/***/
   const { coords, isGeolocationAvailable, isGeolocationEnabled, getPosition } =
@@ -168,16 +183,17 @@ const HeroLocationForm = ({ onLocationSaved }) => {
     }
   }, [geoCodeResults, location]);
 
-  const { data: zoneData, isLoading: isLoadingZone } = useGetZoneId(
-    location,
-    zoneIdEnabled
-  );
+  const {
+    data: zoneData,
+    isLoading: isLoadingZone,
+    refetch: refetchZone,
+  } = useGetZoneId(location, zoneIdEnabled);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       if (zoneData) {
         // dispatch(setZoneData(zoneData?.data?.zone_data));
-        localStorage.setItem("zoneid", zoneData?.zone_id);
+        setZoneId(zoneData?.zone_id);
       }
     }
   }, [zoneData]);
@@ -213,32 +229,35 @@ const HeroLocationForm = ({ onLocationSaved }) => {
   };
   const { refetch: wishlistRefetch } = useWishListGet({}, false, onSuccessHandler);
   const setLocationEnable = async () => {
-    setGeoLocationEnable(true);
-    setZoneIdEnabled(true);
-    if (currentLocation && location && !isLoadingZone && !zoneData) {
-      toast.error(t("Sorry, we are not available in this area yet."));
-      return;
-    }
-    if (currentLocation && location) {
-      if (getToken()) {
-        if (moduleType === "rental") {
-          await rentalWishlistRefetch();
-        } else {
-          await wishlistRefetch();
-        }
-      }
-      localStorage.setItem("location", currentLocation);
-      localStorage.setItem("currentLatLng", JSON.stringify(location));
-      //handleModalClose();
-
-      toast.success(t("New location has been set."));
-      onLocationSaved?.(currentLocation);
-      setOpenModuleSelection(true);
-    } else {
+    if (!currentLocation || !location) {
       toast.error(t("Location is required."), {
         id: "id",
       });
+      return;
     }
+    setGeoLocationEnable(true);
+    setZoneIdEnabled(true);
+    const fresh = await refetchZone();
+    const freshZoneData = fresh?.data;
+    if (!freshZoneData) {
+      toast.error(t("Sorry, we are not available in this area yet."));
+      return;
+    }
+    if (getToken()) {
+      if (moduleType === "rental") {
+        await rentalWishlistRefetch();
+      } else {
+        await wishlistRefetch();
+      }
+    }
+    setZoneId(freshZoneData?.zone_id);
+    localStorage.setItem("location", currentLocation);
+    localStorage.setItem("currentLatLng", JSON.stringify(location));
+    //handleModalClose();
+
+    toast.success(t("New location has been set."));
+    onLocationSaved?.(currentLocation);
+    setOpenModuleSelection(true);
   };
   const handleCloseModuleModal = (item) => {
     if (item) {
@@ -394,7 +413,7 @@ const HeroLocationForm = ({ onLocationSaved }) => {
             </Grid>
           </Grid>
         </CustomStackFullWidth>
-        {open && (
+        {mountMapModal && (
           <MapModal
             open={open}
             handleClose={handleClose}
@@ -402,6 +421,9 @@ const HeroLocationForm = ({ onLocationSaved }) => {
             selectedLocation={location}
             disableAutoFocus
             userLocation={location}
+            variant="pick"
+            onLocationSaved={onLocationSaved}
+            alwaysInlineOnLocationSaved
           />
         )}
         {openLocation && (

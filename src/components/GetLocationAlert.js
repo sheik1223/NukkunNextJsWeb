@@ -61,6 +61,7 @@ const GetLocationAlert = ({ setOpenAlert }) => {
           disableAutoFocus
           fromStore
           //selectedLocation={coords}
+          variant="pick"
         />
       )}
     </CustomStackFullWidth>

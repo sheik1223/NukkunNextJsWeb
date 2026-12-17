@@ -10,11 +10,11 @@ import { useGetCommonConditions } from "api-manage/hooks/react-query/common-cond
 import useGetCommonConditionProducts from "api-manage/hooks/react-query/common-conditions/useGetCommonConditionProducts";
 import NewProductCard from "components/cards/newCard/NewProductCard";
 import ProductCardSimmer from "components/Shimmer/ProductCardSimmer";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "react-query";
 import CustomSlider from "components/common/CustomSlider";
 import { CustomBoxFullWidth } from "styled-components/CustomStyles.style";
+import useScrollableTabs from "hooks/useScrollableTabs";
 
 const ItemSliderWrapper = styled(CustomBoxFullWidth)(() => ({
   "& .slick-track": { marginLeft: 0 },
@@ -24,96 +24,46 @@ const ItemSliderWrapper = styled(CustomBoxFullWidth)(() => ({
 const CommonConditions = ({ title }) => {
   const { t } = useTranslation();
   const theme = useTheme();
-  // Separate refs for mobile and desktop tab strips
-  const mobileTabsRef = useRef(null);
-  const desktopTabsRef = useRef(null);
-  const queryClient = useQueryClient();
 
-  const [tabAtStart, setTabAtStart] = useState(true);
-  const [tabAtEnd, setTabAtEnd] = useState(true);
   const [selected, setSelected] = useState(0);
   const [conditionId, setConditionId] = useState(null);
-  const [conditionData, setConditionData] = useState([]);
 
   const page_limit = "20";
   const offset = 1;
 
+  const { data: conditions, isLoading: conditionsLoading } =
+    useGetCommonConditions();
+
+  const { data: conditionData, isLoading } = useGetCommonConditionProducts({
+    conditionId,
+    page_limit,
+    offset,
+  });
+
   const {
-    data: conditions,
-    refetch: conditionRefetch,
-    isLoading: conditionsLoading,
-  } = useGetCommonConditions();
-
-  const { refetch, isLoading } = useGetCommonConditionProducts(
-    { conditionId, page_limit, offset },
-    (res) => setConditionData(res),
-  );
-
-  useEffect(() => {
-    conditionRefetch();
-  }, []);
+    mobileTabsRef,
+    desktopTabsRef,
+    tabAtStart,
+    tabAtEnd,
+    scrollTabs,
+    scrollTabIntoView,
+    getTabsContainerProps,
+  } = useScrollableTabs(conditions?.data?.length);
 
   useEffect(() => {
     if (conditions?.data?.[0]?.id) {
-      setConditionId(conditions.data[0].id);
+      setConditionId((prev) => prev ?? conditions.data[0].id);
     }
   }, [conditions]);
-
-  const handleCheckData = useCallback(() => {
-    const queryState = queryClient.getQueryState(
-      `[common-condition-products-${conditionId}]`,
-    );
-    if (!queryState || queryState.isStale) {
-      refetch();
-    } else {
-      setConditionData(queryState?.data);
-    }
-  }, [conditionId]);
-
-  useEffect(() => {
-    if (conditionId) handleCheckData();
-  }, [conditionId]);
 
   const handleTabClick = (id, index) => {
     setSelected(index);
     setConditionId(id);
-  };
-
-  // Pick the active tab container depending on viewport width
-  const getActiveTabsEl = () => {
-    if (typeof window !== "undefined" && window.innerWidth < 900) {
-      return mobileTabsRef.current;
-    }
-    return desktopTabsRef.current;
-  };
-
-  const updateTabBoundary = () => {
-    const el = getActiveTabsEl();
-    if (!el) return;
-    // scrollLeft runs 0 → negative in RTL; absolute distance keeps the
-    // start/end detection direction-agnostic.
-    const scrolled = Math.abs(el.scrollLeft);
-    setTabAtStart(scrolled <= 0);
-    setTabAtEnd(scrolled + el.clientWidth >= el.scrollWidth - 1);
-  };
-
-  useEffect(() => {
-    if (!conditions?.data?.length) return;
-    const timer = setTimeout(updateTabBoundary, 100);
-    return () => clearTimeout(timer);
-  }, [conditions]);
-
-  const scrollTabs = (dir) => {
-    const el = getActiveTabsEl();
-    if (!el) return;
-    // Forward (dir=1) means scrollLeft decreasing in RTL — invert the delta.
-    const rtl = theme.direction === "rtl";
-    el.scrollBy({ left: (rtl ? -dir : dir) * 200, behavior: "smooth" });
-    setTimeout(updateTabBoundary, 350);
+    scrollTabIntoView(index);
   };
 
   const products = conditionData?.products ?? [];
-  if (products?.length === 0) return null;
+  if (!isLoading && products?.length === 0) return null;
 
   const arrowSx = (visible) => ({
     width: 28,
@@ -180,13 +130,19 @@ const CommonConditions = ({ title }) => {
 
   return (
     <Stack gap="16px">
-      {/* ══ MOBILE layout (xs only) ══════════════════════════════════════════ */}
+      {/* ══ MOBILE layout ════════════════════════════════════════════════════
+          Switches at 1180px — matching the site-wide mobile/desktop nav
+          cutoff (NewNavBar's `isSmall`), not the theme's `md` (1000px). */}
 
       {/* Row 1: title + both arrows (right-aligned) */}
       <Stack
         direction="row"
         alignItems="center"
-        sx={{ display: { xs: "flex", md: "none" }, width: "100%" }}
+        sx={{
+          display: "none",
+          "@media (max-width:1180px)": { display: "flex" },
+          width: "100%",
+        }}
       >
         <Typography
           sx={{
@@ -233,17 +189,24 @@ const CommonConditions = ({ title }) => {
 
       {/* Row 2: full-width scrollable tabs (no arrows) */}
       {conditionsLoading ? (
-        <Box sx={{ display: { xs: "block", md: "none" } }}>
+        <Box
+          sx={{
+            display: "none",
+            "@media (max-width:1180px)": { display: "block" },
+          }}
+        >
           {loadingSkeletonJsx}
         </Box>
       ) : (
         <Box
-          ref={mobileTabsRef}
-          onScroll={updateTabBoundary}
+          {...getTabsContainerProps(mobileTabsRef)}
           sx={{
-            display: { xs: "block", md: "none" },
+            display: "none",
+            "@media (max-width:1180px)": { display: "block" },
             overflowX: "scroll",
             scrollbarWidth: "none",
+            cursor: "grab",
+            userSelect: "none",
             "&::-webkit-scrollbar": { display: "none" },
           }}
         >
@@ -258,14 +221,19 @@ const CommonConditions = ({ title }) => {
         </Box>
       )}
 
-      {/* ══ DESKTOP layout (md+) ═════════════════════════════════════════════ */}
+      {/* ══ DESKTOP layout (>1180px) ═════════════════════════════════════════ */}
 
       {/* Single row: title + prev + tabs + next */}
       <Stack
         direction="row"
         alignItems="center"
         gap="24px"
-        sx={{ display: { xs: "none", md: "flex" }, width: "100%", minWidth: 0 }}
+        sx={{
+          display: "flex",
+          "@media (max-width:1180px)": { display: "none" },
+          width: "100%",
+          minWidth: 0,
+        }}
       >
         <Typography
           sx={{
@@ -307,13 +275,14 @@ const CommonConditions = ({ title }) => {
             loadingSkeletonJsx
           ) : (
             <Box
-              ref={desktopTabsRef}
-              onScroll={updateTabBoundary}
+              {...getTabsContainerProps(desktopTabsRef)}
               sx={{
                 flex: 1,
                 minWidth: 0,
                 overflowX: "scroll",
                 scrollbarWidth: "none",
+                cursor: "grab",
+                userSelect: "none",
                 "&::-webkit-scrollbar": { display: "none" },
               }}
             >

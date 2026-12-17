@@ -1,4 +1,4 @@
-import { Typography, alpha, styled } from "@mui/material";
+import { Skeleton, Typography, alpha, styled } from "@mui/material";
 import { Box, Stack } from "@mui/system";
 import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
 import { useRouter } from "next/router";
@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import { getToken } from "helper-functions/getToken";
+import { isInterestSelectionModule } from "helper-functions/moduleTypes";
 import { setSelectedModule } from "redux/slices/utils";
 import {
   getModuleIdentifier,
@@ -82,6 +84,20 @@ const ArrowWrapper = styled(Box)(({ theme }) => ({
   color: theme.palette.primary.main,
   transition: "color 0.3s ease",
 }));
+const CardSkeleton = () => (
+  <CardWrapper sx={{ cursor: "default" }}>
+    <LeftSection>
+      <ImageWrapper>
+        <Skeleton variant="rectangular" width={50} height={50} />
+      </ImageWrapper>
+      <Stack spacing={0.5}>
+        <Skeleton variant="text" width={90} height={22} />
+        <Skeleton variant="text" width={70} height={16} />
+      </Stack>
+    </LeftSection>
+  </CardWrapper>
+);
+
 const Card = ({ item, handleClick }) => {
   const { t } = useTranslation();
 
@@ -121,15 +137,16 @@ const Card = ({ item, handleClick }) => {
             }}
           >
             {item?.module_type !== "parcel" &&
-              item?.module_type !== "ride-share" && (
+              item?.module_type !== "ride-share" &&
+              item?.stores_count > 0 && (
                 <>
                   {t("Over")}{" "}
                   {item?.module_type === "ecommerce" ? (
                     <>
-                      {item?.items_count > 2
-                        ? item?.items_count - 1
-                        : item?.items_count}
-                      {item?.items_count > 2 && "+"} {t("Items")}
+                      {item?.stores_count > 2
+                        ? item?.stores_count - 1
+                        : item?.stores_count}
+                      {item?.stores_count > 2 && "+"} {t("Items")}
                     </>
                   ) : (
                     <>
@@ -168,8 +185,9 @@ const ModuleSelectionRaw = (props) => {
   const { isSmall } = props;
   const dispatch = useDispatch();
   const { modules } = useSelector((state) => state.configData);
+  const { existingModuleId } = useSelector((state) => state.categoryIds);
   const [isSelected, setIsSelected] = useState(getCurrentModuleType());
-  const { data, refetch } = useGetModule();
+  const { data, refetch, isFetching } = useGetModule();
   useEffect(() => {
     refetch();
   }, []);
@@ -178,7 +196,6 @@ const ModuleSelectionRaw = (props) => {
       dispatch(setModules(data));
     }
   }, [data]);
-  console.log({ data, modules });
 
   const router = useRouter();
 
@@ -192,6 +209,19 @@ const ModuleSelectionRaw = (props) => {
 
     // Save module to localStorage and cookie
     saveModuleParam(item?.id, item?.slug);
+
+    const isModuleExist = existingModuleId?.includes(item?.id);
+    if (
+      getToken() &&
+      !isModuleExist &&
+      isInterestSelectionModule(item?.module_type)
+    ) {
+      router.push({
+        pathname: "/interest",
+        query: { module: moduleIdentifier },
+      });
+      return;
+    }
 
     router.replace(
       { pathname: "/home", query: { module: moduleIdentifier } },
@@ -213,17 +243,21 @@ const ModuleSelectionRaw = (props) => {
         gap="15px"
         mt="10px"
       >
-        {modules?.length > 0 &&
-          modules.map((item, index) => {
-            return (
-              <Card
-                key={index}
-                item={item}
-                isSelected={isSelected}
-                handleClick={handleClick}
-              />
-            );
-          })}
+        {isFetching && !modules?.length
+          ? Array.from({ length: 8 }).map((_, index) => (
+              <CardSkeleton key={index} />
+            ))
+          : modules?.length > 0 &&
+            modules.map((item, index) => {
+              return (
+                <Card
+                  key={index}
+                  item={item}
+                  isSelected={isSelected}
+                  handleClick={handleClick}
+                />
+              );
+            })}
       </CustomStackFullWidth>
     </>
   );

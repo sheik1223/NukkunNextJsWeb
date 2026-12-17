@@ -2,14 +2,11 @@ import React, { useState } from "react";
 import { Typography, useTheme } from "@mui/material";
 import { Box, Stack, styled } from "@mui/system";
 import { t } from "i18next";
-import { useRouter } from "next/router";
 import GuestCheckoutModal from "../cards/GuestCheckoutModal";
 import { getToken } from "helper-functions/getToken";
 import toast from "react-hot-toast";
 import { not_logged_in_message } from "utils/toasterMessages";
-import CustomImageContainer from "components/CustomImageContainer";
-import prescription from "../store-details/assets/Frame.png";
-import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import PrescriptionOrderDrawer from "components/home/module-wise-components/pharmacy/PrescriptionOrderDrawer";
 
 const AnimatedContainer = styled(Box, {
   shouldForwardProp: (prop) => prop !== "expanded",
@@ -26,7 +23,7 @@ const AnimatedContainer = styled(Box, {
   top: "80%",
   bottom: { xs: 100, md: 40 },
   cursor: "pointer",
-  zIndex: 999,
+  zIndex: 1001,
   boxShadow: "0px 10px 30px 0px rgba(238, 139, 54, 0.24)",
   display: "flex",
   flexDirection: "row",
@@ -47,66 +44,68 @@ const Prescription = ({ storeId, storeSlug, expanded }) => {
 
   const token = getToken();
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
-  const router = useRouter();
   const handleClick = () => {
-    if ( getToken()) {
+    if (getToken()) {
       handleRoute();
     } else {
       toast.error(t(not_logged_in_message));
     }
   };
   const handleRoute = () => {
-    const moduleType = getCurrentModuleType();
-    router.push(
-      {
-        pathname: "/checkout",
-        query: {
-          page: "prescription",
-          store_id: storeId,
-          ...(storeSlug && { store_slug: storeSlug }),
-          ...(moduleType && { module: moduleType }),
-        },
-      },
-      undefined,
-      { shallow: true }
-    );
+    setSideDrawerOpen(true);
     setOpen(false);
   };
 
   const iconColor = theme.palette.neutral[100];
 
   return (
-    <AnimatedContainer expanded={expanded} onClick={handleClick} spacing={2}>
-      {expanded && (
-        <Typography
-          fontSize={{ xs: "14px", sm: "14px" }}
-          fontWeight="500"
-          color={theme.palette.primary.main}
+    <>
+      <AnimatedContainer expanded={expanded} onClick={handleClick} spacing={2}>
+        {expanded && (
+          <Typography
+            fontSize={{ xs: "14px", sm: "14px" }}
+            fontWeight="500"
+            color={theme.palette.primary.main}
+          >
+            {t("Prescription Order")}
+          </Typography>
+        )}
+        <Stack
+          backgroundColor={theme.palette.primary.main}
+          padding="18px"
+          width={{ xs: "50px", sm: "50px", md: "65px" }}
+          height={{ xs: "50px", sm: "50px", md: "65px" }}
+          borderRadius="50%"
+          alignItems="center"
+          justifyContent="center"
+          //marginRight="5px"
         >
-          {t("Prescription Order")}
-        </Typography>
-      )}
-      <Stack
-        backgroundColor={theme.palette.primary.main}
-        padding="18px"
-        width={{ xs: "50px", sm: "50px", md: "65px" }}
-        hight={{ xs: "50px", sm: "50px", md: "65px" }}
-        borderRadius="50%"
-        alignItems="center"
-        justifyContent="center"
-        //marginRight="5px"
-      >
-        <CustomImageContainer width="100%" src={prescription.src} />
-      </Stack>
-      {open && (
-        <GuestCheckoutModal
-          open={open}
-          setOpen={setOpen}
-          setSideDrawerOpen={setSideDrawerOpen}
-          handleRoute={handleRoute}
-        />
-      )}
-    </AnimatedContainer>
+          <i
+            className="fi fi-rr-file-prescription"
+            style={{
+              fontSize: "22px",
+              display: "flex",
+              color: iconColor,
+            }}
+          />
+        </Stack>
+        {open && (
+          <GuestCheckoutModal
+            open={open}
+            setOpen={setOpen}
+            setSideDrawerOpen={setSideDrawerOpen}
+            handleRoute={handleRoute}
+          />
+        )}
+      </AnimatedContainer>
+      <PrescriptionOrderDrawer
+        mode="store"
+        storeId={storeId}
+        storeSlug={storeSlug}
+        open={sideDrawerOpen}
+        onClose={() => setSideDrawerOpen(false)}
+      />
+    </>
   );
 };
 

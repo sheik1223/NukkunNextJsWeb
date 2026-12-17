@@ -4,11 +4,16 @@ import { rootReducer } from "./root-reducer";
 import { persistReducer } from "redux-persist";
 import storage from "redux-persist/lib/storage";
 
-
 const persistConfig = {
-  key: "sixam-mart",
+  key: "nukkun_daily_web",
   storage: storage,
-  blacklist: ["categoryIds", "cashbackList", "brands", "configData"],
+  blacklist: [
+    "categoryIds",
+    "cashbackList",
+    "brands",
+    "configData",
+    "prescriptionFiles",
+  ],
 };
 const persistedReducer = persistReducer(persistConfig, rootReducer);
 export const store = configureStore({

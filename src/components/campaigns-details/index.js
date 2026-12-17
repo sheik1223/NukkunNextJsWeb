@@ -11,6 +11,7 @@ import { useTheme } from "@emotion/react";
 import { useRouter } from "next/router";
 import SimpleMobileHeader from "components/common/SimpleMobileHeader";
 import CustomContainer from "components/container";
+import { scrollPageToTop } from "hooks/useScrollDirection";
 
 const CampaignsDetails = ({ campaignsDetails, isRefetching, isLoading }) => {
   const theme = useTheme();
@@ -19,7 +20,7 @@ const CampaignsDetails = ({ campaignsDetails, isRefetching, isLoading }) => {
   useEffect(() => {
     // Wait for query to be available
     if (router.isReady) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollPageToTop();
     }
   }, [router.isReady]);
   return (

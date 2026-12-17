@@ -2,6 +2,7 @@ import {
   Box,
   Button,
   Stack,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
@@ -9,31 +10,21 @@ import {
 import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
 import { useRouter } from "next/router";
-import { useState } from "react";
+import { useState, memo } from "react";
 import NextImage from "components/NextImage";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import { setDeliveryManInfoByDispatch } from "redux/slices/searchFilter";
+import RepeatOrderIcon from "components/common/RepeatOrderIcon";
 import StatusBadge from "components/common/StatusBadge";
 import TrackParcelOrderDrawer from "components/home/module-wise-components/parcel/TrackParcelOrderDrawer";
 
 // ── Status logic ──────────────────────────────────────────────────────────────
 
-const TRACK_STATUSES = [
-  "confirmed",
-  "accepted",
-  "processing",
-  "picked_up",
-  "ongoing",
-  "on the way",
-  "on_the_way",
-];
 const DELIVERED_STATUSES = ["delivered", "completed"];
 
 const getActionType = (status = "") => {
   const s = status.toLowerCase().replace(/_/g, " ");
   if (DELIVERED_STATUSES.includes(s)) return "reorder";
-  if (TRACK_STATUSES.includes(s) || TRACK_STATUSES.includes(status))
-    return "track";
   return "details";
 };
 
@@ -138,6 +129,9 @@ const NewOrderCard = ({ order, bg = "transparent", configData }) => {
       ? order?.parcel_category?.name ?? t("Parcel")
       : order?.store?.name ?? "";
 
+  const isPrescriptionOrder = Boolean(order?.prescription_order);
+  const isRepeatOrder = Boolean(order?.repeat_type);
+
   const itemDescription = itemNamesFrom(order?.items_preview ?? []);
   const thumbnailSize = isMobile ? 28 : 36;
 
@@ -237,6 +231,28 @@ const NewOrderCard = ({ order, bg = "transparent", configData }) => {
             >
               {t("Order")} #{order?.id}
             </Typography>
+            {isPrescriptionOrder && (
+              <Tooltip title={t("Prescription Order")} arrow>
+                <Box
+                  component="i"
+                  className="fi fi-rr-file-prescription"
+                  sx={{
+                    display: "flex",
+                    flexShrink: 0,
+                    fontSize: 16,
+                    lineHeight: 1,
+                    color: "text.info",
+                  }}
+                />
+              </Tooltip>
+            )}
+            {isRepeatOrder && (
+              <Tooltip title={t("Repeat Order")} arrow>
+                <Box sx={{ display: "flex" }}>
+                  <RepeatOrderIcon />
+                </Box>
+              </Tooltip>
+            )}
             <StatusBadge
               status={status}
               label={status
@@ -344,4 +360,4 @@ const NewOrderCard = ({ order, bg = "transparent", configData }) => {
   );
 };
 
-export default NewOrderCard;
+export default memo(NewOrderCard);

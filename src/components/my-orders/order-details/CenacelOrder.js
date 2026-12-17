@@ -11,13 +11,14 @@ import FormControl from "@mui/material/FormControl";
 import Radio from "@mui/material/Radio";
 import Checkbox from "@mui/material/Checkbox";
 import DialogActions from "@mui/material/DialogActions";
-import { Button, Stack, TextField } from "@mui/material";
+import { Button, Stack } from "@mui/material";
 import LoadingButton from "@mui/lab/LoadingButton";
 
 import { WrapperForCustomDialogConfirm } from "../../custom-dialog/confirm/CustomDialogConfirm.style";
 import { CustomStackFullWidth } from "../../../styled-components/CustomStyles.style";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import toast from "react-hot-toast";
+import CustomTextFieldWithFormik from "../../form-fields/CustomTextFieldWithFormik";
 
 const CancelOrder = ({
   cancelReason,
@@ -33,8 +34,10 @@ const CancelOrder = ({
   setReturnFareOpenModal,
   configData,
   loading,
-  cancelLoading
+  cancelLoading,
+  orderId
 }) => {
+  const commentFieldKey = `cancel-order-comment-${orderId ?? "closed"}`;
   const [value, setValue] = useState();
   const handleChange = (newValue) => {
     if (typeof newValue === 'object' && newValue.target) {
@@ -104,23 +107,23 @@ const CancelOrder = ({
                               justifyContent: "space-between",
                               marginLeft: 0,
                               marginRight: 0,
-                              border: (Array.isArray(cancelReason)
+                              border: (theme) => (Array.isArray(cancelReason)
                                 ? cancelReason.includes(reason.reason)
                                 : cancelReason === reason.reason)
                                 ? "none"
-                                : "1px solid #F3F3F3",
-                              borderRadius: "8px",
-                              padding: "0px 10px",
+                                : `1px solid ${theme.palette.divider}`,
+                              borderRadius: "10px",
+                              padding: "2px 12px",
                               transition: "all 0.2s ease-in-out",
-                              boxShadow: (Array.isArray(cancelReason)
+                              boxShadow: (theme) => (Array.isArray(cancelReason)
                                 ? cancelReason.includes(reason.reason)
                                 : cancelReason === reason.reason)
-                                ? "0 2px 8px rgba(0, 0, 0, 0.1)"
+                                ? `0 2px 8px ${theme.palette.action.selected}`
                                 : "none",
-                              backgroundColor: (Array.isArray(cancelReason)
+                              backgroundColor: (theme) => (Array.isArray(cancelReason)
                                 ? cancelReason.includes(reason.reason)
                                 : cancelReason === reason.reason)
-                                ? "rgba(174, 175, 175, 0.04)"
+                                ? theme.palette.action.selected
                                 : "transparent",
                               "& .MuiFormControlLabel-label": {
                                 color: (theme) => (Array.isArray(cancelReason)
@@ -135,7 +138,7 @@ const CancelOrder = ({
                                   : "normal"
                               },
                               "&:hover": {
-                                backgroundColor: "rgba(210, 215, 220, 0.02)"
+                                backgroundColor: (theme) => theme.palette.action.hover
                               }
                             }}
                           />
@@ -143,17 +146,15 @@ const CancelOrder = ({
                       })}
                   </Stack>
                 </FormControl>
-                <Typography mt="10px" fontWeight="600" fontSize="14px">{t("Comments")}</Typography>
-                <TextField
-                  sx={{ marginTop: ".5rem" }}
+                <Typography mt="10px" mb="6px" fontWeight="600" fontSize="14px">{t("Comments")}</Typography>
+                <CustomTextFieldWithFormik
+                  key={commentFieldKey}
                   id="outlined-multiline-static"
-                  label="Type here your cancel reason..."
+                  placeholder={t("Type here your cancel reason...")}
                   multiline
-                  fullWidth
                   rows={4}
-                  variant="outlined"
                   value={additionalInfo}
-                  onChange={(e) => setAdditionalInfo(e.target.value)}
+                  onChangeHandler={(val) => setAdditionalInfo(val)}
                 />
               </CustomStackFullWidth>
             </DialogContent>
@@ -192,16 +193,16 @@ const CancelOrder = ({
           </CustomStackFullWidth>
         </WrapperForCustomDialogConfirm>
       ) : (
-        <WrapperForCustomDialogConfirm width="22rem">
-          <CustomStackFullWidth spacing={1}>
-            <DialogTitle id="alert-dialog-title" sx={{ padding: "10px 24px" }}>
-              <Typography textAlign="center" variant="h6">
+        <WrapperForCustomDialogConfirm width="28rem">
+          <CustomStackFullWidth spacing={1.5}>
+            <DialogTitle id="alert-dialog-title" sx={{ padding: "16px 24px 0" }}>
+              <Typography textAlign="center" variant="h6" fontWeight="600" noWrap>
                 {t("What’s Wrong With This Order?")}
               </Typography>
             </DialogTitle>
             <DialogContent sx={{ padding: "10px 24px" }}>
-              <CustomStackFullWidth>
-                <FormControl component="fieldset">
+              <CustomStackFullWidth spacing={1}>
+                <FormControl component="fieldset" fullWidth>
                   {cancelReasonsData?.data?.length > 0 && (
                     <Typography fontWeight="600" variant="h6" paddingY=".5rem">
                       {t("Cancel Reason")}
@@ -214,40 +215,63 @@ const CancelOrder = ({
                     value={cancelReason}
                     onChange={handleChange}
                   >
-                    {cancelReasonsData &&
-                      cancelReasonsData?.data?.length > 0 &&
-                      cancelReasonsData?.data?.map((reason) => {
-                        return (
-                          <FormControlLabel
-                            key={reason?.id}
-                            value={reason.reason}
-                            checked={
-                              reason.reason == cancelReason ? cancelReason : false
-                            }
-                            editable={true}
-                            control={<Radio />}
-                            label={reason.reason}
-                          />
-                        );
-                      })}
+                    <Stack spacing={1}>
+                      {cancelReasonsData &&
+                        cancelReasonsData?.data?.length > 0 &&
+                        cancelReasonsData?.data?.map((reason) => {
+                          const isSelected = reason.reason == cancelReason;
+                          return (
+                            <FormControlLabel
+                              key={reason?.id}
+                              value={reason.reason}
+                              checked={isSelected ? cancelReason : false}
+                              editable={true}
+                              control={<Radio />}
+                              label={reason.reason}
+                              labelPlacement="start"
+                              sx={{
+                                justifyContent: "space-between",
+                                marginLeft: 0,
+                                marginRight: 0,
+                                border: (theme) => isSelected
+                                  ? "none"
+                                  : `1px solid ${theme.palette.divider}`,
+                                borderRadius: "10px",
+                                padding: "2px 12px",
+                                transition: "all 0.2s ease-in-out",
+                                backgroundColor: (theme) => isSelected
+                                  ? theme.palette.action.selected
+                                  : "transparent",
+                                "& .MuiFormControlLabel-label": {
+                                  color: (theme) => isSelected
+                                    ? theme.palette.text.primary
+                                    : theme.palette.text.secondary,
+                                  fontWeight: isSelected ? "500" : "normal"
+                                },
+                                "&:hover": {
+                                  backgroundColor: (theme) => theme.palette.action.hover
+                                }
+                              }}
+                            />
+                          );
+                        })}
+                    </Stack>
                   </RadioGroup>
                 </FormControl>
-                <Typography mt="10px" fontWeight="600" fontSize="14px">{t("Comments")}</Typography>
-                <TextField
-                  sx={{ marginTop: ".5rem" }}
+                <Typography mt="10px" mb="6px" fontWeight="600" fontSize="14px">{t("Comments")}</Typography>
+                <CustomTextFieldWithFormik
+                  key={commentFieldKey}
                   id="outlined-multiline-static"
-                  label="Type here your cancel reason..."
+                  placeholder={t("Type here your cancel reason...")}
                   multiline
-                  fullWidth
                   rows={4}
-                  variant="outlined"
                   value={additionalInfo}
-                  onChange={(e) => setAdditionalInfo(e.target.value)}
+                  onChangeHandler={(val) => setAdditionalInfo(val)}
                 />
 
               </CustomStackFullWidth>
             </DialogContent>
-            <DialogActions sx={{ paddingX: "20px" }}>
+            <DialogActions sx={{ padding: "8px 20px 20px" }}>
               <Stack
                 direction="row"
                 alignItems="center"

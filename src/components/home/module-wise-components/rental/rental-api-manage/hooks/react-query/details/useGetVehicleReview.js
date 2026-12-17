@@ -5,7 +5,7 @@ import { onSingleErrorResponse } from "api-manage/api-error-response/ErrorRespon
 import { vehicle_review } from "api-manage/ApiRoutes";
 import { getApiCollection } from "api-manage/getApiContent";
 
-const getProductReviews = async (pageParams) => {
+const getVehicleReviews = async (pageParams) => {
   const { productId, page_limits, offSet } = pageParams;
   const { data } = await MainApi.get(
     `${vehicle_review}/${productId}?limit=${page_limits}&offset=${offSet}`
@@ -13,9 +13,17 @@ const getProductReviews = async (pageParams) => {
   return getApiCollection(data, "reviews");
 };
 
+// Keyed per vehicle and page, so one vehicle's reviews never show on another.
 export default function useGetVehicleReview(pageParams) {
-  return useQuery("vehicle-reviews", () => getProductReviews(pageParams), {
-    enabled: false,
-    onError: onSingleErrorResponse,
-  });
+  const { productId, page_limits, offSet } = pageParams;
+  return useQuery(
+    ["vehicle-reviews", productId, page_limits, offSet],
+    () => getVehicleReviews(pageParams),
+    {
+      enabled: Boolean(productId),
+      // A bigger page keeps the loaded reviews on screen while it loads.
+      keepPreviousData: true,
+      onError: onSingleErrorResponse,
+    }
+  );
 }

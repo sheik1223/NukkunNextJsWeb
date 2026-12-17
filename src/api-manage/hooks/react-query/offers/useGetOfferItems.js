@@ -45,7 +45,19 @@ const getData = async (params = {}, moduleType) => {
       : offers_items_api;
 
   const { data } = await MainApi.get(`${dynamicApiURL}?${query.toString()}`);
-  return getApiCollection(data, ["products", "items"]);
+
+  // /service/offers/items predates the v4.2 "products"/"items" row-key
+  // convention every other module's offers endpoint uses - its content
+  // carries the collection as `services` instead, which getApiCollection and
+  // every consumer here (page?.products ?? page?.items) don't recognize, so
+  // the list silently normalized to empty. Alias it to `products` so both
+  // stay unchanged.
+  const normalized =
+    moduleType === ModuleTypes.SERVICE && Array.isArray(data?.content?.services)
+      ? { ...data, content: { ...data.content, products: data.content.services } }
+      : data;
+
+  return getApiCollection(normalized, ["products", "items"]);
 };
 
 const useGetOfferItems = (params = {}, enabled = true) => {

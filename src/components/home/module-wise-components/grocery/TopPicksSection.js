@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Box, Skeleton, styled, Typography } from "@mui/material";
 import NewProductCard from "components/cards/newCard/NewProductCard";
 import ProductCardSimmer from "components/Shimmer/ProductCardSimmer";
@@ -86,4 +87,4 @@ const TopPicksSection = () => {
   );
 };
 
-export default TopPicksSection;
+export default memo(TopPicksSection);

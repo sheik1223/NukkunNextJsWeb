@@ -48,6 +48,20 @@ const getModuleWiseTitle = (): string => {
   return MODULE_TITLES[moduleType as string] ?? "Trending Bites";
 };
 
+const MODULE_ITEM_NOUNS: Record<string, string> = {
+  food: "bites",
+  grocery: "finds",
+  ecommerce: "items",
+  pharmacy: "highlights",
+  rental: "picks",
+  service: "experts",
+};
+
+const getModuleWiseItemNoun = (): string => {
+  const moduleType = getCurrentModuleType();
+  return MODULE_ITEM_NOUNS[moduleType as string] ?? "bites";
+};
+
 const formatViewCount = (count: number): string => {
   if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
   return String(count);
@@ -56,10 +70,13 @@ const formatViewCount = (count: number): string => {
 interface TrendingBiteCardProps {
   item: TrendingBiteItem;
   onClick: () => void;
+  // The reel's picture cannot be loaded: the row drops the card.
+  onBroken: (id: TrendingBiteItem["id"]) => void;
 }
 
-const TrendingBiteCard = ({ item, onClick }: TrendingBiteCardProps) => {
+const TrendingBiteCard = ({ item, onClick, onBroken }: TrendingBiteCardProps) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoFailed, setVideoFailed] = useState(false);
 
   const handleMouseEnter = () => {
     videoRef.current?.play().catch(() => undefined);
@@ -100,11 +117,13 @@ const TrendingBiteCard = ({ item, onClick }: TrendingBiteCardProps) => {
         "&:hover .card-hover-overlay": { opacity: 1 },
       }}
     >
-      {item.videoUrl ? (
+      {/* A video that fails to load falls back to its poster image. */}
+      {item.videoUrl && !videoFailed ? (
         <video
           ref={videoRef}
           src={item.videoUrl}
           poster={item.foodImage}
+          onError={() => setVideoFailed(true)}
           muted
           loop
           playsInline
@@ -121,9 +140,7 @@ const TrendingBiteCard = ({ item, onClick }: TrendingBiteCardProps) => {
           component="img"
           src={item.foodImage}
           alt={item.dishName}
-          onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
-            e.currentTarget.src = "/static/no-image-found.png";
-          }}
+          onError={() => onBroken(item.id)}
           sx={{
             width: "100%",
             height: "100%",
@@ -292,7 +309,8 @@ const TrendingBites = ({ title, subtitle }: TrendingBitesProps) => {
   const mapReel = (reel: any): TrendingBiteItem => ({
     ...reel,
     id: reel.reel_id,
-    foodImage: reel.thumbnail_full_url || "/static/no-image-found.png",
+    // No picture means "not found": such a reel is dropped, not shown blank.
+    foodImage: reel.thumbnail_full_url || "",
     storeLogo: reel.store_logo_full_url || "/static/no-image-found.png",
     storeName: reel.store_name || "",
     storeId: reel.store_id,
@@ -306,9 +324,16 @@ const TrendingBites = ({ title, subtitle }: TrendingBitesProps) => {
     viewCount: formatViewCount(reel.stats?.total_views ?? 0),
   });
 
+  const hasPicture = (reel: TrendingBiteItem) => Boolean(reel.foodImage);
+  const dropBrokenReel = useCallback(
+    (id: TrendingBiteItem["id"]) =>
+      setItems((prev) => prev.filter((item) => item.id !== id)),
+    []
+  );
+
   const handleSuccess = (data: any) => {
     if (data?.reels && data.reels.length > 0) {
-      setItems(data.reels.map(mapReel));
+      setItems(data.reels.map(mapReel).filter(hasPicture));
       setTotalSize(Number(data?.total_size ?? 0));
       setNextOffset(2);
     }
@@ -320,7 +345,7 @@ const TrendingBites = ({ title, subtitle }: TrendingBitesProps) => {
     guest_id: getGuestId(),
   });
 
-  const showViewAll = totalSize > PAGE_LIMIT;
+  const showViewAll = items.length > 1;
   const hasMoreReels = items.length < totalSize;
 
   const loadMoreReels = useCallback(async () => {
@@ -341,7 +366,7 @@ const TrendingBites = ({ title, subtitle }: TrendingBitesProps) => {
           const existingIds = new Set(prev.map((p) => p.id));
           const fresh = newReels
             .map(mapReel)
-            .filter((r) => !existingIds.has(r.id));
+            .filter((r) => hasPicture(r) && !existingIds.has(r.id));
           return [...prev, ...fresh];
         });
         setNextOffset((prev) => prev + 1);
@@ -424,7 +449,6 @@ const TrendingBites = ({ title, subtitle }: TrendingBitesProps) => {
   };
 
   if (items.length === 0) return null;
-  console.log({ showViewAll, totalSize });
 
   return (
     <>
@@ -540,6 +564,7 @@ const TrendingBites = ({ title, subtitle }: TrendingBitesProps) => {
                   <TrendingBiteCard
                     item={item}
                     onClick={() => openReel(index)}
+                    onBroken={dropBrokenReel}
                   />
                 </Box>
               ))}
@@ -600,7 +625,7 @@ const TrendingBites = ({ title, subtitle }: TrendingBitesProps) => {
                     {t("View All")}
                   </Typography>
                   <Typography fontSize="12px" color="text.secondary">
-                    {`${totalSize} ${t("bites")}`}
+                    {`${totalSize} ${t(getModuleWiseItemNoun())}`}
                   </Typography>
                 </Box>
               )}

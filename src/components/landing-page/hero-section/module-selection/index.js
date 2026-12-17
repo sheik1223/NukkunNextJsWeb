@@ -1,6 +1,6 @@
-import { AlertTitle } from "@mui/lab";
 import {
   Alert,
+  AlertTitle,
   Grid,
   IconButton,
   Paper,
@@ -33,8 +33,9 @@ import useGetBookingList from "api-manage/hooks/react-query/useGetBookingList";
 import useGetGroupedCart from "api-manage/hooks/react-query/add-cart/useGetGroupedCart";
 import { handleProductValueWithOutDiscount } from "utils/CustomFunctions";
 import { getSelectedVariations } from "components/header/second-navbar/SecondNavbar";
-import { getGuestId } from "helper-functions/getToken";
+import { getGuestId, getToken } from "helper-functions/getToken";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import { isInterestSelectionModule } from "helper-functions/moduleTypes";
 import useDeleteAllCarts from "api-manage/hooks/react-query/useDeleteAllCarts";
 import toast from "react-hot-toast";
 import { getModuleId } from "helper-functions/getModuleId";
@@ -109,6 +110,7 @@ export const ModuleSelection = ({
   const { configData } = useSelector((state) => state.configData);
   const { cartList } = useSelector((state) => state.cart);
   const { selectedModule } = useSelector((state) => state.utilsData);
+  const { existingModuleId } = useSelector((state) => state.categoryIds);
   const { t } = useTranslation();
   const { data, refetch, isRefetching, isFetched } = useGetModule();
   const theme = useTheme();
@@ -117,6 +119,17 @@ export const ModuleSelection = ({
   const moduleType = getCurrentModuleType();
   const pushHomeWithModule = (module) => {
     const moduleId = module?.slug || module?.id || getModuleId();
+    if (module?.id) {
+      const isModuleExist = existingModuleId?.includes(module.id);
+      if (
+        getToken() &&
+        !isModuleExist &&
+        isInterestSelectionModule(module?.module_type)
+      ) {
+        router.push({ pathname: "/interest", query: { module: `${moduleId}` } });
+        return;
+      }
+    }
     if (moduleId) {
       router.push({ pathname: "/home", query: { module: `${moduleId}` } });
       return;

@@ -11,7 +11,7 @@ import "react-phone-input-2/lib/style.css";
 import { useSelector } from "react-redux";
 
 const CustomPhoneNumberInputStyled = styled(PhoneInput)(
-  ({ theme, languageDirection, borderRadius, background }) => ({
+  ({ theme, languageDirection, borderRadius, background, disableDropdown }) => ({
     "&.react-tel-input .special-label": {
       display: "none",
     },
@@ -23,6 +23,15 @@ const CustomPhoneNumberInputStyled = styled(PhoneInput)(
       "&.invalid-number": {
         borderColor: theme.palette.error.main,
       },
+      ...(disableDropdown && {
+        cursor: "default",
+        "& .selected-flag": {
+          cursor: "default",
+        },
+        "& .selected-flag .arrow": {
+          display: "none",
+        },
+      }),
     },
     "&.react-tel-input .flag-dropdown.open": {
       borderRadius: "8px 0 0 8px",

@@ -1,4 +1,4 @@
-import { Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import { t } from "i18next";
 import React from "react";
 import ChatContactSearch from "./ChatContactSearch";
@@ -53,9 +53,10 @@ const ChatContent = ({
   };
   return (
     <Stack
-      spacing={2}
+      spacing={1}
       padding={{ xs: "16px", md: "0px" }}
       marginTop={{ xs: "0px", md: "0px" }}
+      sx={{ height: "100%", overflow: "hidden" }}
     >
       <Typography
         // sx={{
@@ -83,15 +84,19 @@ const ChatContent = ({
         handleReset={handleReset}
         setResetState={setResetState}
       />
-      <ContactLists
-        channelList={channelList}
-        handleChannelOnClick={handleChannelOnClick}
-        channelLoading={channelLoading}
-        selectedId={selectedId}
-        setIsSidebarOpen={setIsSidebarOpen}
-        activeTab={userType}
-        setResetState={setResetState}
-      />
+
+      <Box sx={{ flex: "1 1 auto", minHeight: 0, overflow: "hidden" }}>
+        <ContactLists
+          channelList={channelList}
+          handleChannelOnClick={handleChannelOnClick}
+          channelLoading={channelLoading}
+          selectedId={selectedId}
+          setIsSidebarOpen={setIsSidebarOpen}
+          activeTab={userType}
+          setResetState={setResetState}
+          fillHeight
+        />
+      </Box>
     </Stack>
   );
 };

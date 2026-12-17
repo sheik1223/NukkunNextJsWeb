@@ -10,7 +10,8 @@ export const CustomDrawerForSideDrawer = styled(Drawer)(({ theme }) => ({
 
 export const SideDrawerWrapper = styled(Box)(({ theme, maxWidth }) => ({
   backgroundColor: theme.palette.neutral[100],
-  width: "maxWidth",
+  width: maxWidth,
+  height: "100%",
   [theme.breakpoints.down("md")]: {
     width: "100%",
   },

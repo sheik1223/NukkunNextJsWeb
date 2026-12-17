@@ -74,6 +74,126 @@ export const normalizeRentalProvider = (raw = {}) => ({
 });
 
 /**
+ * Map a provider from the rental list endpoints (`/rental/provider/popular`,
+ * `/latest`, `/verified`) onto the store shape `NewStoreCard` reads.
+ *
+ * The list resource returns `discount: { discount, discount_type }` and no
+ * `active` / `open` flags. `NewStoreCard` wants a percent in
+ * `active_discount`, and `ClosedNow` treats a missing `active` as "closed" -
+ * default it to open rather than greying every card.
+ *
+ * @param {Object} raw - Raw provider object from the list API
+ * @returns {Object} item for `NewStoreCard`
+ */
+export const normalizeProviderForStoreCard = (raw = {}) => {
+  const discount = raw.discount;
+  const discountValue =
+    Number(typeof discount === "object" ? discount?.discount : discount) || 0;
+  const discountType =
+    (typeof discount === "object" ? discount?.discount_type : raw.discount_type) ||
+    "percent";
+
+  return {
+    ...raw,
+    cover_photo_full_url:
+      raw.cover_photo_full_url ||
+      raw.cover_full_url ||
+      raw.banner_full_url ||
+      raw.logo_full_url ||
+      "",
+    avg_rating: raw.avg_rating ?? raw.rating ?? 0,
+    rating_count:
+      raw.rating_count ?? raw.reviews_count ?? raw.total_reviews ?? 0,
+    category_names: raw.category_names ?? raw.vehicle_types ?? raw.tags,
+    vehicles_count: Number(raw.vehicles_count ?? raw.total_vehicles) || 0,
+    verified_seller: raw.verified_seller ?? raw.verified ?? false,
+    ad: raw.ad === true || Number(raw.ad) === 1,
+    active_discount: discountType === "percent" ? discountValue : 0,
+    active: raw.active ?? true,
+    open: raw.open ?? 1,
+  };
+};
+
+// Popular providers mock, shaped like the list API response.
+export const MOCK_POPULAR_PROVIDERS = [
+  {
+    id: "mock-provider-1",
+    name: "Luxury Car Rentals",
+    address: "Banani, Dhaka",
+    cover_photo_full_url:
+      "https://images.unsplash.com/photo-1592805144716-feeccccef5ac?auto=format&fit=crop&w=800&q=60",
+    avg_rating: 4.5,
+    rating_count: 150,
+    category_names: ["Sedan", "Suv", "Mercedes-Benz", "Toyota Aqua"],
+    delivery_time: "20-30 min",
+    vehicles_count: 18,
+    verified_seller: true,
+    ad: 1,
+    discount: { discount: 10, discount_type: "percent" },
+  },
+  {
+    id: "mock-provider-2",
+    name: "VIP Car Charters",
+    address: "Gulshan, Dhaka",
+    cover_photo_full_url:
+      "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=60",
+    avg_rating: 4.9,
+    rating_count: 60,
+    category_names: ["Luxury Car", "Sail Car"],
+    delivery_time: "20-30 min",
+    vehicles_count: 10,
+    verified_seller: true,
+    ad: 0,
+    discount: { discount: 20, discount_type: "percent" },
+  },
+  {
+    id: "mock-provider-3",
+    name: "Private Car Services",
+    address: "Dhanmondi, Dhaka",
+    cover_photo_full_url:
+      "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=800&q=60",
+    avg_rating: 4.7,
+    rating_count: 40,
+    category_names: ["Small Car", "Car"],
+    delivery_time: "20-30 min",
+    vehicles_count: 5,
+    verified_seller: true,
+    ad: 0,
+    discount: { discount: 15, discount_type: "percent" },
+  },
+  {
+    id: "mock-provider-4",
+    name: "Daily Car Rental",
+    address: "Uttara, Dhaka",
+    cover_photo_full_url:
+      "https://images.unsplash.com/photo-1542362567-b07e54358753?auto=format&fit=crop&w=800&q=60",
+    avg_rating: 4.3,
+    rating_count: 120,
+    category_names: ["Mountain", "Road", "Electric"],
+    delivery_time: "20-30 min",
+    vehicles_count: 25,
+    verified_seller: true,
+    ad: 0,
+    discount: { discount: 5, discount_type: "percent" },
+  },
+  {
+    id: "mock-provider-5",
+    name: "Premium Auto Hub",
+    address: "Mirpur, Dhaka",
+    cover_photo_full_url:
+      "https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?auto=format&fit=crop&w=800&q=60",
+    avg_rating: 4.6,
+    rating_count: 210,
+    category_names: ["Audi", "BMW", "Mercedes"],
+    delivery_time: "20-30 min",
+    vehicles_count: 22,
+    verified_seller: true,
+    ad: 0,
+    discount: { discount: 12, discount_type: "percent" },
+  },
+];
+
+/**
  * Static demo data used while the API isn't wired up. Replace `DEMO_PROVIDERS`
  * imports with the result of `data?.providers?.map(normalizeRentalProvider)`
  * once the endpoint is ready.

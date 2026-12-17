@@ -1,19 +1,27 @@
-import React, { useState } from "react";
 import { Box, Stack, Typography, useTheme } from "@mui/material";
-import { useDispatch, useSelector } from "react-redux";
-import { useRouter } from "next/router";
+import useServiceBusinessConfig from "components/home/module-wise-components/service/service-api-manage/hooks/custom-hooks/useServiceBusinessConfig";
+import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import { t } from "i18next";
+import { useRouter } from "next/router";
+import { useState } from "react";
 import toast from "react-hot-toast";
-import { setLogoutUser } from "redux/slices/profileInfo";
-import { setWelcomeModal, setSelectedModule } from "redux/slices/utils";
+import { useDispatch, useSelector } from "react-redux";
 import { clearAllCartData } from "redux/slices/cart";
+import {
+  clearPrescriptionState,
+  clearOfferSelection,
+} from "redux/slices/prescriptionSlice";
+import { setLogoutUser } from "redux/slices/profileInfo";
+import { clearExistingModuleIds } from "redux/slices/categoryIds";
+import { setSelectedModule, setWelcomeModal } from "redux/slices/utils";
+import { regenerateSessionUuid } from "helper-functions/sessionUuid";
+import { resetCheckoutKey } from "helper-functions/checkoutKey";
+import { getModuleIdentifier, saveModuleParam } from "utils/moduleParamManager";
 import { logoutSuccessFull } from "utils/toasterMessages";
+import PrescriptionOrdersIcon from "../../../user-information/asset/PrescriptionOrdersIcon";
 import CustomDialogConfirm from "../../../custom-dialog/confirm/CustomDialogConfirm";
 import ThemeSwitches from "../../top-navbar/ThemeSwitches";
 import AccountLanguageButton from "./AccountLanguageButton";
-import useServiceBusinessConfig from "components/home/module-wise-components/service/service-api-manage/hooks/custom-hooks/useServiceBusinessConfig";
-import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
-import { saveModuleParam, getModuleIdentifier } from "utils/moduleParamManager";
 
 // Menu items that only make sense inside the service module. Hidden
 // everywhere except /profile, where — since that page has no module tab bar
@@ -44,6 +52,8 @@ const AccountMenuPanel = ({
   hideTopSection = false, // hides Dark Mode + Language rows
   activePage = null, // highlights the matching menu item (page key)
   onItemClick = null, // override router.push (e.g. for sidebar switching)
+  showActionItems = false, // reveals action-only items (e.g. Necessary Document) — profile sidebar only
+  onActionItemClick = null, // called instead of navigating, for items with `action: true`
 }) => {
   const theme = useTheme();
   const router = useRouter();
@@ -62,6 +72,12 @@ const AccountMenuPanel = ({
   const hasActiveServiceModule = Boolean(
     modules?.some((m) => m?.module_type === "service")
   );
+  const hasActiveRentalModule = Boolean(
+    modules?.some((m) => m?.module_type === "rental")
+  );
+  const hasActivePharmacyModule = Boolean(
+    modules?.some((m) => m?.module_type === "pharmacy")
+  );
   const isOnProfilePage = router.pathname === "/profile";
 
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
@@ -79,7 +95,12 @@ const AccountMenuPanel = ({
       cartListRefetch?.();
       dispatch(setLogoutUser(null));
       dispatch(clearAllCartData());
+      dispatch(clearPrescriptionState());
+      dispatch(clearOfferSelection());
+      dispatch(clearExistingModuleIds());
       localStorage.removeItem("token");
+      regenerateSessionUuid();
+      resetCheckoutKey();
       // Clear any "don't show this incomplete order again" flags so the
       // next user sees a fresh state.
       Object.keys(localStorage)
@@ -133,10 +154,9 @@ const AccountMenuPanel = ({
       key: "track-orders",
       label: "Track Orders",
       icon: "fi fi-rr-biking-mountain",
-      // Logged-in users see the track-order UI inside the profile layout;
-      // guests get the standalone /track-order page.
-      path: token ? profilePath("track-order") : "/track-order",
+      path: "/track-order",
       requireAuth: false,
+      hidden: Boolean(token),
     },
     {
       key: "wallet",
@@ -145,6 +165,14 @@ const AccountMenuPanel = ({
       path: profilePath("wallet"),
       requireAuth: true,
       hidden: configData?.customer_wallet_status === 0,
+    },
+    {
+      key: "prescription-orders",
+      label: "Prescription Orders",
+      Icon: PrescriptionOrdersIcon,
+      path: profilePath("prescription-orders"),
+      requireAuth: true,
+      hidden: !showActionItems || !hasActivePharmacyModule,
     },
     {
       key: "monthly-cart-list",
@@ -223,6 +251,14 @@ const AccountMenuPanel = ({
       path: profilePath("settings"),
       requireAuth: true,
     },
+    {
+      key: "necessary-document",
+      label: "Necessary Document",
+      icon: "fi fi-rr-document",
+      action: true,
+      requireAuth: true,
+      hidden: !showActionItems || !hasActiveRentalModule,
+    },
   ];
 
   // Switches the active module to the account's first "service" module
@@ -247,6 +283,11 @@ const AccountMenuPanel = ({
       return;
     }
     onClose?.();
+
+    if (item.action) {
+      onActionItemClick?.(item);
+      return;
+    }
 
     if (SERVICE_ONLY_KEYS.includes(item.key) && !isServiceModule) {
       const serviceModuleItem = switchToServiceModule();
@@ -398,7 +439,11 @@ const AccountMenuPanel = ({
                   },
                 }}
               >
-                <i className={item.icon} style={iconStyle} />
+                {item.Icon ? (
+                  <item.Icon style={iconStyle} />
+                ) : (
+                  <i className={item.icon} style={iconStyle} />
+                )}
                 <Typography
                   sx={{
                     ...labelSx,

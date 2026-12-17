@@ -1,6 +1,7 @@
 import React from "react";
 import { SearchLocationTextField } from "../landing-page/hero-section/HeroSection.style";
 import {
+  alpha,
   Autocomplete,
   Box,
   Button,
@@ -41,10 +42,28 @@ const CustomMapSearch = ({
   searchHeight,
   handleOpen,
   setOpen,
-  notShow
+  notShow,
+  newMap,
+  handleCurrentLocation,
 }) => {
   const theme = useTheme();
   const isXSmall = useMediaQuery(theme.breakpoints.down("sm"));
+  const newMapFieldSx = {
+    backgroundColor: theme.palette.customColor.mapSearchBg,
+    borderRadius: "5px",
+    boxShadow: `0px 0px 2px ${alpha(theme.palette.primary.overLay, 0.2)}`,
+    "&& .MuiOutlinedInput-root": {
+      border: "none",
+      borderRadius: "5px",
+      padding: "9px 10px",
+      fontSize: "14px",
+      "& .MuiAutocomplete-input": { padding: 0, height: "18px" },
+      "& .MuiInputBase-input::placeholder": {
+        color: theme.palette.customColor.mapSearchPlaceholder,
+        opacity: 1,
+      },
+    },
+  };
   return (
     <>
       {!showCurrentLocation ? (
@@ -84,6 +103,11 @@ const CustomMapSearch = ({
                   onMouseDown={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
+                    if (handleCurrentLocation) {
+                      document.activeElement?.blur();
+                      handleCurrentLocation();
+                      return;
+                    }
                     handleOpen?.();
                   }}
                   sx={{
@@ -93,8 +117,10 @@ const CustomMapSearch = ({
                     gap: 1,
                   }}
                 >
-                  <MapIcon />
-                  <Typography variant="body1" color={theme.palette.text.main}>{t("Set from map")}</Typography>
+                  {handleCurrentLocation ? <GpsFixedIcon /> : <MapIcon />}
+                  <Typography variant="body1" color={theme.palette.text.main}>
+                    {handleCurrentLocation ? t("Current Location") : t("Set from map")}
+                  </Typography>
                 </Button>
                 )}
                 
@@ -115,6 +141,7 @@ const CustomMapSearch = ({
               isXSmall
               onChange={(event) => HandleChangeForSearch?.(event)}
               backgroundColor
+              sx={newMap ? newMapFieldSx : undefined}
               InputProps={{
                 ...params.InputProps,
                 endAdornment:

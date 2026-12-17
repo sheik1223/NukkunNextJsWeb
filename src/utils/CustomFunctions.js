@@ -1,4 +1,13 @@
-import moment from "moment";
+import dayjs from "dayjs";
+import customParseFormat from "dayjs/plugin/customParseFormat";
+import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
+import isBetween from "dayjs/plugin/isBetween";
+import localizedFormat from "dayjs/plugin/localizedFormat";
+
+dayjs.extend(customParseFormat);
+dayjs.extend(isSameOrBefore);
+dayjs.extend(isBetween);
+dayjs.extend(localizedFormat);
 import { currentDate, nextday, today } from "./formatedDays";
 import { t } from "i18next";
 import {
@@ -25,9 +34,9 @@ export const getNumberWithConvertedDecimalPoint = (
 };
 
 export const isAvailable = (start, end) => {
-  const startTime = moment(start, "HH:mm:ss");
-  let endTime = moment(end, "HH:mm:ss");
-  let currentTime = moment();
+  const startTime = dayjs(start, "HH:mm:ss");
+  let endTime = dayjs(end, "HH:mm:ss");
+  let currentTime = dayjs();
   // Schedule crosses midnight (e.g. 12:12 PM → 12:12 AM next day)
   if (endTime.isSameOrBefore(startTime)) {
     endTime = endTime.add(1, "day");
@@ -68,11 +77,11 @@ export const newHandleTotalAmountWithAddons = (
 };
 
 export const getDateFormat = (date) => {
-  return moment(date).format("LL");
+  return dayjs(date).format("LL");
 };
 
 export const getDateFormatAnotherWay = (date) => {
-  return moment(date).format("ll");
+  return dayjs(date).format("ll");
 };
 
 export const getIndexFromArrayByComparision = (arrayOfObjects, object) => {
@@ -97,12 +106,12 @@ export const calculateItemBasePrice = (item, selectedOptions) => {
 };
 
 export const FormatedDateWithTime = (date) => {
-  let dateString = moment(date).format("YYYY-MM-DD hh:mm a");
+  let dateString = dayjs(date).format("YYYY-MM-DD hh:mm a");
   return dateString;
 };
 
 export const onlyTimeFormat = (date) => {
-  let timeString = moment(date, "YYYY-MM-DD hh:mm a").format("hh:mm");
+  let timeString = dayjs(date, "YYYY-MM-DD hh:mm a").format("hh:mm");
   return timeString;
 };
 
@@ -138,7 +147,7 @@ const handleVariationValuesSum = (productVariations) => {
     productVariations?.forEach((pVal) => {
       pVal?.values?.forEach((cVal) => {
         if (cVal?.isSelected) {
-          sum += Number.parseInt(cVal?.optionPrice);
+          sum += Number.parseInt(cVal?.optionPrice) || 0;
         }
       });
     });
@@ -163,7 +172,7 @@ const handleValuesSum = (productVariations) => {
             (Number(selection?.quantity) || 1);
         });
       } else {
-        sum += Number.parseInt(pVal.price);
+        sum += Number.parseInt(pVal.price) || 0;
       }
     });
   }
@@ -185,7 +194,8 @@ export const handleProductValueWithOutDiscount = (product) => {
       product?.selectedOption?.length > 0
     ) {
       if (product?.selectedOption?.length > 0) {
-        productPrice = product?.selectedOption?.[0]?.price;
+        productPrice =
+          Number(product?.selectedOption?.[0]?.price ?? product?.price) || 0;
         return productPrice;
       }
     } else {
@@ -193,6 +203,25 @@ export const handleProductValueWithOutDiscount = (product) => {
       return productPrice;
     }
   }
+};
+
+export const calculateCappedDiscount = ({
+  base,
+  discount,
+  discountType,
+  maxDiscount,
+  minPurchase,
+  minPurchaseBase,
+}) => {
+  if (!discount || !base) return 0;
+  if (Number(minPurchaseBase ?? base) < (Number(minPurchase) || 0)) return 0;
+
+  const raw =
+    discountType === "percent"
+      ? (Number(base) * Number(discount)) / 100
+      : Number(discount) || 0;
+  const max = Number(maxDiscount) || 0;
+  return Math.max(0, max > 0 ? Math.min(raw, max) : raw);
 };
 
 export const selectedAddonsTotal = (addOns) => {
@@ -206,6 +235,24 @@ export const selectedAddonsTotal = (addOns) => {
   } else {
     return 0;
   }
+};
+
+export const getCartItemPricing = (item) => {
+  const baseOriginalPrice = handleProductValueWithOutDiscount(item) || 0;
+  const addonTotal = selectedAddonsTotal(item?.selectedAddons);
+  const hasDiscount = Number(item?.discount) > 0;
+  const discountedBasePrice = hasDiscount
+    ? getConvertDiscountNew(item.discount, item.discount_type, baseOriginalPrice)
+    : baseOriginalPrice;
+
+  return {
+    baseOriginalPrice,
+    discountedBasePrice,
+    addonTotal,
+    originalPrice: baseOriginalPrice + addonTotal,
+    discountedPrice: discountedBasePrice + addonTotal,
+    hasDiscount,
+  };
 };
 
 const handleValueWithOutDiscount = (product) => {
@@ -474,11 +521,11 @@ const getApplicableStoreDiscount = (items, storeData) => {
   if (storeData?.discount) {
     const endDate = storeData?.discount?.end_date;
     const endTime = storeData?.discount?.end_time;
-    const combinedEndDateTime = moment(
+    const combinedEndDateTime = dayjs(
       `${endDate} ${endTime}`,
       "YYYY-MM-DD HH:mm:ss",
     );
-    const currentDateTime = moment();
+    const currentDateTime = dayjs();
 
     if (combinedEndDateTime.isAfter(currentDateTime)) {
       const {
@@ -589,52 +636,52 @@ export const getFinalTotalPrice = (
   return totalPrice;
 };
 
-export const currentTime = moment(currentDate).format("HH:mm");
+export const currentTime = dayjs(currentDate).format("HH:mm");
 
 function recursive(start, end, close, list, schedule_order_slot_duration, day) {
-  const checkedEnd = moment(end, "HH:mm").subtract(1, "minutes");
+  const checkedEnd = dayjs(end, "HH:mm").subtract(1, "minutes");
   const date =
     getDayNumber(today) === day
-      ? moment(currentDate).format("yyyy-MM-DD")
+      ? dayjs(currentDate).format("YYYY-MM-DD")
       : nextday;
   if (
     end.isBefore(close) ||
-    moment(end).format("HH:mm") === moment(close).format("HH:mm") ||
-    moment(checkedEnd).format("HH:mm") === moment(close).format("HH:mm")
+    dayjs(end).format("HH:mm") === dayjs(close).format("HH:mm") ||
+    dayjs(checkedEnd).format("HH:mm") === dayjs(close).format("HH:mm")
   ) {
     let label = "";
     if (
-      currentTime > moment(start).format("HH:mm") &&
-      currentTime < moment(end).format("HH:mm")
+      currentTime > dayjs(start).format("HH:mm") &&
+      currentTime < dayjs(end).format("HH:mm")
     ) {
       label = t("Now");
     } else {
-      label = `${moment(start).format("HH:mm")} - ${moment(checkedEnd).format(
+      label = `${dayjs(start).format("HH:mm")} - ${dayjs(checkedEnd).format(
         "HH:mm",
       )}`;
     }
     if (
-      (currentTime < moment(end).format("HH:mm") &&
+      (currentTime < dayjs(end).format("HH:mm") &&
         getDayNumber(today) === day) ||
-      (currentTime > moment(end).format("HH:mm") && getDayNumber(today) !== day)
+      (currentTime > dayjs(end).format("HH:mm") && getDayNumber(today) !== day)
     ) {
       list.push({
         label: label,
-        start: moment(start).format("HH:mm"),
+        start: dayjs(start).format("HH:mm"),
         end:
-          moment(checkedEnd).format("HH:mm") === moment(close).format("HH:mm")
-            ? moment(checkedEnd).format("HH:mm")
-            : moment(end).format("HH:mm"),
+          dayjs(checkedEnd).format("HH:mm") === dayjs(close).format("HH:mm")
+            ? dayjs(checkedEnd).format("HH:mm")
+            : dayjs(end).format("HH:mm"),
         value:
-          moment(checkedEnd).format("HH:mm") === moment(close).format("HH:mm")
-            ? `${date} ${moment(checkedEnd).format("HH:mm")}`
-            : `${date} ${moment(end).format("HH:mm")}`,
+          dayjs(checkedEnd).format("HH:mm") === dayjs(close).format("HH:mm")
+            ? `${date} ${dayjs(checkedEnd).format("HH:mm")}`
+            : `${date} ${dayjs(end).format("HH:mm")}`,
       });
     }
 
     recursive(
       end,
-      moment(end, "HH:mm").add(schedule_order_slot_duration, "minutes"),
+      dayjs(end, "HH:mm").add(schedule_order_slot_duration, "minutes"),
       close,
       list,
       schedule_order_slot_duration,
@@ -654,9 +701,9 @@ export const getAllSchedule = (
   if (schedules && schedules.length > 0) {
     const days = schedules.filter((s) => s.day === day);
     for (let index = 0; index < days.length; index++) {
-      let close = moment(days[index].closing_time, "HH:mm");
-      let start = moment(days[index].opening_time, "HH:mm");
-      let end = moment(start, "HH:mm").add(
+      let close = dayjs(days[index].closing_time, "HH:mm");
+      let start = dayjs(days[index].opening_time, "HH:mm");
+      let end = dayjs(start, "HH:mm").add(
         schedule_order_slot_duration,
         "minutes",
       );
@@ -948,7 +995,8 @@ export const getSubTotalPrice = (cartList) => {
     return cartList.reduce(
       (total, product) =>
         (product?.selectedOption?.length > 0
-          ? product?.selectedOption?.[0]?.price
+          ? Number(product?.selectedOption?.[0]?.price) ||
+            getUnitPriceBeforeBundleDiscount(product)
           : getUnitPriceBeforeBundleDiscount(product)) *
           product.quantity +
         total,
@@ -1051,9 +1099,9 @@ export const getCalculatedTotal = (
             )
           : 0) +
         resolveDeliveryFee() +
-        deliveryTip +
-        additionalCharge +
-        packagingCharge
+        (Number(deliveryTip) || 0) +
+        (Number(additionalCharge) || 0) +
+        (Number(packagingCharge) || 0)
       );
     }
   } else {
@@ -1063,21 +1111,21 @@ export const getCalculatedTotal = (
       taxAmount -
       0 +
       resolveDeliveryFee() +
-      deliveryTip +
-      additionalCharge +
-      packagingCharge
+      (Number(deliveryTip) || 0) +
+      (Number(additionalCharge) || 0) +
+      (Number(packagingCharge) || 0)
     );
   }
 };
 
 export const isFoodAvailableBySchedule = (cart, selectedTime) => {
   if (selectedTime === "now") {
-    let currentTime = moment();
+    let currentTime = dayjs();
     if (cart.length > 0) {
       let isAvailable = cart.every((item) => {
         // A bundle row carries no `available_time_starts`/`available_time_ends`
         // — that's a per-item time-of-day window and bundles don't have one
-        // — so `moment(undefined, ...)` built an Invalid Date here and
+        // — so `dayjs(undefined, ...)` built an Invalid Date here and
         // `isBetween` against it always returned false, blocking every
         // bundle-only order. The bundle's own validity window is checked
         // separately (`bundle_details.is_available`), not here.
@@ -1087,9 +1135,9 @@ export const isFoodAvailableBySchedule = (cart, selectedTime) => {
         // Skip them the same way as bundles — the offer's own `is_available` flag
         // is checked server-side.
         if (item?.bogo_details?.bogo_group_id) return true;
-        const startTime = moment(item.available_time_starts, "HH:mm:ss");
-        const endTime = moment(item.available_time_ends, "HH:mm:ss");
-        return moment(currentTime).isBetween(startTime, endTime);
+        const startTime = dayjs(item.available_time_starts, "HH:mm:ss");
+        const endTime = dayjs(item.available_time_ends, "HH:mm:ss");
+        return dayjs(currentTime).isBetween(startTime, endTime);
       });
       return !!isAvailable;
     }
@@ -1100,10 +1148,10 @@ export const isFoodAvailableBySchedule = (cart, selectedTime) => {
         const isAvailable = cart.every((item) => {
           if (item?.bundle_details?.bundle_id) return true;
           if (item?.bogo_details?.bogo_group_id) return true;
-          const startTime = moment(item.available_time_starts, "HH:mm:ss");
-          const endTime = moment(item.available_time_ends, "HH:mm:ss");
-          const currentTime = moment(selectedTime, "HH:mm:ss");
-          return moment(currentTime).isBetween(startTime, endTime);
+          const startTime = dayjs(item.available_time_starts, "HH:mm:ss");
+          const endTime = dayjs(item.available_time_ends, "HH:mm:ss");
+          const currentTime = dayjs(selectedTime, "HH:mm:ss");
+          return dayjs(currentTime).isBetween(startTime, endTime);
         });
         return !!isAvailable;
       }
@@ -1131,7 +1179,7 @@ export const getTotalVariationsPrice = (variations) => {
       if (item?.values?.length > 0) {
         item?.values?.forEach((itemVal) => {
           if (itemVal?.isSelected) {
-            value += Number.parseInt(itemVal?.optionPrice);
+            value += Number.parseInt(itemVal?.optionPrice) || 0;
           }
         });
       }

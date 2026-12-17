@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import MenuIcon from "@mui/icons-material/Menu";
 import { IconButton, Slide } from "@mui/material";
 import { useDispatch } from "react-redux";
+import { useQueryClient } from "react-query";
 import { useRouter } from "next/router";
 
 import { useTranslation } from "react-i18next";
@@ -12,11 +13,16 @@ import toast from "react-hot-toast";
 import { logoutSuccessFull } from "utils/toasterMessages";
 import { clearWishList } from "redux/slices/wishList";
 import { setClearCart, clearAllCartData } from "redux/slices/cart";
+import { clearPrescriptionState } from "redux/slices/prescriptionSlice";
+import { clearExistingModuleIds } from "redux/slices/categoryIds";
+import { regenerateSessionUuid } from "helper-functions/sessionUuid";
+import { resetCheckoutKey } from "helper-functions/checkoutKey";
 
 const DrawerMenu = ({ setToggled, openDrawer, setOpenDrawer }) => {
   const { t } = useTranslation();
   const router = useRouter();
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
   const [openModal, setOpenModal] = useState(false);
   const [isLogoutLoading, setIsLogoutLoading] = useState(false);
   const toggleDrawer = (openDrawer) => (event) => {
@@ -33,6 +39,8 @@ const DrawerMenu = ({ setToggled, openDrawer, setOpenDrawer }) => {
       setTimeout(() => {
         dispatch(setLogoutUser(null));
         localStorage.removeItem("token");
+        regenerateSessionUuid();
+        resetCheckoutKey();
         // Clear any "don't show this incomplete order again" flags so the
         // next user sees a fresh state.
         Object.keys(localStorage)
@@ -41,10 +49,12 @@ const DrawerMenu = ({ setToggled, openDrawer, setOpenDrawer }) => {
         setOpenDrawer(false);
         toast.success(t(logoutSuccessFull));
         setOpenModal(false);
-        let a = [];
-        dispatch(clearWishList(a));
+        dispatch(clearWishList());
         dispatch(setClearCart());
         dispatch(clearAllCartData());
+        dispatch(clearPrescriptionState());
+        dispatch(clearExistingModuleIds());
+        queryClient.clear();
         if (router.pathname === "/") {
           router.push("/", undefined, { shallow: true });
         } else {

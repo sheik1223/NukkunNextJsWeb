@@ -202,7 +202,7 @@ const BundleViewDrawer = ({
   const { t } = useTranslation();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const { configData } = useSelector((s) => s.configData);
-  const showTaxInclusiveLabel = configData?.tax_included === 1;
+  const showTaxInclusiveLabel = configData?.system_tax_include_status === 1;
 
   // Always fetch fresh on open, per the API guide's documented flow — the
   // list response's own items[] (when present) can be a stale cached

@@ -11,22 +11,40 @@ import jwt from "base-64";
 import { useDispatch, useSelector } from "react-redux";
 import { useGetConfigData } from "../../src/api-manage/hooks/useGetConfigData";
 import { setConfigData } from "../../src/redux/slices/configData";
+import {
+  getPaymentCallbackFlag,
+  withoutPaymentCallbackFlag,
+} from "../../src/helper-functions/getPaymentCallbackFlag";
 
 const Index = () => {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const router = useRouter();
-  const { page, orderId, token } = router.query;
+  const { page, token } = router.query;
+  // Gateways append "?flag=success" to our callback URL, which already has a
+  // query, so it arrives inside the id: orderId = "100466?flag=success".
+  const rawOrderId = router.query.orderId;
+  const orderId = withoutPaymentCallbackFlag({ orderId: rawOrderId }).orderId;
+  // Rewrite the URL so the id is only the id and `flag` is its own parameter,
+  // which is where the order pages read the payment result.
+  useEffect(() => {
+    if (!router.isReady || rawOrderId === orderId) return;
+    const flag = getPaymentCallbackFlag({ orderId: rawOrderId });
+    router.replace(
+      {
+        pathname: router.pathname,
+        query: { ...router.query, orderId, ...(flag ? { flag } : {}) },
+      },
+      undefined,
+      { shallow: true }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router.isReady, rawOrderId]);
   const [attributeId, setAttributeId] = useState("");
   const { landingPageData, configData } = useSelector(
     (state) => state.configData
   );
-  const { data: dataConfig, refetch: configRefetch } = useGetConfigData();
-  useEffect(() => {
-    if (!configData) {
-      configRefetch();
-    }
-  }, [configData]);
+  const { data: dataConfig } = useGetConfigData();
   useEffect(() => {
     if (dataConfig) {
       dispatch(setConfigData(dataConfig));

@@ -7,6 +7,7 @@ import {
   useTheme,
 } from "@mui/material";
 import { useRouter } from "next/router";
+import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import useGetTopOffer from "api-manage/hooks/react-query/useGetTopOffer";
@@ -41,20 +42,25 @@ const TopOfferNotifyBanner = ({ title, subtitle, onClick, icon, bannerSx }) => {
       ? t("Limited time offer on top products, grab yours now")
       : t("Don't miss out, order your favorites now");
 
-  const handleClick = () => {
+  const moduleParam =
+    typeof router.query.module === "string"
+      ? router.query.module
+      : getCurrentModuleType() || "food";
+  const offersHref = `/home/offers?module=${moduleParam}`;
+
+  const handleClick = (e) => {
     if (onClick) {
       onClick();
       return;
     }
-    const moduleParam =
-      typeof router.query.module === "string"
-        ? router.query.module
-        : getCurrentModuleType() || "food";
-    router.push(`/home/offers?module=${moduleParam}`);
+    if (e?.ctrlKey || e?.metaKey || e?.shiftKey || e?.button === 1) return;
+    e?.preventDefault();
+    router.push(offersHref);
   };
 
   return (
     <Box
+      {...(!onClick && { component: Link, href: offersHref })}
       onClick={handleClick}
       sx={{
         width: "100%",
@@ -114,7 +120,7 @@ const TopOfferNotifyBanner = ({ title, subtitle, onClick, icon, bannerSx }) => {
       <IconButton
         onClick={(e) => {
           e.stopPropagation();
-          handleClick();
+          handleClick(e);
         }}
         sx={{
           width: { xs: 36, sm: 44 },

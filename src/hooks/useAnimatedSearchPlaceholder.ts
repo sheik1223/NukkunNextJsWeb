@@ -43,6 +43,8 @@ const MODULE_NOUN_KEY: Partial<Record<ModuleType, string>> = {
   [ModuleTypes.ECOMMERCE]: "Products",
   [ModuleTypes.PARCEL]: "Parcel",
   [ModuleTypes.SERVICE]: "Services",
+  // Rental shows its own noun only: store categories aren't vehicle categories.
+  [ModuleTypes.RENTAL]: "Vehicles",
 };
 
 const MAX_CATEGORIES = 15;
@@ -66,10 +68,11 @@ export const useAnimatedSearchPlaceholder = (): AnimatedSearchPlaceholder => {
   const isRehydrated = useIsRehydrated();
   const cache = useSelector(
     (state: StateWithPlaceholderCache) =>
-      state.storedData?.searchPlaceholderCategories,
+      state.storedData?.searchPlaceholderCategories
   );
 
   const moduleId = getCurrentModuleId();
+  const isRental = getCurrentModuleType() === ModuleTypes.RENTAL;
   // A cache from another module is a miss, not a fallback — otherwise the
   // grocery navbar would animate leftover food category names.
   const cachedNames =
@@ -86,7 +89,7 @@ export const useAnimatedSearchPlaceholder = (): AnimatedSearchPlaceholder => {
     undefined,
     // Wait for rehydration: on a reload the store still holds initialState for
     // one render, and deciding then would refetch despite a persisted copy.
-    { enabled: isRehydrated && !hasCachedNames },
+    { enabled: isRehydrated && !hasCachedNames && !isRental }
   );
 
   const fetchedNames = useMemo(() => {
@@ -105,12 +108,13 @@ export const useAnimatedSearchPlaceholder = (): AnimatedSearchPlaceholder => {
 
   const moduleType = getCurrentModuleType() as ModuleType | undefined;
   const moduleNoun = t(
-    (moduleType && MODULE_NOUN_KEY[moduleType]) || "Items",
+    (moduleType && MODULE_NOUN_KEY[moduleType]) || "Items"
   ) as string;
 
   const animatedItems = useMemo(
-    () => [moduleNoun, ...(cachedNames ?? fetchedNames)],
-    [moduleNoun, cachedNames, fetchedNames],
+    () =>
+      isRental ? [moduleNoun] : [moduleNoun, ...(cachedNames ?? fetchedNames)],
+    [isRental, moduleNoun, cachedNames, fetchedNames]
   );
 
   const [index, setIndex] = useState(0);

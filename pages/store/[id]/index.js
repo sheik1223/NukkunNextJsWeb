@@ -5,12 +5,15 @@ import { useDispatch } from "react-redux";
 import dynamic from "next/dynamic";
 import { setConfigData } from "redux/slices/configData";
 import { getApiContent } from "api-manage/getApiContent";
-import { config_api, store_details_api } from "api-manage/ApiRoutes";
+import { store_details_api } from "api-manage/ApiRoutes";
 import SEO from "../../../src/components/seo";
 import useScrollToTop from "api-manage/hooks/custom-hooks/useScrollToTop";
 import { checkMaintenanceMode } from "../../../src/utils/serverSidePropsHelper";
 import fetchWithTimeoutRetry from "../../../src/utils/fetchWithTimeoutRetry";
 import StoreDetailsSkeleton from "../../../src/components/common/skeletons/StoreDetailsSkeleton";
+import { getOrCreateServerSessionUuid } from "helper-functions/sessionUuid";
+import { loadServerConfig } from "utils/serverConfigLoader";
+import { appendServerTiming } from "utils/serverTiming";
 
 const StoreDetails = dynamic(
   () => import("../../../src/components/store-details"),
@@ -78,71 +81,50 @@ export default StorePage;
 
 export const getServerSideProps = async (context) => {
   const {
+    id: storeId,
     module,
     module_id: legacyModuleId,
-    lat,
-    lng,
     distance,
   } = context.query;
   const { req, res } = context;
-
-  // Shared / app deep links use the store SLUG in the path and the numeric id
-  // in the query string: /store/filipino-sandwich?id=13&page=store&module=restaurant
-  // Prefer that numeric id; the path segment alone is not accepted by the
-  // store-details endpoint (it answers with an empty payload).
-  let queryStoreId = null;
-  try {
-    const rawUrl = new URL(req.url, `http://${req.headers.host || "localhost"}`);
-    queryStoreId = rawUrl.searchParams.get("id");
-  } catch {
-    queryStoreId = null;
-  }
-  const pathStoreId = context.params?.id;
-  const storeId = queryStoreId || context.query.id || pathStoreId;
-
   const language = req.cookies.languageSetting || "en";
+  const uuid = getOrCreateServerSessionUuid(req, res);
 
   const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || "").replace(/\/+$/, "");
   const origin = process.env.NEXT_CLIENT_HOST_URL;
+  const startedAt = performance.now();
 
   const headersCommon = {
     "X-software-id": 33571750,
     "X-server": "server",
     origin,
     "X-localization": language,
+    uuid,
   };
 
   const moduleId = module || legacyModuleId;
 
-  console.time("Fetch Config + Store Details");
   const [configSettled, storeDetailsSettled] = await Promise.allSettled([
-    fetchWithTimeoutRetry(`${baseUrl}${config_api}`, {
-      method: "GET",
-      headers: { ...headersCommon, lat, lng },
+    loadServerConfig({
+      language,
+      origin,
+      moduleId: req.cookies?.selectedModuleId,
+      zoneIds: req.cookies?.zoneid,
+      uuid,
     }),
     fetchWithTimeoutRetry(`${baseUrl}${store_details_api}/${storeId}`, {
       method: "GET",
       headers: { ...headersCommon, moduleId },
     }),
   ]);
-  console.timeEnd("Fetch Config + Store Details");
 
-  // configData powers the header/layout/business info — it must always load, no graceful degrade.
   if (configSettled.status === "rejected") {
-    console.error("config network error:", configSettled.reason?.message);
-    return { notFound: true };
+    return { redirect: { destination: "/500", permanent: false } };
   }
-  const configRes = configSettled.value;
-  if (!configRes.ok) {
-    return { notFound: true };
-  }
-
-  let configData;
-  try {
-    configData = getApiContent(await configRes.json());
-  } catch (error) {
-    console.error("config parse error:", error.message);
-    return { notFound: true };
+  const { config: configData, durationMs: configDuration } = configSettled.value;
+  appendServerTiming(res, "config", configDuration);
+  if (!configData) {
+    return { redirect: { destination: "/500", permanent: false } };
   }
 
   // storeDetails can gracefully degrade to null on a pure network/timeout failure.
@@ -182,6 +164,7 @@ export const getServerSideProps = async (context) => {
     "Cache-Control",
     "public, s-maxage=60, stale-while-revalidate=300"
   );
+  appendServerTiming(res, "ssr-data", performance.now() - startedAt);
 
   return {
     props: {

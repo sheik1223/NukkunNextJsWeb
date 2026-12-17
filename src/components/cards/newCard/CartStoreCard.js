@@ -12,9 +12,9 @@ import {
 import { styled } from "@mui/material/styles";
 import NextImage from "components/NextImage";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
-import { handleStoreRedirect } from "helper-functions/handleStoreRedirect";
+import { getStoreRedirectURL } from "helper-functions/handleStoreRedirect";
+import RouteLink from "components/common/RouteLink";
 import { useTranslation } from "react-i18next";
-import { useRouter } from "next/router";
 
 export const STORE_CARD_VARIANTS = {
   ORDER_PLACED: "order_placed",
@@ -257,8 +257,8 @@ const CartStoreCard = ({
 }) => {
   const theme = useTheme();
   const { t } = useTranslation();
-  const router = useRouter();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const storeHref = getStoreRedirectURL(store);
 
   const StoreLogoEl = (
     <StoreLogo>
@@ -289,26 +289,28 @@ const CartStoreCard = ({
         <Stack direction="row" alignItems="center" gap="8px">
           {StoreLogoEl}
           <Stack sx={{ flex: 1, minWidth: 0, gap: "2px" }}>
-            <Typography
-              onClick={(e) => {
-                e.stopPropagation();
-                handleStoreRedirect(store, router);
-              }}
-              sx={{
-                fontSize: "16px",
-                fontWeight: 700,
-                color: "customColor.textNeutral",
-                lineHeight: 1.1,
-                letterSpacing: "-0.48px",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                textTransform: "capitalize",
-                cursor: "pointer",
-              }}
+            <RouteLink
+              href={storeHref}
+              onClick={(e) => e.stopPropagation()}
             >
-              {store?.name}
-            </Typography>
+              <Typography
+                component="span"
+                sx={{
+                  fontSize: "16px",
+                  fontWeight: 700,
+                  color: "customColor.textNeutral",
+                  lineHeight: 1.1,
+                  letterSpacing: "-0.48px",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  textTransform: "capitalize",
+                  cursor: "pointer",
+                }}
+              >
+                {store?.name}
+              </Typography>
+            </RouteLink>
             <Typography
               sx={{
                 fontSize: "12px",

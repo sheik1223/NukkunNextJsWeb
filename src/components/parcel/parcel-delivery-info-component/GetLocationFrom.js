@@ -6,6 +6,7 @@ import useGetGeoCode from "../../../api-manage/hooks/react-query/google-api/useG
 import useGetZoneId from "../../../api-manage/hooks/react-query/google-api/useGetZone";
 import useGetPlaceDetails from "../../../api-manage/hooks/react-query/google-api/useGetPlaceDetails";
 import CustomMapSearch from "../../Map/CustomMapSearch";
+import { setZoneId } from "../../../utils/zoneIdStorage";
 
 const GetLocationForm = ({
   fromparcel,
@@ -111,7 +112,7 @@ const GetLocationForm = ({
     if (typeof window !== "undefined") {
       if (zoneData) {
         // dispatch(setZoneData(zoneData?.data?.zone_data));
-        localStorage.setItem("zoneid", zoneData?.zone_id);
+        setZoneId(zoneData?.zone_id);
       }
     }
   }, [zoneData]);

@@ -3,13 +3,11 @@ import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import useUpdateBundleCart from "../react-query/add-cart/useUpdateBundleCart";
 import useRemoveBundleFromCart from "../react-query/add-cart/useRemoveBundleFromCart";
-import useCartListSync from "./useCartListSync";
 import { getGuestId } from "helper-functions/getToken";
 import { onErrorResponse } from "api-manage/api-error-response/ErrorResponses";
 
 const useBundleCartRowActions = (row) => {
   const { t } = useTranslation();
-  const { removeBundleRow } = useCartListSync();
   const { mutate: updateBundleMutate, isLoading: updateLoading } =
     useUpdateBundleCart();
   const { mutate: removeBundleMutate, isLoading: removeLoading } =
@@ -51,7 +49,6 @@ const useBundleCartRowActions = (row) => {
         { bundle_group_id: bundleGroupId, guest_id: getGuestId() },
         {
           onSuccess: () => {
-            removeBundleRow(bundleGroupId);
             toast.success(t("Removed from cart."));
           },
           onError: onErrorResponse,

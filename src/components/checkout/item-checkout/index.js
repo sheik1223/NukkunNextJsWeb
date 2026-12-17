@@ -1,8 +1,16 @@
 import { useTheme } from "@emotion/react";
-import { alpha, Box, Grid, Typography, useMediaQuery } from "@mui/material";
+import {
+  alpha,
+  Box,
+  Grid,
+  Radio,
+  Typography,
+  useMediaQuery,
+} from "@mui/material";
 import { Stack } from "@mui/system";
 import { baseUrl } from "api-manage/MainApi";
 import { OrderApi } from "api-manage/another-formated-api/orderApi";
+import PolicyAgreementBox from "../PolicyAgreementBox";
 import { ProfileApi } from "api-manage/another-formated-api/profileApi";
 import {
   onErrorResponse,
@@ -16,7 +24,10 @@ import { isBundleCartRow } from "helper-functions/bundleCartRow";
 import { getStoresOrRestaurants } from "helper-functions/getStoresOrRestaurants";
 import { getGuestId, getToken } from "helper-functions/getToken";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
-import moment from "moment/moment";
+import dayjs from "dayjs";
+import weekday from "dayjs/plugin/weekday";
+
+dayjs.extend(weekday);
 import Router from "next/router";
 import React, { useEffect, useMemo, useReducer, useState, useRef } from "react";
 import { toast } from "react-hot-toast";
@@ -24,6 +35,7 @@ import { useTranslation } from "react-i18next";
 import { useMutation, useQuery } from "react-query";
 import { useDispatch, useSelector } from "react-redux";
 import { setClearCart, setRemoveItemFromCart } from "redux/slices/cart";
+import { clearPrescriptionState } from "redux/slices/prescriptionSlice";
 import {
   setOfflineInfoStep,
   setOfflineMethod,
@@ -39,10 +51,8 @@ import {
   formatPhoneNumber,
   getDayNumber,
   getDigitalMethodFromZone,
-  getFinalTotalPrice,
   getInfoFromZoneData,
   getProductDiscount,
-  getTaxableTotalPrice,
   getVariation,
   handleDistance,
   isAvailable,
@@ -53,16 +63,21 @@ import { cod_exceeds_message } from "utils/toasterMessages";
 import useGetOfflinePaymentOptions from "../../../api-manage/hooks/react-query/offlinePayment/useGetOfflinePaymentOptions";
 import useGetVehicleCharge from "../../../api-manage/hooks/react-query/order-place/useGetVehicleCharge";
 import useGetStoreDetails from "../../../api-manage/hooks/react-query/store/useGetStoreDetails";
+import useOrderFeatureFlags from "hooks/useOrderFeatureFlags";
 import useGetMostTrips from "../../../api-manage/hooks/react-query/useGetMostTrips";
 import CustomModal from "../../modal";
 import { handleValuesFromCartItems } from "../../product-details/product-details-section/helperFunction";
 import { CouponTitle } from "../CheckOut.style";
 import DeliveryManTip from "../DeliveryManTip";
 import SinglePrescriptionUpload from "../Prescription/SinglePrescriptionUpload";
-import MultiPrescriptionRoot from "../Prescription/MultiPrescriptionRoot";
+import PrescriptionOrderDrawer from "components/home/module-wise-components/pharmacy/PrescriptionOrderDrawer";
+import PrescriptionAttachmentCard from "components/my-orders/order-details/shared/PrescriptionAttachmentCard";
 import AddPaymentMethod from "./AddPaymentMethod";
 import CheckoutStepper from "./CheckoutStepper";
 import DeliveryDetails from "./DeliveryDetails";
+import MultipleOrderType from "../multiple-booking/MultipleOrderType";
+import { appendRepeatOrderFields } from "./buildRepeatOrderPayload";
+import { validateRepeatOrderForm } from "./repeatOrderValidation";
 import useAreaZipSelection from "api-manage/hooks/react-query/checkout/useAreaZipSelection";
 import InstantDelivery from "./InstantDelivery";
 import HaveCoupon from "./HaveCoupon";
@@ -80,6 +95,7 @@ import {
   setGuestUserOrderId,
 } from "redux/slices/guestUserInfo";
 import {
+  setOpenSignInModal,
   setOrderDetailsModalOpen,
   setOrderInformation,
 } from "redux/slices/utils";
@@ -137,8 +153,18 @@ const ItemCheckout = (props) => {
   const [deliveryOptions, setDeliveryOptions] = useState([]);
   const [scheduleAt, setScheduleAt] = useState("now");
   const [orderSuccess, setOrderSuccess] = useState(false);
-  const [taxAmount, setTaxAmount] = useState(0);
-  const [total_order_amount, setTotalOrderAmount] = useState(0);
+  const [isNavigatingAfterOrder, setIsNavigatingAfterOrder] = useState(false);
+  const navigateAfterOrder = (navigate) => {
+    setIsNavigatingAfterOrder(true);
+    const clear = () => {
+      setIsNavigatingAfterOrder(false);
+      Router.events.off("routeChangeComplete", clear);
+      Router.events.off("routeChangeError", clear);
+    };
+    Router.events.on("routeChangeComplete", clear);
+    Router.events.on("routeChangeError", clear);
+    navigate();
+  };
   const [deliveryTip, setDeliveryTip] = useState(0);
   const [deliveryFee, setDeliveryFee] = useState(0);
   const [deliveryFeeBeforeProDiscount, setDeliveryFeeBeforeProDiscount] =
@@ -146,6 +172,8 @@ const ItemCheckout = (props) => {
   const [minDeliveryCharge, setMinDeliveryCharge] = useState(0);
   const [isImageSelected, setIsImageSelected] = useState([]);
   const [prescriptionImages, setPrescriptionImages] = useState([]);
+  const [prescriptionDrawerOpen, setPrescriptionDrawerOpen] = useState(false);
+  const [orderFrequency, setOrderFrequency] = useState("only_once");
   const [cutlery, setCutlery] = useState(0);
   const [unavailable_item_note, setUnavailable_item_note] = useState(null);
   const [delivery_instruction, setDelivery_instruction] = useState(null);
@@ -172,7 +200,8 @@ const ItemCheckout = (props) => {
   const cartPrefs = useSelector((state) => state.cart?.cartPrefs) || {
     extraPackaging: false,
     addCutlery: false,
-    unavailableChoice: "remove",
+    unavailableChoice: "Remove it form my cart",
+    unavailableChoiceTouched: false,
   };
   const [dDistance, setDDistance] = useState(null);
   const token = getToken();
@@ -196,10 +225,46 @@ const ItemCheckout = (props) => {
   });
 
   const currentModuleType = getCurrentModuleType();
+  const isPharmacyMultiple =
+    currentModuleType === "pharmacy" && orderFrequency === "multiple";
   const storeId =
     page === "campaign"
       ? campaignItemList?.[0]?.store_id
       : cartList?.[0]?.store_id;
+  const activeProductList = page === "campaign" ? campaignItemList : cartList;
+  const rowRequiresPrescription = (row) => {
+    if (row?.is_prescription_required === 1) return true;
+    if (isBogoCartRow(row)) {
+      const bogoItems = [
+        ...(row?.bogo_details?.buy_items ?? []),
+        ...(row?.bogo_details?.free_items ?? []),
+      ];
+      return bogoItems.some(
+        (bogoItem) => bogoItem?.item?.is_prescription_required === 1,
+      );
+    }
+    if (isBundleCartRow(row)) {
+      return (row?.bundle_details?.items ?? []).some(
+        (bundleItem) => bundleItem?.is_prescription_required === 1,
+      );
+    }
+    return false;
+  };
+  const hasPrescriptionRequiredItem = activeProductList?.some(
+    rowRequiresPrescription,
+  );
+  const [repeatOrderType, setRepeatOrderType] = useState("weekly");
+  const [repeatOrderSelection, setRepeatOrderSelection] = useState(null);
+  const handleRepeatOrderSelectionChange = (type, selection) => {
+    setRepeatOrderType(type);
+    setRepeatOrderSelection(selection);
+  };
+  useEffect(() => {
+    if (isPharmacyMultiple) {
+      setPaymentMethod("cash_on_delivery");
+      setUsePartialPayment(false);
+    }
+  }, [isPharmacyMultiple]);
 
   const clearMonthlySubKey = (sid) => {
     if (typeof window === "undefined") return;
@@ -216,6 +281,16 @@ const ItemCheckout = (props) => {
     refetch,
     isFetching: storeDetailsFetching,
   } = useGetStoreDetails(storeId);
+  const { canRepeatOrder, canScheduleOrder } =
+    useOrderFeatureFlags(configData, storeData);
+  // TODO: Multiple order currently assumes home delivery and hides the
+  // address section for take_away-only stores. Backend allows repeat_order
+  // to be enabled independently of home_delivery (confirmed: no coupling
+  // in placeRepeatOrder()) — revisit this once backend decides whether
+  // Multiple order should require home delivery or also support take_away.
+  const homeDeliveryAllowed = Boolean(
+    configData?.home_delivery_status && storeData?.delivery,
+  );
   // Area / ZIP selection for zones priced that way. Feeds `checkout-summary`
   // (which is what actually moves the fee) and gates Confirm Order.
   const areaZip = useAreaZipSelection({
@@ -230,7 +305,7 @@ const ItemCheckout = (props) => {
     refetch: refetchOfflinePaymentOptions,
     isLoading: offlineIsLoading,
   } = useGetOfflinePaymentOptions();
-  const { mutate: taxMutate, data } = useGetTax();
+  const { mutate: taxMutate } = useGetTax();
 
   const passwordHandler = (value) => {
     formik.setFieldValue("password", value);
@@ -247,6 +322,22 @@ const ItemCheckout = (props) => {
       refetch();
     }
   }, [storeId]);
+
+  useEffect(() => {
+    if (!storeData) return;
+    const takeAwayAllowed =
+      configData?.takeaway_status === 1 && storeData?.take_away;
+    if (!homeDeliveryAllowed && takeAwayAllowed && orderType !== "take_away") {
+      setOrderType("take_away");
+    } else if (
+      !takeAwayAllowed &&
+      homeDeliveryAllowed &&
+      orderType === "take_away"
+    ) {
+      setOrderType("delivery");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeData, configData]);
 
   const currentLatLng = useMemo(() => {
     if (typeof window === "undefined") return null;
@@ -364,26 +455,6 @@ const ItemCheckout = (props) => {
     refetch();
   }, []);
 
-  useEffect(() => {
-    const taxAmount = getTaxableTotalPrice(
-      cartList,
-      couponDiscount,
-      storeData?.tax,
-      storeData,
-    );
-    setTaxAmount(taxAmount);
-  }, [cartList, couponDiscount, storeData]);
-
-  useEffect(() => {
-    const total_order_amount = getFinalTotalPrice(
-      cartList,
-      couponDiscount,
-      taxAmount,
-      storeData,
-    );
-    setTotalOrderAmount(total_order_amount);
-  }, [cartList, couponDiscount, taxAmount]);
-
   const handleOffineOrder = async (data) => {
     const offlinePaymentData = {
       ...(data || offlinePaymentInfo),
@@ -400,6 +471,13 @@ const ItemCheckout = (props) => {
         toast.error(
           error?.response?.data?.message ||
             t("Failed to process offline payment"),
+        );
+      } finally {
+        const { order_id: _orderId, ...restQuery } = router.query;
+        router.replace(
+          { pathname: "/checkout", query: restQuery },
+          undefined,
+          { shallow: true },
         );
       }
     }
@@ -448,7 +526,9 @@ const ItemCheckout = (props) => {
         price: cart?.price,
         quantity: cart?.quantity,
         variant:
-          cart?.module_type === "food" ? getVariation(cart?.variation) : [],
+          cart?.module_type === "food"
+            ? getVariation(cart?.variation)
+            : cart?.selectedOption?.[0]?.type ?? [],
         //new variation form needs to added here
         variation:
           cart?.module_type === "food"
@@ -468,6 +548,14 @@ const ItemCheckout = (props) => {
       };
     });
   };
+  const isBuyNow = page === "buy_now" || page === "campaign";
+  const buyNowSummaryCart = useMemo(() => {
+    if (!isBuyNow) return undefined;
+    const productList = page === "campaign" ? campaignItemList : cartList;
+    return handleProductList(productList, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isBuyNow, page, campaignItemList, cartList]);
+
   // areaZip.summaryParams is keyed `areaId`/`zipCodeId` (useGetCheckoutSummary's
   // param names) — the order-place API wants `area_id`/`zip_code_id`.
   const AREA_ZIP_BACKEND_KEY = { areaId: "area_id", zipCodeId: "zip_code_id" };
@@ -502,12 +590,23 @@ const ItemCheckout = (props) => {
     if (getCurrentModuleType() === "pharmacy") {
       const formData = new FormData();
       formData.append("cart", JSON.stringify(carts));
-      if (scheduleAt !== "now") {
+      if (isPharmacyMultiple) {
+        appendRepeatOrderFields(formData, {
+          repeatType: repeatOrderType,
+          dates: repeatOrderSelection?.dates,
+        });
+      } else if (scheduleAt !== "now") {
         formData.append("schedule_at", scheduleAt);
       }
 
-      formData.append("payment_method", isDigital);
-      formData.append("order_type", orderType);
+      formData.append(
+        "payment_method",
+        isPharmacyMultiple ? "cash_on_delivery" : isDigital,
+      );
+      formData.append(
+        "order_type",
+        orderType === "schedule_order" ? "delivery" : orderType,
+      );
 
       // Delivery-speed selection (express / standard / slightly_delay).
       // Skipped when a free-delivery coupon is applied — surcharge is moot.
@@ -575,7 +674,7 @@ const ItemCheckout = (props) => {
           ? address?.contact_person_number
             ? address?.contact_person_number
             : profileInfo?.phone
-          : `+${guestUserInfo?.contact_person_number}`,
+          : formatPhoneNumber(guestUserInfo?.contact_person_number),
       );
       formData.append(
         "contact_person_email",
@@ -606,10 +705,12 @@ const ItemCheckout = (props) => {
         : 0;
       formData.append("extra_packaging_amount", resolvedPackagingAmount);
       formData.append("cutlery", cartPrefs?.addCutlery ? 1 : cutlery ? 1 : 0);
-      formData.append(
-        "unavailable_item_note",
-        cartPrefs?.unavailableChoice ?? unavailable_item_note ?? "",
-      );
+      if (cartPrefs?.unavailableChoiceTouched) {
+        formData.append(
+          "unavailable_item_note",
+          cartPrefs?.unavailableChoice ?? unavailable_item_note ?? "",
+        );
+      }
       if (cartPrefs?.monthlySubscribe) {
         formData.append("monthly_subscribe", 1);
       }
@@ -619,8 +720,9 @@ const ItemCheckout = (props) => {
       return formData;
     } else {
       const resolvedCutlery = cartPrefs?.addCutlery ? 1 : cutlery ? 1 : 0;
-      const resolvedUnavailableNote =
-        cartPrefs?.unavailableChoice ?? unavailable_item_note;
+      const resolvedUnavailableNote = cartPrefs?.unavailableChoiceTouched
+        ? cartPrefs?.unavailableChoice ?? unavailable_item_note
+        : undefined;
       const resolvedPackagingAmount = cartPrefs?.extraPackaging
         ? packagingCharge > 0
           ? packagingCharge
@@ -713,6 +815,17 @@ const ItemCheckout = (props) => {
   }, [cartList, campaignItemList, couponDiscount, storeData]);
 
   const handlePlaceOrder = () => {
+    if (isPharmacyMultiple) {
+      const check = validateRepeatOrderForm({
+        token,
+        storeData,
+        dates: repeatOrderSelection?.dates,
+      });
+      if (!check.valid) {
+        toast.error(check.message);
+        return;
+      }
+    }
     const itemsList = page === "campaign" ? campaignItemList : cartList;
     const isAvailable =
       storeData?.schedule_order && getCurrentModuleType() === ModuleTypes.FOOD
@@ -726,7 +839,6 @@ const ItemCheckout = (props) => {
         if (Number(walletAmount) < Number(totalAmount)) {
           toast.error(t("Wallet balance is below total amount."), {
             id: "wallet",
-            position: "bottom-right",
           });
         } else {
           let totalQty = 0;
@@ -741,17 +853,17 @@ const ItemCheckout = (props) => {
                 const newBaseUrl = baseUrl;
                 const page = "my-orders";
                 const callBackUrl = token
-                  ? `${window.location.origin}/profile?page=${page}`
+                  ? `${window.location.origin}/profile?from=checkout&page=${page}`
                   : `${window.location.origin}/order?order_id=${response?.data?.order_id}&total=${response?.data?.total_ammount}`;
                 const url = `${newBaseUrl}/payment-mobile?order_id=${
                   response?.data?.order_id
                 }&customer_id=${
                   customerData?.data?.id ?? guest_id
-                }&callback=${callBackUrl},`;
+                }&callback=${encodeURIComponent(callBackUrl)},`;
                 localStorage.setItem("totalAmount", totalAmount);
                 clearMonthlySubKey(storeId);
                 dispatch(setClearCart());
-                Router.push(url);
+                navigateAfterOrder(() => Router.push(url));
               } else if (paymentMethod === "wallet") {
                 toast.success(response?.data?.message);
                 setOrderId(response?.data?.order_id);
@@ -770,9 +882,7 @@ const ItemCheckout = (props) => {
               onSuccess: handleSuccessSecond,
               onError: (error) => {
                 error?.response?.data?.errors?.forEach((item) =>
-                  toast.error(item.message, {
-                    position: "bottom-right",
-                  }),
+                  toast.error(item.message),
                 );
               },
             });
@@ -819,7 +929,7 @@ const ItemCheckout = (props) => {
                 const payment_platform = "web";
                 const page = "my-orders";
                 const callBackUrl = token
-                  ? `${window.location.origin}/profile?page=${page}`
+                  ? `${window.location.origin}/profile?from=checkout&page=${page}`
                   : `${window.location.origin}/home`;
                 const url = `${baseUrl}/payment-mobile?order_id=${
                   response?.data?.order_id
@@ -827,12 +937,14 @@ const ItemCheckout = (props) => {
                   customerData?.data?.id ?? response?.data?.user_id
                     ? response?.data?.user_id
                     : guest_id
-                }&payment_platform=${payment_platform}&callback=${callBackUrl}&payment_method=${paymentMethod}`;
+                }&payment_platform=${payment_platform}&callback=${encodeURIComponent(callBackUrl)}&payment_method=${paymentMethod}`;
                 localStorage.setItem("totalAmount", totalAmount);
                 dispatch(setGuestUserInfo(null));
                 dispatch(setOrderDetailsModal(true));
                 //dispatch(setClearCart());
-                Router.push(url, undefined, { shallow: true });
+                navigateAfterOrder(() =>
+                  Router.push(url, undefined, { shallow: true }),
+                );
               } else if (paymentMethod === "offline_payment") {
                 toast.success(t("Order is successful placed"), {
                   id: paymentMethod,
@@ -854,13 +966,19 @@ const ItemCheckout = (props) => {
                 //setOrderSuccess(true);
                 //setOfflineCheck(true);
                 dispatch(setOfflineInfoStep(2));
-                router.push(
-                  {
-                    pathname: "/checkout",
-                    query: { page: page, method: "offline" },
-                  },
-                  undefined,
-                  { shallow: true },
+                navigateAfterOrder(() =>
+                  router.push(
+                    {
+                      pathname: "/checkout",
+                      query: {
+                        page: page,
+                        method: "offline",
+                        order_id: response?.data?.order_id,
+                      },
+                    },
+                    undefined,
+                    { shallow: true },
+                  ),
                 );
               } else {
                 setOrderId(response?.data?.order_id);
@@ -888,9 +1006,7 @@ const ItemCheckout = (props) => {
               onSuccess: handleSuccess,
               onError: (error) => {
                 error?.response?.data?.errors?.forEach((item) =>
-                  toast.error(item.message, {
-                    position: "bottom-right",
-                  }),
+                  toast.error(item.message),
                 );
               },
             });
@@ -922,7 +1038,7 @@ const ItemCheckout = (props) => {
     //cod -> cash on delivery
     const codLimit =
       getInfoFromZoneData(zoneData)?.pivot?.maximum_cod_order_amount;
-    if (orderType === "take_away") {
+    if (orderType === "take_away" || isPharmacyMultiple) {
       handlePlaceOrder();
     } else {
       if (codLimit && paymentMethod === "cash_on_delivery") {
@@ -949,28 +1065,48 @@ const ItemCheckout = (props) => {
     if (!schedules?.length) {
       return Number(storeData?.open) === 1;
     }
-    {
-      const todayInNumber = moment().weekday();
-      let isOpen = false;
-      let filteredSchedules = schedules.filter(
-        (item) => item.day === todayInNumber,
-      );
-      let isAvailableNow = [];
 
-      filteredSchedules.forEach((item) => {
-        if (isAvailable(item?.opening_time, item?.closing_time)) {
-          isAvailableNow.push(item);
-        }
-      });
-
-      if (isAvailableNow.length > 0) {
-        isOpen = true;
-      } else {
-        isOpen = false;
-      }
-
-      return isOpen; // Add this line to return true or false based on whether the store is open.
+    if (isPharmacyMultiple) {
+      return true;
     }
+
+    if (scheduleAt && scheduleAt !== "now" && scheduleAt !== "instant") {
+      const [datePart, timePart] = scheduleAt.split(" ");
+      const scheduledDay = dayjs(datePart).weekday();
+      const scheduledTime = dayjs(timePart, "HH:mm");
+
+      return schedules
+        .filter((item) => item.day === scheduledDay)
+        .some((item) => {
+          const startTime = dayjs(item?.opening_time, "HH:mm:ss");
+          let endTime = dayjs(item?.closing_time, "HH:mm:ss");
+          if (endTime.isSameOrBefore(startTime)) {
+            endTime = endTime.add(1, "day");
+          }
+          return scheduledTime.isBetween(startTime, endTime, null, "[)");
+        });
+    }
+
+    const todayInNumber = dayjs().weekday();
+    let isOpen = false;
+    let filteredSchedules = schedules.filter(
+      (item) => item.day === todayInNumber,
+    );
+    let isAvailableNow = [];
+
+    filteredSchedules.forEach((item) => {
+      if (isAvailable(item?.opening_time, item?.closing_time)) {
+        isAvailableNow.push(item);
+      }
+    });
+
+    if (isAvailableNow.length > 0) {
+      isOpen = true;
+    } else {
+      isOpen = false;
+    }
+
+    return isOpen;
   };
   const placeOrder = () => {
     // The server refused to quote this delivery (e.g. an area/zip the zone no
@@ -983,6 +1119,16 @@ const ItemCheckout = (props) => {
     // Blocked with a message rather than placing an order at an unpriced fee.
     if (!areaZip.validate()) {
       toast.error(t("Please select an area/zip code to continue"));
+      return;
+    }
+    if (isPharmacyMultiple && !repeatOrderSelection?.dates?.length) {
+      toast.error(t("Please select days and time to continue"));
+      return;
+    }
+    if (hasPrescriptionRequiredItem && prescriptionImages?.length === 0) {
+      toast.error(t("Please upload a prescription to continue"), {
+        id: "prescription-image-error",
+      });
       return;
     }
     if (storeData?.active) {
@@ -1007,21 +1153,24 @@ const ItemCheckout = (props) => {
     if (page === "buysetScheduleAt_now") {
       dispatch(setRemoveItemFromCart(cartList?.[0]));
     }
+    dispatch(clearPrescriptionState());
     localStorage.setItem("totalAmount", totalAmount);
     if (!token) {
-      Router.push("/home");
+      navigateAfterOrder(() => Router.push("/home"));
     } else {
-      Router.push(
-        {
-          pathname: "/profile",
-          query: {
-            orderId: orderId || order_id,
-            page: "my-orders",
-            from: "checkout",
+      navigateAfterOrder(() =>
+        Router.push(
+          {
+            pathname: "/profile",
+            query: {
+              orderId: orderId || order_id,
+              page: "my-orders",
+              from: "checkout",
+            },
           },
-        },
-        undefined,
-        { shallow: false },
+          undefined,
+          { shallow: false },
+        ),
       );
     }
   };
@@ -1029,32 +1178,42 @@ const ItemCheckout = (props) => {
     setIsImageSelected([value]);
   };
 
-  const handlePartialPayment = () => {
+  const handlePartialPayment = (setters = {}) => {
+    const {
+      setUsePartialPayment: setUsePartialPaymentFn = setUsePartialPayment,
+      setPaymentMethod: setPaymentMethodFn = setPaymentMethod,
+      setSwitchToWallet: setSwitchToWalletFn = setSwitchToWallet,
+    } = setters;
     if (
       payableAmount > customerData?.data?.wallet_balance &&
       configData?.partial_payment_status === 1
     ) {
-      setUsePartialPayment(true);
-      setPaymentMethod("");
+      setUsePartialPaymentFn(true);
+      setPaymentMethodFn("");
       dispatch(setOfflineMethod(""));
     } else {
       if (customerData?.data?.wallet_balance > payableAmount) {
-        setPaymentMethod("wallet");
-        setSwitchToWallet(true);
+        setPaymentMethodFn("wallet");
+        setSwitchToWalletFn(true);
         dispatch(setOfflineMethod(""));
       } else {
         toast.error(t("Your wallet balance is insufficient for payment."));
       }
     }
   };
-  const removePartialPayment = () => {
+  const removePartialPayment = (setters = {}) => {
+    const {
+      setUsePartialPayment: setUsePartialPaymentFn = setUsePartialPayment,
+      setPaymentMethod: setPaymentMethodFn = setPaymentMethod,
+      setSwitchToWallet: setSwitchToWalletFn = setSwitchToWallet,
+    } = setters;
     if (payableAmount > customerData?.data?.wallet_balance) {
-      setUsePartialPayment(false);
-      setPaymentMethod("");
+      setUsePartialPaymentFn(false);
+      setPaymentMethodFn("");
       dispatch(setOfflineMethod(""));
     } else {
-      setPaymentMethod("");
-      setSwitchToWallet(false);
+      setPaymentMethodFn("");
+      setSwitchToWalletFn(false);
       dispatch(setOfflineMethod(""));
     }
   };
@@ -1193,13 +1352,9 @@ const ItemCheckout = (props) => {
     }
   };
 
-  const handleExtraPackaging = (e) => {
-    setIsPackaging(e.target.checked);
-  };
-
   useEffect(() => {
     if (isPackaging) {
-      setPackagingCharge(storeData?.extra_packaging_amount);
+      setPackagingCharge(Number(storeData?.extra_packaging_amount) || 0);
     } else {
       setPackagingCharge(0);
     }
@@ -1302,12 +1457,144 @@ const ItemCheckout = (props) => {
         </Grid>
       ) : (
         <Grid container spacing={3} mb="2rem">
-          <Grid item xs={12} md={7}>
+          <Grid item xs={12} md={8.5}>
             <Stack
               spacing={{ xs: 2, sm: 2, md: 3 }}
               pb={{ xs: "1rem", sm: "2rem", md: "4rem" }}
             >
               <CheckoutStepper storeData={storeData} />
+
+              {currentModuleType === "pharmacy" && !isBuyNow && canRepeatOrder && (
+                <Box
+                  sx={{
+                    width: "100%",
+                    backgroundColor: theme.palette.background.paper,
+                    borderRadius: "16px",
+                    p: "12px",
+                  }}
+                >
+                  <Stack
+                    direction={{ xs: "column", sm: "row" }}
+                    alignItems={{ xs: "flex-start", sm: "center" }}
+                    justifyContent="space-between"
+                    gap={{ xs: 1.5, sm: 2 }}
+                    width="100%"
+                  >
+                    <Typography
+                      sx={{
+                        fontWeight: 700,
+                        fontSize: "18px",
+                        lineHeight: 1.1,
+                        letterSpacing: "-0.54px",
+                        color: theme.palette.neutral[1050],
+                        pl: "8px",
+                      }}
+                    >
+                      {t("Choose Order Type")}
+                    </Typography>
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      gap="12px"
+                      sx={{
+                        width: { xs: "100%", sm: "auto" },
+                        minWidth: 0,
+                        flexShrink: 0,
+                        backgroundColor: theme.palette.background.default,
+                        borderRadius: "12px",
+                        p: "4px",
+                        overflowX: "auto",
+                      }}
+                    >
+                      {[
+                        { value: "only_once", label: t("Only Once") },
+                        { value: "multiple", label: t("Multiple") },
+                      ].map((option) => {
+                        const selected = orderFrequency === option.value;
+                        return (
+                          <Stack
+                            key={option.value}
+                            direction="row"
+                            alignItems="center"
+                            justifyContent="center"
+                            gap="6px"
+                            onClick={() => {
+                              if (option.value === "multiple") {
+                                if (!token) {
+                                  toast.error(
+                                    t("Please log in to use Multiple Order"),
+                                  );
+                                  dispatch(setOpenSignInModal(true));
+                                  return;
+                                }
+                              }
+                              setOrderFrequency(option.value);
+                              if (option.value === "multiple") {
+                                if (homeDeliveryAllowed) {
+                                  setOrderType("delivery");
+                                }
+                                setScheduleAt("now");
+                              }
+                            }}
+                            sx={{
+                              height: "36px",
+                              flex: { xs: 1, sm: "none" },
+                              width: { xs: "auto", sm: "160px" },
+                              minWidth: { xs: 0, sm: "auto" },
+                              px: { xs: 1, sm: 2 },
+                              py: 1,
+                              borderRadius: "8px",
+                              cursor: "pointer",
+                              backgroundColor: selected
+                                ? theme.palette.primary.main
+                                : "transparent",
+                            }}
+                          >
+                            <Radio
+                              checked={selected}
+                              size="small"
+                              sx={{
+                                p: 0,
+                                flexShrink: 0,
+                                color: selected
+                                  ? theme.palette.whiteContainer.main
+                                  : theme.palette.neutral[400],
+                                "& .MuiSvgIcon-root": { fontSize: "16px" },
+                                "&.Mui-checked": {
+                                  color: theme.palette.whiteContainer.main,
+                                },
+                              }}
+                            />
+                            <Typography
+                              sx={{
+                                fontWeight: 600,
+                                fontSize: "14px",
+                                lineHeight: 1.2,
+                                letterSpacing: "-0.42px",
+                                whiteSpace: "nowrap",
+                                color: selected
+                                  ? theme.palette.whiteContainer.main
+                                  : theme.palette.neutral[1050],
+                              }}
+                            >
+                              {option.label}
+                            </Typography>
+                          </Stack>
+                        );
+                      })}
+                    </Stack>
+                  </Stack>
+                </Box>
+              )}
+
+              {isPharmacyMultiple && (
+                <MultipleOrderType
+                  schedules={storeData?.schedules}
+                  onSelectionChange={handleRepeatOrderSelectionChange}
+                  initialType={repeatOrderType}
+                />
+              )}
+
               <DeliveryDetails
                 storeData={storeData}
                 setOrderType={setOrderType}
@@ -1324,6 +1611,7 @@ const ItemCheckout = (props) => {
                 numberOfDay={numberOfDay}
                 configData={configData}
                 setScheduleAt={setScheduleAt}
+                scheduleAt={scheduleAt}
                 formik={formik}
                 passwordHandler={passwordHandler}
                 confirmPasswordHandler={confirmPasswordHandler}
@@ -1332,6 +1620,7 @@ const ItemCheckout = (props) => {
                 isHomeDelivery={
                   configData?.home_delivery_status && storeData?.delivery
                 }
+                canScheduleOrder={canScheduleOrder}
                 zoneData={zoneData}
                 deliveryFee={deliveryFee}
                 deliveryFeeBeforeProDiscount={deliveryFeeBeforeProDiscount}
@@ -1341,7 +1630,20 @@ const ItemCheckout = (props) => {
                 setSelectedDeliveryOption={setSelectedDeliveryOption}
                 deliveryOptions={deliveryOptions}
                 areaZip={areaZip}
+                hideDeliveryTypeCard={isPharmacyMultiple}
+                page={page}
+                deliveryInstruction={delivery_instruction}
+                setDeliveryInstruction={setDelivery_instruction}
               />
+
+              {currentModuleType === "pharmacy" &&
+                hasPrescriptionRequiredItem && (
+                <PrescriptionAttachmentCard
+                  mode="checkout"
+                  images={prescriptionImages}
+                  onEdit={() => setPrescriptionDrawerOpen(true)}
+                />
+              )}
 
               {Number.parseInt(configData?.dm_tips_status) === 1 &&
                 orderType !== "take_away" && (
@@ -1370,7 +1672,37 @@ const ItemCheckout = (props) => {
                 />
               )}
 
-              {zoneData && (
+              {zoneData && isPharmacyMultiple && (
+                <Box
+                  sx={{
+                    backgroundColor: theme.palette.background.paper,
+                    borderRadius: "16px",
+                    p: "20px",
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      fontSize: "16px",
+                      fontWeight: 700,
+                      color: theme.palette.neutral[1050],
+                    }}
+                  >
+                    {t("Payment Method")}
+                  </Typography>
+                  <Typography
+                    sx={{
+                      fontSize: "14px",
+                      color: theme.palette.neutral[500],
+                      mt: "4px",
+                    }}
+                  >
+                    {t(
+                      "Multiple orders can only be paid with Cash On Delivery",
+                    )}
+                  </Typography>
+                </Box>
+              )}
+              {zoneData && !isPharmacyMultiple && (
                 <AddPaymentMethod
                   setPaymentMethod={setPaymentMethod}
                   paymentMethod={paymentMethod}
@@ -1378,6 +1710,7 @@ const ItemCheckout = (props) => {
                   configData={configData}
                   orderType={orderType}
                   usePartialPayment={usePartialPayment}
+                  setUsePartialPayment={setUsePartialPayment}
                   offlinePaymentOptions={offlinePaymentOptions}
                   setSwitchToWallet={setSwitchToWallet}
                   isZoneDigital={isZoneDigital}
@@ -1403,7 +1736,7 @@ const ItemCheckout = (props) => {
           <Grid
             item
             xs={12}
-            md={5}
+            md={3.5}
             height="auto"
             sx={{
               position: { md: "sticky" },
@@ -1414,49 +1747,68 @@ const ItemCheckout = (props) => {
             }}
           >
             <CustomStackFullWidth>
-              {currentModuleType === "pharmacy" && (
-                <div
-                  style={{
-                    marginBottom: "16px",
-                  }}
-                >
-                  <MultiPrescriptionRoot
-                    prescriptionImages={prescriptionImages}
-                    setPrescriptionImages={setPrescriptionImages}
-                  />
-                </div>
-              )}
-              <CustomPaperBigCard
-                height="auto"
-                padding={isSmall ? "1rem" : "1.25rem"}
-              >
+              <CustomPaperBigCard height="auto" padding="0">
                 <Stack justifyContent="space-between">
-                  <CouponTitle textAlign="left">{t("Billing")}</CouponTitle>
-                  {zoneData && handleBadWeatherUi(zoneData?.zone_data)}
-                  <SimpleBar
-                    style={{
-                      maxHeight: "180px",
-                      width: "100%",
+                  <Stack
+                    sx={{
+                      px: isSmall ? "1rem" : "1.25rem",
+                      pt: isSmall ? "1rem" : "1.25rem",
                     }}
                   >
-                    <OrderSummaryDetails
-                      page={page}
-                      configData={configData}
-                      cartList={cartList}
-                      t={t}
-                      campaignItemList={campaignItemList}
-                      isSmall={isSmall}
-                    />
-                  </SimpleBar>
+                    <CouponTitle textAlign="left">{t("Billing")}</CouponTitle>
+                    {zoneData && handleBadWeatherUi(zoneData?.zone_data)}
+                  </Stack>
+                  <Box
+                    sx={{
+                      "& .simplebar-scrollbar:before": {
+                        backgroundColor: "#c1c1c1",
+                        opacity: 1,
+                        borderRadius: "8px",
+                      },
+                      "& .simplebar-track.simplebar-vertical": {
+                        width: "6px",
+                      },
+                    }}
+                  >
+                    <SimpleBar
+                      style={{
+                        maxHeight: "180px",
+                        width: "100%",
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          pl: isSmall ? "1rem" : "1.25rem",
+                          pr: isSmall ? "1rem" : "1.25rem",
+                        }}
+                      >
+                        <OrderSummaryDetails
+                          page={page}
+                          configData={configData}
+                          cartList={cartList}
+                          t={t}
+                          campaignItemList={campaignItemList}
+                          isSmall={isSmall}
+                        />
+                      </Box>
+                    </SimpleBar>
+                  </Box>
 
+                  <Stack
+                    sx={{
+                      px: isSmall ? "1rem" : "1.25rem",
+                      pb: isSmall ? "1rem" : "1.25rem",
+                    }}
+                  >
                   <OrderCalculation
                     usePartialPayment={usePartialPayment}
+                    repeatOrderCount={
+                      isPharmacyMultiple ? repeatOrderSelection?.dates?.length : 0
+                    }
                     cartList={page === "campaign" ? campaignItemList : cartList}
                     storeData={storeData}
                     couponDiscount={couponDiscount}
-                    taxAmount={data}
                     distanceData={distanceData}
-                    total_order_amount={total_order_amount}
                     configData={configData}
                     couponInfo={couponInfo}
                     orderType={orderType}
@@ -1482,12 +1834,10 @@ const ItemCheckout = (props) => {
                     }
                     payableAmount={payableAmount}
                     cashbackAmount={cashbackAmount}
-                    handleExtraPackaging={handleExtraPackaging}
                     isPackaging={isPackaging}
                     packagingCharge={packagingCharge}
                     customerData={customerData}
-                    initVauleEx={storeData?.extra_packaging_amount}
-                    isLoading={isLoading}
+                    isLoading={isLoading || storeDetailsFetching || summaryLoading}
                     selectedDeliveryOption={selectedDeliveryOption}
                     areaZipParams={areaZip.summaryParams}
                     setQuoteUnavailable={setQuoteUnavailable}
@@ -1495,11 +1845,15 @@ const ItemCheckout = (props) => {
                     setDeliveryOptions={setDeliveryOptions}
                     scheduleAt={scheduleAt}
                     currentZoneInfo={currentZoneInfo}
+                    isBuyNow={isBuyNow}
+                    buyNowCart={buyNowSummaryCart}
                   />
+
+                  <PolicyAgreementBox sx={{ mt: 2 }} />
 
                   <PlaceOrder
                     placeOrder={placeOrder}
-                    orderLoading={orderLoading}
+                    orderLoading={orderLoading || isNavigatingAfterOrder}
                     zoneData={zoneData}
                     storeData={storeData}
                     isSchedules={isSchedules}
@@ -1509,6 +1863,7 @@ const ItemCheckout = (props) => {
                     totalAmount={totalAmount}
                     pricingLoading={storeDetailsFetching || summaryLoading}
                   />
+                  </Stack>
                 </Stack>
               </CustomPaperBigCard>
             </CustomStackFullWidth>
@@ -1546,6 +1901,12 @@ const ItemCheckout = (props) => {
               />
             </CustomModal>
           )}
+          <PrescriptionOrderDrawer
+            open={prescriptionDrawerOpen}
+            onClose={() => setPrescriptionDrawerOpen(false)}
+            onUploadComplete={(payload) => setPrescriptionImages(payload)}
+            showInstructions={false}
+          />
         </Grid>
       )}
     </Box>

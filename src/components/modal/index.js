@@ -12,6 +12,7 @@ const CustomModal = (props) => {
     maxWidth,
     drawerHeight,
     disableContentOverflowClip,
+    zIndex = 1500,
   } = props;
   const handleCloseModal = (event, reason) => {
     event?.stopPropagation?.();
@@ -50,7 +51,7 @@ const CustomModal = (props) => {
         anchor="bottom"
         open={openModal}
         onClose={handleCloseModal}
-        sx={{ zIndex: 1500 }}
+        sx={{ zIndex }}
         PaperProps={{
           sx: {
             borderRadius: "16px 16px 0 0",
@@ -73,7 +74,7 @@ const CustomModal = (props) => {
       onClose={handleCloseModal}
       maxWidth={maxWidth ? false : "sm"}
       sx={{
-        zIndex: 1500,
+        zIndex,
         ".MuiDialog-paper": {
           margin: "16px",
           ...(disableContentOverflowClip
@@ -101,6 +102,7 @@ CustomModal.propTypes = {
   maxWidth: PropTypes.string,
   drawerHeight: PropTypes.string,
   disableContentOverflowClip: PropTypes.bool,
+  zIndex: PropTypes.number,
 };
 
 export default CustomModal;

@@ -27,6 +27,7 @@ const RestaurantScheduleTime = (props) => {
     onClose,
     onConfirm,
     variant,
+    scheduleAt,
   } = props;
 
   const { t } = useTranslation();
@@ -42,7 +43,9 @@ const RestaurantScheduleTime = (props) => {
       : configData?.schedule_order_slot_duration;
 
   const [draftDay, setDraftDay] = useState(numberOfDay ?? todayNumber);
-  const [draftSlot, setDraftSlot] = useState("");
+  const [draftSlot, setDraftSlot] = useState(
+    scheduleAt && scheduleAt !== "now" ? scheduleAt : "",
+  );
 
   useEffect(() => {
     if (typeof numberOfDay !== "undefined") {
@@ -70,6 +73,19 @@ const RestaurantScheduleTime = (props) => {
     return baseSlots;
   }, [isToday, baseSlots, t]);
 
+  useEffect(() => {
+    if (!scheduleAt || scheduleAt === "now") return;
+    if (slots.some((s) => s.value === scheduleAt)) return;
+    const timePart = scheduleAt.includes(" ")
+      ? scheduleAt.split(" ").slice(1).join(" ")
+      : scheduleAt;
+    const match = slots.find(
+      (s) => typeof s.value === "string" && s.value.endsWith(timePart),
+    );
+    if (match) setDraftSlot(match.value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slots]);
+
   const applyDayChange = (dayNumber) => {
     setDraftDay(dayNumber);
     setDraftSlot(dayNumber === todayNumber ? "instant" : "");
@@ -91,7 +107,13 @@ const RestaurantScheduleTime = (props) => {
     if (setDayNumber) setDayNumber(draftDay);
     else if (handleChange) handleChange({ target: { value: draftDay } });
     setScheduleAt?.(draftSlot);
-    onConfirm?.({ day: draftDay, slot: draftSlot });
+    const selectedSlot = slots.find((s) => s.value === draftSlot);
+    onConfirm?.({
+      day: draftDay,
+      slot: draftSlot,
+      dayLabel: isToday ? t("Today") : t("Tomorrow"),
+      label: selectedSlot?.label,
+    });
     onClose?.();
   };
 

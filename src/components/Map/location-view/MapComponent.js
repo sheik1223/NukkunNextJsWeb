@@ -71,6 +71,7 @@ const MapComponent = (props) => {
     receiver,
     resAddress,
     userAddress,
+    mapContainerStyle,
   } = props;
   const theme = useTheme();
   const lineColor = theme.palette.primary.main;
@@ -237,7 +238,7 @@ const MapComponent = (props) => {
         </IconButton>
       </Stack>
       <GoogleMap
-        mapContainerStyle={containerStyle}
+        mapContainerStyle={mapContainerStyle ?? containerStyle}
         onLoad={onLoad}
         onUnmount={onUnmount}
         options={options}

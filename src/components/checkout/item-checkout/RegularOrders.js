@@ -2,17 +2,13 @@ import { Box, Divider, Stack, Typography, alpha } from "@mui/material";
 import Skeleton from "@mui/material/Skeleton";
 import { useTheme } from "@mui/material/styles";
 import { getAmountWithSign } from "../../../helper-functions/CardHelpers";
-import { CustomStackFullWidth } from "../../../styled-components/CustomStyles.style";
-import {
-	handleProductValueWithOutDiscount,
-	getConvertDiscountNew,
-	selectedAddonsTotal,
-} from "../../../utils/CustomFunctions";
+import { getCartItemPricing } from "../../../utils/CustomFunctions";
 import CustomImageContainer from "../../CustomImageContainer";
 import VariationContent from "../../added-cart-view/VariationContent";
 import CartBundleItem from "../../added-cart-view/CartBundleItem";
 import { isBundleCartRow, getBundleDetails } from "../../../helper-functions/bundleCartRow";
 import BogoCartItemCard from "../../added-cart-view/BogoCartItemCard";
+import PrescriptionBadge from "../../product-details/pharmacy/PrescriptionBadge";
 import { isBogoCartRow, getBogoDetails } from "../../../helper-functions/bogoCartRow";
 
 export const VegNonveg = ({ theme, item, t }) => {
@@ -48,18 +44,40 @@ const RegularOrders = (props) => {
 
 	if (!cartList || cartList.length === 0) {
 		return (
-			<CustomStackFullWidth
-				direction="row"
-				alignItems="flex-start"
-				spacing={2}
-			>
-				<Skeleton variant="rectangular" height="90px" width="95px" />
-				<Stack>
-					<Skeleton variant="text" width="50px" />
-					<Skeleton variant="text" width="50px" />
-					<Skeleton variant="text" width="50px" />
-				</Stack>
-			</CustomStackFullWidth>
+			<Stack width="100%" divider={<Divider flexItem />}>
+				{[0, 1, 2].map((index) => (
+					<Stack
+						key={index}
+						direction="row"
+						alignItems="flex-start"
+						spacing={1.5}
+						py={{ xs: 1, md: 1.25 }}
+					>
+						<Skeleton
+							variant="rectangular"
+							sx={{
+								width: { xs: 48, md: 56 },
+								height: { xs: 48, md: 56 },
+								borderRadius: "8px",
+								flexShrink: 0,
+							}}
+						/>
+						<Stack flex={1} minWidth={0} spacing={0.5}>
+							<Skeleton variant="text" width="70%" height={18} />
+							<Skeleton variant="text" width="40%" height={18} />
+						</Stack>
+						<Skeleton
+							variant="rectangular"
+							sx={{
+								minWidth: 32,
+								height: 32,
+								borderRadius: "8px",
+								flexShrink: 0,
+							}}
+						/>
+					</Stack>
+				))}
+			</Stack>
 		);
 	}
 
@@ -128,22 +146,8 @@ const RegularOrders = (props) => {
 							{item.name}
 						</Typography>
 						{(() => {
-							// Addons are never discounted (mirrors the order-details API,
-							// which always keeps `addon_discount` separate from the item's
-							// own discount) — so the % / fixed discount applies only to the
-							// base item price, and the addon total is added back afterward.
-							const baseOriginalPrice = handleProductValueWithOutDiscount(item);
-							const addonTotal = selectedAddonsTotal(item?.selectedAddons);
-							const hasDiscount = Number(item?.discount) > 0;
-							const discountedBasePrice = hasDiscount
-								? getConvertDiscountNew(
-										item.discount,
-										item.discount_type,
-										baseOriginalPrice,
-									)
-								: baseOriginalPrice;
-							const originalPrice = baseOriginalPrice + addonTotal;
-							const discountedPrice = discountedBasePrice + addonTotal;
+							const { originalPrice, discountedPrice, hasDiscount } =
+								getCartItemPricing(item);
 							return (
 								<Stack direction="row" alignItems="baseline" spacing={0.75}>
 									<Typography
@@ -174,14 +178,9 @@ const RegularOrders = (props) => {
 						    label showed on every product, pharmacy or not. Only show it
 						    when the API explicitly says it is required. */}
 						{item?.is_prescription_required === 1 && (
-							<Typography
-								sx={{
-									fontSize: "10px",
-									color: theme.palette.error.main,
-								}}
-							>
-								{t("Prescription Required")}
-							</Typography>
+							<PrescriptionBadge
+								sx={{ fontSize: "10px", p: "2px 6px" }}
+							/>
 						)}
 						<VariationContent cartItem={item} />
 					</Stack>

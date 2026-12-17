@@ -5,6 +5,8 @@ import FooterMiddle from "./footer-middle/FooterMiddle";
 import FooterTop from "./footer-top/FooterTop";
 import useGetLandingPage from "api-manage/hooks/react-query/useGetLandingPage";
 import { useEffect } from "react";
+import { shouldShowBottomNav } from "helper-functions/shouldShowBottomNav";
+import { MOBILE_NAV_QUERY } from "utils/navBreakpoint";
 
 const FooterComponent = ({ configData }) => {
   const router = useRouter();
@@ -13,9 +15,13 @@ const FooterComponent = ({ configData }) => {
   const isLandingPage = router.pathname === "/";
   const isHomePage = router.pathname === "/home";
 
-  // /home has ScrollUpButton above the BottomNav → needs more clearance
-  // other pages just need BottomNav height (65px)
-  const mobileBottomMargin = isLandingPage ? 0 : isHomePage ? "120px" : "65px";
+  const mobileBottomMargin = !shouldShowBottomNav(router)
+    ? "0px"
+    : isHomePage
+      ? "120px"
+      : "65px";
+
+  const mobileBottomClearance = `calc(${mobileBottomMargin} + var(--store-cart-bar-height, 0px))`;
 
   return (
     /* Outer wrapper — #f7f7f7 background */
@@ -24,7 +30,9 @@ const FooterComponent = ({ configData }) => {
       sx={{
         backgroundColor: (theme) => theme.palette.background.default,
         mt: { xs: "1.5rem", sm: "3rem", md: isLandingPage ? "2rem" : "4rem" },
-        mb: { xs: mobileBottomMargin, md: 0 },
+        // MainLayout shows the bottom tab bar up to the mobile nav width.
+        mb: 0,
+        [`@media ${MOBILE_NAV_QUERY}`]: { mb: mobileBottomClearance },
       }}
     >
       {/* Main white card — top corners 60px rounded */}

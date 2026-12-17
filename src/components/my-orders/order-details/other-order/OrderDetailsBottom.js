@@ -148,6 +148,7 @@ const OrderDetailsBottom = ({
           setModalOpen={setOpenModal}
           handleOnSuccess={handleOnSuccess}
           orderLoading={orderLoading}
+          orderId={openModal ? id : null}
         />
       </CustomModal>
 

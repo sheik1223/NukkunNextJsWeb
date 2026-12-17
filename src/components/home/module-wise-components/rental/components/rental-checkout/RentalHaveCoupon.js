@@ -12,8 +12,6 @@ import {
   alpha,
   useMediaQuery,
 } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import LocalActivityRoundedIcon from "@mui/icons-material/LocalActivityRounded";
 import { useTheme } from "@mui/material/styles";
@@ -321,7 +319,11 @@ const RentalHaveCoupon = ({
     () => CouponApi.applyCoupon(pendingCode, provider_id),
     {
       onSuccess: handleSuccess,
-      onError: onErrorResponse,
+      onError: (error) => {
+        // Free the code so the same one can be tried again.
+        setPendingCode(null);
+        onErrorResponse(error);
+      },
       enabled: false,
       retry: 1,
     }
@@ -396,6 +398,50 @@ const RentalHaveCoupon = ({
         </IconButton>
       </Stack>
 
+      {/* The promo code field the subtitle above points to */}
+      <Stack direction="row" alignItems="center" gap={1} mb={2}>
+        <InputBase
+          value={searchCode}
+          onChange={(event) => setSearchCode(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") handleApply(searchCode.trim());
+          }}
+          placeholder={t("Enter Your Coupon..")}
+          inputProps={{ "aria-label": t("Enter your promo code below.") }}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            height: 44,
+            px: 1.5,
+            borderRadius: "8px",
+            fontSize: "14px",
+            border: `1px solid ${theme.palette.divider}`,
+            color: theme.palette.text.primary,
+            "&.Mui-focused": { borderColor: theme.palette.primary.main },
+          }}
+        />
+        <Button
+          variant="contained"
+          disableElevation
+          disabled={applyLoading || !searchCode.trim()}
+          onClick={() => handleApply(searchCode.trim())}
+          sx={{
+            flexShrink: 0,
+            height: 44,
+            px: 2.5,
+            borderRadius: "8px",
+            textTransform: "none",
+            fontWeight: 600,
+          }}
+        >
+          {applyLoading && pendingCode === searchCode.trim() ? (
+            <CircularProgress size={14} color="inherit" />
+          ) : (
+            t("Apply")
+          )}
+        </Button>
+      </Stack>
+
       {/* Available coupons list */}
       <Box sx={{ mb: 2 }}>
         <Typography
@@ -458,69 +504,60 @@ const RentalHaveCoupon = ({
         sx={{
           width: "100%",
           backgroundColor: theme.palette.background.paper,
-          borderRadius: { xs: "10px", md: "14px" },
-          boxShadow: `0 1px 4px ${alpha("#000", 0.06)}`,
-          px: { xs: 2, md: 3 },
-          py: { xs: 1.5, md: 2 },
+          borderRadius: "16px",
+          p: { xs: "16px", md: "20px" },
         }}
       >
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          gap={1}
-        >
-          <Stack spacing={0.25} flex={1} minWidth={0}>
+        <Stack direction="row" alignItems="center" gap="16px">
+          <Stack gap="4px" flex={1} minWidth={0}>
             <Typography
               sx={{
                 fontWeight: 700,
-                fontSize: { xs: "14px", md: "16px" },
-                color: theme.palette.text.primary,
+                fontSize: { xs: "16px", md: "18px" },
+                lineHeight: 1.1,
+                letterSpacing: "-0.54px",
+                color: theme.palette.neutral[1050],
               }}
             >
               {t("Add Coupon")}
             </Typography>
             <Typography
               sx={{
-                fontSize: { xs: "11px", md: "12px" },
-                color: theme.palette.text.secondary,
+                fontSize: "14px",
+                lineHeight: 1.2,
+                letterSpacing: "-0.42px",
+                color: theme.palette.customColor.textSecondary,
               }}
             >
-              {t("Enter a promo code to save on your trip")}
+              {t("To save more use available coupons")}
             </Typography>
           </Stack>
           <IconButton
-            size="small"
+            aria-label={t("Add Coupon")}
             onClick={handleOpen}
             sx={{
-              backgroundColor: alpha(
-                theme.palette.neutral?.[400] || theme.palette.text.secondary,
-                0.12
-              ),
+              width: 36,
+              height: 36,
+              flexShrink: 0,
               borderRadius: "8px",
-              padding: "6px",
+              backgroundColor: theme.palette.background.secondary,
               color: appliedCoupon
                 ? theme.palette.primary.main
-                : theme.palette.text.primary,
-              flexShrink: 0,
+                : theme.palette.neutral[1050],
               "&:hover": {
-                backgroundColor: alpha(
-                  theme.palette.neutral?.[400] || theme.palette.text.secondary,
-                  0.18
-                ),
+                backgroundColor: alpha(theme.palette.neutral[1050], 0.08),
               },
             }}
           >
-            {appliedCoupon ? (
-              <EditOutlinedIcon fontSize="small" />
-            ) : (
-              <AddIcon fontSize="small" />
-            )}
+            <i
+              className={`fi ${appliedCoupon ? "fi-rr-pencil" : "fi-rr-plus"}`}
+              style={{ display: "flex", lineHeight: 1, fontSize: "16px" }}
+            />
           </IconButton>
         </Stack>
 
         {appliedCoupon ? (
-          <Box mt={{ xs: 1.5, md: 2 }}>
+          <Box mt="20px">
             <TicketCard
               theme={theme}
               title={appliedCoupon.title || appliedCoupon.code}

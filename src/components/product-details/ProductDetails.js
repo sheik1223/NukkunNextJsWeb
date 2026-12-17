@@ -15,12 +15,23 @@ import { not_logged_in_message } from "utils/toasterMessages";
 import SinglePoster from "../home/module-wise-components/ecommerce/SinglePoster";
 import FeaturedStores from "../home/module-wise-components/pharmacy/featured-stores";
 import DetailsAndReviews from "./details-and-reviews/DetailsAndReviews";
+import { PharmacyActionSlotProvider } from "./pharmacy/PharmacyActionSlot";
+import PharmacySelection from "./pharmacy/PharmacySelection";
+import { PharmacyStoreSelectionProvider } from "./pharmacy/PharmacyStoreSelection";
+import PharmacySpecifications from "./pharmacy/PharmacySpecifications";
+import { mapStoreToPharmacy } from "./pharmacy/storePharmacyModel";
 import ProductDetailsSection from "./product-details-section/ProductDetailsSection";
 import ProductReviewsSection from "./ProductReviewsSection";
 import ProductsMoreFromTheStore from "./ProductsMoreFromTheStore";
 import StoreDetails from "./StoreDetails";
+import { usePusherChannel } from "contexts/pusher-context";
+import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import { ModuleTypes } from "helper-functions/moduleTypes";
+import PushNotificationLayout from "../PushNotificationLayout";
+import { useGetItemDetails } from "api-manage/hooks/react-query/product-details/useGetItemDetails";
 
-const ProductDetails = ({ productDetailsData, configData }) => {
+const ProductDetails = ({ productDetailsData: productDetailsDataProp, configData }) => {
+  console.log("productDetailsData", productDetailsDataProp);
   const theme = useTheme();
   const storeImageBaseUrl = configData?.base_urls?.store_image_url;
   const reduxDispatch = useDispatch();
@@ -31,6 +42,41 @@ const ProductDetails = ({ productDetailsData, configData }) => {
     typeof window !== "undefined" ? localStorage.getItem("token") : null;
   const { data: wishlistData } = useWishListGet({}, !!token);
   const [showProductNameInBar, setShowProductNameInBar] = useState(false);
+
+  const campaignParam =
+    router.query.campaign === "1" ? "1" : undefined;
+  const { data: liveProductDetailsData, refetch: refetchProductDetails } =
+    useGetItemDetails(
+      { id: productDetailsDataProp?.id, campaign: campaignParam },
+      undefined,
+      true,
+      { initialData: productDetailsDataProp },
+    );
+  const productDetailsData = liveProductDetailsData ?? productDetailsDataProp;
+
+  const { channel } = usePusherChannel();
+  const isRefetchingRef = useRef(false);
+  useEffect(() => {
+    if (!channel) return;
+    if (router.pathname !== "/product/[id]") return;
+
+    const handleNotification = (raw) => {
+      const data = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (
+        data?.type === "pharmacy_restock" &&
+        getCurrentModuleType() === ModuleTypes.PHARMACY &&
+        !isRefetchingRef.current
+      ) {
+        isRefetchingRef.current = true;
+        refetchProductDetails().finally(() => {
+          isRefetchingRef.current = false;
+        });
+      }
+    };
+
+    channel.bind("notification", handleNotification);
+    return () => channel.unbind("notification", handleNotification);
+  }, [channel, router, refetchProductDetails]);
 
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
@@ -140,21 +186,61 @@ const ProductDetails = ({ productDetailsData, configData }) => {
   const homeHref = moduleParam ? `/home?module=${moduleParam}` : "/home";
   const storeName = productDetailsData?.store_details?.name ?? storeData?.name;
   const storeId = productDetailsData?.store_id;
-  const storeHref =
-    storeId && moduleParam
-      ? `/store/${storeId}?module=${moduleParam}`
-      : storeId
-      ? `/store/${storeId}`
-      : undefined;
+  const isValidStoreId =
+    typeof storeId === "string" || typeof storeId === "number";
+  const storeHref = !isValidStoreId
+    ? undefined
+    : moduleParam
+    ? `/store/${storeId}?module=${moduleParam}`
+    : `/store/${storeId}`;
+
+  const isPharmacy =
+    productDetailsData?.module_type === "pharmacy" ||
+    productDetailsData?.module?.module_type === "pharmacy";
+
+  const pharmacyStores = isPharmacy
+    ? (productDetailsData?.stores ?? []).map(mapStoreToPharmacy)
+    : [];
+
+  const defaultPharmacyStoreId = pharmacyStores[0]?.id;
+
+  const pharmacySpecifications = isPharmacy
+    ? [
+        { label: "Strength", value: productDetailsData?.strength },
+        { label: "Suitable For", value: productDetailsData?.suitable_for },
+        { label: "Medicine Form", value: productDetailsData?.medicine_form },
+        {
+          label: "Generic Name",
+          value: productDetailsData?.generic_name?.join(", "),
+        },
+        { label: "Manufacturer", value: productDetailsData?.manufacturer },
+        {
+          label: "Unit",
+          value: productDetailsData?.unit_value
+            ? `${productDetailsData.unit_value} ${
+                productDetailsData?.unit_type ?? ""
+              }`.trim()
+            : productDetailsData?.unit_type,
+        },
+      ]
+    : [];
+
+  // Pharmacy shows `short_description` under the title (ProductInformation) and
+  // the long text here. TEMP: falls back to `description` until the API returns
+  // `long_description`. Other modules keep showing `description` as before.
+  const detailsDescription = isPharmacy
+    ? productDetailsData?.long_description ?? productDetailsData?.description
+    : productDetailsData?.description;
 
   const breadcrumbItems = [
     {
       key: "home",
       label: t("Home"),
       icon: (
-        <i
+        <Box
+          component="i"
           className="fi fi-rr-home"
-          style={{ fontSize: 12, display: "flex", lineHeight: 1 }}
+          sx={{ fontSize: { xs: 12, md: 14 }, display: "flex", lineHeight: 1 }}
         />
       ),
       onRedirect: homeHref,
@@ -175,6 +261,7 @@ const ProductDetails = ({ productDetailsData, configData }) => {
   ];
 
   return (
+    <PushNotificationLayout pathName="product" refetch={refetchProductDetails}>
     <CustomStackFullWidth
       paddingTop={{ xs: 0, md: "24px" }}
       //paddingBottom="2.5rem"
@@ -253,9 +340,8 @@ const ProductDetails = ({ productDetailsData, configData }) => {
 
       <CustomStackFullWidth
         sx={{
-          px: { xs: 1.5, sm: 3, lg: 0 },
-          py: { xs: 1.5, sm: 0, lg: 0 },
-          mb: { xs: 1.25, md: 2 },
+          mt: { xs: "16px", md: 0 },
+          mb: "12px",
           overflowX: "auto",
           WebkitOverflowScrolling: "touch",
           scrollbarWidth: "none",
@@ -271,59 +357,100 @@ const ProductDetails = ({ productDetailsData, configData }) => {
       >
         <CustomPageBreadCrumb items={breadcrumbItems} />
       </CustomStackFullWidth>
-      <Grid container rowSpacing={2} columnSpacing={{ xs: 2, md: 4 }}>
-        <Grid item xs={12} md={8}>
-          <CustomStackFullWidth spacing={{ xs: 2, md: 3 }}>
-            <Box>
-              <ProductDetailsSection
-                productDetailsData={productDetailsData}
+      <PharmacyActionSlotProvider enabled={isPharmacy}>
+      <PharmacyStoreSelectionProvider>
+        <Grid
+          container
+          rowSpacing={isPharmacy ? { xs: 2, md: 4 } : 4}
+          columnSpacing={{ xs: 2, md: 4 }}
+        >
+          <Grid item xs={12} md={8}>
+            <CustomStackFullWidth spacing={{ xs: 2, md: 3 }}>
+              <Box>
+                <ProductDetailsSection
+                  productDetailsData={productDetailsData}
+                  configData={configData}
+                  addToWishlistHandler={addToWishlistHandler}
+                  removeFromWishlistHandler={removeFromWishlistHandler}
+                  isWishlisted={isWishlisted}
+                />
+              </Box>
+              {isPharmacy && (
+                <PharmacySpecifications specifications={pharmacySpecifications} />
+              )}
+              <DetailsAndReviews
                 configData={configData}
-                addToWishlistHandler={addToWishlistHandler}
-                removeFromWishlistHandler={removeFromWishlistHandler}
-                isWishlisted={isWishlisted}
+                description={detailsDescription}
+                title={isPharmacy ? "Description" : undefined}
+                reviews={productDetailsData?.reviews}
+                productId={productDetailsData?.id}
+                storename={productDetailsData?.store_details?.name}
               />
-            </Box>
-            <DetailsAndReviews
-              configData={configData}
-              description={productDetailsData?.description}
-              reviews={productDetailsData?.reviews}
-              productId={productDetailsData?.id}
-              storename={productDetailsData?.store_details?.name}
-            />
-            <ProductReviewsSection
-              productId={productDetailsData?.id}
-              storename={productDetailsData?.store_details?.name}
-            />
-            <CustomStackFullWidth>
-              <FeaturedStores
-                slide="3"
-                title="Popular Store"
-                configData={configData}
+              <ProductReviewsSection
+                productId={productDetailsData?.id}
+                storename={productDetailsData?.store_details?.name}
               />
+              {!isPharmacy && (
+                <CustomStackFullWidth>
+                  <FeaturedStores
+                    slide="3"
+                    title="Popular Store"
+                    configData={configData}
+                  />
+                </CustomStackFullWidth>
+              )}
             </CustomStackFullWidth>
-          </CustomStackFullWidth>
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <CustomStackFullWidth spacing={3}>
-            <StoreDetails
-              storeDetails={productDetailsData?.store_details ?? storeData}
-              storeImageBaseUrl={storeImageBaseUrl}
-            />
-            <CustomStackFullWidth sx={{ display: { xs: "none", md: "block" } }}>
-              <ProductsMoreFromTheStore productDetails={productDetailsData} />
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <CustomStackFullWidth spacing={3}>
+              {isPharmacy ? (
+                <PharmacySelection
+                  pharmacies={pharmacyStores}
+                  initialSelectedId={defaultPharmacyStoreId}
+                />
+              ) : (
+                <StoreDetails
+                  storeDetails={productDetailsData?.store_details ?? storeData}
+                  storeImageBaseUrl={storeImageBaseUrl}
+                />
+              )}
+              {!isPharmacy && (
+                <ProductsMoreFromTheStore productDetails={productDetailsData} />
+              )}
             </CustomStackFullWidth>
-          </CustomStackFullWidth>
+          </Grid>
         </Grid>
+      </PharmacyStoreSelectionProvider>
+      </PharmacyActionSlotProvider>
 
-        <Grid item xs={12} sx={{ display: { xs: "block", md: "none" } }}>
-          <ProductsMoreFromTheStore productDetails={productDetailsData} />
-        </Grid>
+      {/* Pharmacy: full-width row under both columns (not inside the 8-col left column) */}
+      {isPharmacy && (
+        <Box
+          sx={{
+            // Same 24px above the title as between the title and the cards
+            // (slider gap 16px + its 8px top padding).
+            "& > *:not(:empty)": { mt: "24px" },
+          }}
+        >
+          <FeaturedStores
+            isPharmacy
+            slide={4.5}
+            title="Popular Pharmacies"
+            configData={configData}
+          />
+        </Box>
+      )}
 
-        <Grid item xs={12}>
-          <SinglePoster />
-        </Grid>
-      </Grid>
+      <Box
+        sx={{
+          mb: { xs: "24px", md: "40px" },
+          "&:not(:empty)": { mt: { xs: "24px", md: "40px" } },
+        }}
+      >
+        <SinglePoster />
+      </Box>
     </CustomStackFullWidth>
+    </PushNotificationLayout>
   );
 };
 

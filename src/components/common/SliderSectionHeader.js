@@ -77,7 +77,7 @@ const SliderSectionHeader = ({
     >
       <Box
         component="i"
-        className={`fi fi-rr-${icon}`}
+        className={`fi ${icon}`}
         sx={{ fontSize: "13px", lineHeight: 1, display: "flex", color: "neutral.1050" }}
       />
     </Box>
@@ -100,12 +100,12 @@ const SliderSectionHeader = ({
           <>
             <NavBtn
               onClick={handlePrev}
-              icon={isRtl ? "angle-small-right" : "angle-small-left"}
+              icon={isRtl ? "fi-rr-angle-small-right" : "fi-rr-angle-small-left"}
               disabled={isPrevDisabled}
             />
             <NavBtn
               onClick={handleNext}
-              icon={isRtl ? "angle-small-left" : "angle-small-right"}
+              icon={isRtl ? "fi-rr-angle-small-left" : "fi-rr-angle-small-right"}
               disabled={isNextDisabled}
             />
           </>

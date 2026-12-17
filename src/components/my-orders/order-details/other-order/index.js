@@ -1,6 +1,7 @@
 import { useTheme } from "@emotion/react";
-import { Box, Skeleton, Stack, Typography, useMediaQuery } from "@mui/material";
+import { Box, Button, Skeleton, Stack, Typography, useMediaQuery } from "@mui/material";
 import { onErrorResponse } from "api-manage/api-error-response/ErrorResponses";
+import useBookingRelation from "api-manage/hooks/custom-hooks/useBookingRelation";
 import { useUpdatePaymentMethod } from "api-manage/hooks/react-query/payment-method/useUpdatePaymentMethod";
 import { useStoreRefundRequest } from "api-manage/hooks/react-query/refund-request/useStoreRefundRequest";
 import { useGetFailedPayment } from "api-manage/hooks/react-query/useGetFailedPayment";
@@ -15,17 +16,11 @@ import {
   CustomStackFullWidth,
 } from "styled-components/CustomStyles.style";
 import { cod_exceeds_message } from "utils/toasterMessages";
-import useGetServiceBookingLog from "components/home/module-wise-components/service/service-api-manage/hooks/react-query/booking/useGetServiceBookingLog";
-import ServiceLog from "components/home/module-wise-components/service/components/my-bookings/booking-details/repeat-booking/ServiceLog";
-import ServiceManInfo from "components/home/module-wise-components/service/components/my-bookings/booking-details/ServiceManInfo";
-import useBookingRelation from "api-manage/hooks/custom-hooks/useBookingRelation";
 import useGetTrackOrderData from "../../../../api-manage/hooks/react-query/order/useGetTrackOrderData";
 import useGetStoreDetails from "../../../../api-manage/hooks/react-query/store/useGetStoreDetails";
-import CustomDivider from "../../../CustomDivider";
 import NoDeliveryManImage from "../../../NoDeliveryManImage";
 import TrackParcelOrderDrawer from "../../../home/module-wise-components/parcel/TrackParcelOrderDrawer";
 import TrackOrder from "../../../track-order";
-import ProfileTab from "../../../user-information/ProfileTab";
 import TopDetails from "../TopDetails";
 import {
   orderDetailsMenuData,
@@ -37,6 +32,12 @@ import DeliveryManInfo from "./DeliveryManInfo";
 import OrderSummery from "./OrderSummery";
 import RefundModal from "./RefundModal";
 import StoreDetails from "./StoreDetails";
+import CustomOrderScheduleModal from "./custom-order-schedule/CustomOrderScheduleModal";
+import { getCustomOrderSchedule } from "./custom-order-schedule/customOrderSchedule";
+import MultipleOrdersSheet from "./multiple-orders/MultipleOrdersSheet";
+import { getMultipleOrders } from "./multiple-orders/multipleOrders";
+import TrackOrderSheet from "./track-order/TrackOrderSheet";
+import { getTrackSteps } from "./track-order/trackOrderSteps";
 
 
 const OtherOrder = (props) => {
@@ -48,6 +49,9 @@ const OtherOrder = (props) => {
       : orderDetailsMenuData[0]?.name
   );
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
+  const [trackSheetOpen, setTrackSheetOpen] = useState(false);
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [multipleOrdersOpen, setMultipleOrdersOpen] = useState(false);
   const [openPaymentMethod, setOpenPaymentMethod] = useState(false);
   const router = useRouter();
   const { tab } = router.query;
@@ -65,14 +69,54 @@ const OtherOrder = (props) => {
     data: trackOrderData,
     isLoading: trackDataIsLoading,
     isFetching: trackDataIsFetching,
-  } = useGetTrackOrderData(id, phone, guestId);
-  const { data: serviceBookingLog } = useGetServiceBookingLog(
-    { id },
-    isBooking
-  );
+  } = useGetTrackOrderData(id, phone, guestId, undefined, undefined, {
+    enabled: Boolean(id) && !isBooking,
+    refetchInterval: (data) => {
+      if (!trackSheetOpen && currentTab !== "track-order") return false;
+      if (!data?.delivery_man) return false;
+      return data?.order_status !== "delivered" &&
+        data?.order_status !== "canceled"
+        ? 10000
+        : false;
+    },
+    refetchIntervalInBackground: false,
+  });
   const { data: providerStoreDetails, refetch: refetchProviderDetails } =
     useGetStoreDetails(data?.provider?.id);
-  const { isParentRepeatBooking } = useBookingRelation({ isBooking, data });
+  const { isParentRepeatBooking, isSubBooking } = useBookingRelation({
+    isBooking,
+    data,
+  });
+  const trackSteps = trackSheetOpen
+    ? getTrackSteps({
+        isBooking,
+        trackOrderData,
+        booking: data,
+        isParentRepeatBooking,
+      })
+    : [];
+  const isChildOrder = !isBooking && Boolean(trackOrderData?.parent_order_id);
+  const seriesRootId =
+    !isBooking && !isChildOrder && trackOrderData?.repeat_type
+      ? trackOrderData?.id
+      : null;
+  const repeatLogData = seriesRootId ? trackOrderData?.repeat_log : null;
+  const multipleOrders = getMultipleOrders({
+    isBooking,
+    booking: data,
+    repeatLog: repeatLogData,
+  });
+  const customOrderSchedule = getCustomOrderSchedule({
+    isBooking,
+    booking: data,
+    orderModuleType: trackOrderData?.module_type,
+    multipleOrders,
+  });
+  const rootBookingId = isBooking
+    ? data?.parent_booking_id ?? data?.id
+    : trackOrderData?.parent_order_id ?? trackOrderData?.id;
+  const isMultipleOrder =
+    Boolean(multipleOrders) || isSubBooking || data?.booking_type === "repeat";
   useEffect(() => {
     if (isBooking && data?.provider?.id) {
       refetchProviderDetails();
@@ -98,23 +142,6 @@ const OtherOrder = (props) => {
       refetchTrackOrder();
     }
   }, [id, phone, guestId, isBooking, refetchTrackOrder]);
-
-  useEffect(() => {
-    let interval;
-
-    if (
-      !isBooking &&
-      trackOrderData?.delivery_man &&
-      currentTab === "track-order"
-    ) {
-      refetchTrackOrder(); // run immediately once
-      interval = setInterval(() => {
-        refetchTrackOrder();
-      }, 10000); // repeat every 10 seconds
-    }
-
-    return () => clearInterval(interval); // cleanup on unmount or dependency change
-  }, [trackOrderData, currentTab, isBooking]);
 
   const { mutate, isLoading: refundIsLoading } = useStoreRefundRequest();
   const formSubmitHandler = (values) => {
@@ -195,6 +222,19 @@ const OtherOrder = (props) => {
             id={id}
             refetchOrderDetails={refetch}
             setOpenModal={setOpenModal}
+            onTrackOrder={
+              trackOrderData?.module_type === "pharmacy" && seriesRootId
+                ? undefined
+                : () =>
+                    trackOrderData?.module_type === "parcel"
+                      ? setSideDrawerOpen(true)
+                      : setTrackSheetOpen(true)
+            }
+            onSeeCustomSchedule={() => setScheduleModalOpen(true)}
+            hasCustomSchedule={Boolean(customOrderSchedule)}
+            multipleOrders={multipleOrders}
+            rootBookingId={rootBookingId}
+            onSeeAllOrders={() => setMultipleOrdersOpen(true)}
           />
         );
         break;
@@ -216,6 +256,16 @@ const OtherOrder = (props) => {
             refetchOrderDetails={refetch}
             setOpenModal={setOpenModal}
             isBooking={isBooking}
+            onTrackOrder={
+              isParentRepeatBooking ? undefined : () => setTrackSheetOpen(true)
+            }
+            onSeeCustomSchedule={() => setScheduleModalOpen(true)}
+            hasCustomSchedule={Boolean(customOrderSchedule)}
+            providerAddress={providerStoreDetails?.address}
+            providerStoreData={providerStoreDetails ?? data?.provider}
+            multipleOrders={multipleOrders}
+            rootBookingId={rootBookingId}
+            onSeeAllOrders={() => setMultipleOrdersOpen(true)}
           />
         );
         break;
@@ -232,48 +282,8 @@ const OtherOrder = (props) => {
           </>
         );
         break;
-      case "provider":
-        return (
-          <>
-            {data?.provider && (
-              <StoreDetails
-                storeData={providerStoreDetails ?? data.provider}
-                configData={configData}
-                t={t}
-                isBooking={isBooking}
-              />
-            )}
-          </>
-        );
-        break;
-      case "serviceman":
-        return (
-          <Box
-            sx={{
-              width: "100%",
-              padding: { xs: 0, sm: "0 20px 0 25px", md: "0 20px 0 25px" },
-            }}
-          >
-            {data?.servicemen?.length > 0 ? (
-              <ServiceManInfo
-                servicemenData={data?.servicemen}
-                configData={configData}
-                storeData={providerStoreDetails ?? data?.provider}
-              />
-            ) : (
-              <CustomStackFullWidth
-                minHeight="20vh"
-                justifyContent="center"
-                alignItems="center"
-              >
-                <NoDeliveryManImage />
-                <Typography>{t("No service man assigned")} </Typography>
-              </CustomStackFullWidth>
-            )}
-          </Box>
-        );
-        break;
       case "delivery-man-info":
+        if (trackOrderData?.order_type === "take_away") return null;
         return (
           <>
             {trackOrderData?.delivery_man ? (
@@ -305,25 +315,12 @@ const OtherOrder = (props) => {
           />
         );
         break;
-      case "service-log":
-        return isParentRepeatBooking ? (
-          <ServiceLog data={serviceBookingLog} parentBookingId={data?.id} t={t} />
-        ) : (
-          <TrackOrder
-            configData={configData}
-            t={t}
-            isBooking={isBooking}
-            serviceBookingLog={serviceBookingLog}
-            serviceBookingDetails={data}
-          />
-        );
-        break;
       default:
         break;
     }
   };
 
-  if (dataIsLoading) {
+  if (dataIsLoading || (!isBooking && trackDataIsLoading)) {
     const skeletonContent = (
       <Stack spacing={2} sx={{ width: "100%", p: { xs: 2, sm: 3, md: 3 } }}>
         {/* Header row: Order ID + status chips + Cancel button */}
@@ -439,6 +436,24 @@ const OtherOrder = (props) => {
 
   const content = (
     <>
+      {customOrderSchedule && (
+        <CustomOrderScheduleModal
+          open={scheduleModalOpen}
+          onClose={() => setScheduleModalOpen(false)}
+          items={customOrderSchedule.items}
+          isMock={customOrderSchedule.isMock}
+        />
+      )}
+      {multipleOrders && (
+        <MultipleOrdersSheet
+          open={multipleOrdersOpen}
+          onClose={() => setMultipleOrdersOpen(false)}
+          groups={multipleOrders.groups}
+          isBooking={isBooking}
+          rootBookingId={rootBookingId}
+          canCancelSeries={multipleOrders.canCancel}
+        />
+      )}
       <TopDetails
         data={data}
         trackData={trackOrderData}
@@ -459,35 +474,11 @@ const OtherOrder = (props) => {
         paymentFailedData={paymentFailedData}
         setPaymentFailedData={setPaymentFailedData}
         isBooking={isBooking}
+        isMultipleOrder={isMultipleOrder}
       />
-      <CustomDivider border={isSmall ? "1px" : undefined} />
-      {!(isBooking ? dataIsLoading : trackDataIsLoading) && (
-        <ProfileTab
-          menuData={
-            isBooking
-              ? // The parent/main booking of a repeat series has no serviceman
-                // of its own — that's only assigned per sub-booking — so hide
-                // the tab there instead of showing an always-empty panel.
-                isParentRepeatBooking
-                ? orderDetailsMenuDataForBooking.filter(
-                    (item) => item.name !== "serviceman",
-                  )
-                : orderDetailsMenuDataForBooking
-              : data && data.module_type === "parcel"
-                ? orderDetailsMenuDataForParcel
-                : trackOrderData?.order_type === "take_away"
-                  ? orderDetailsMenuDataTakeAway
-                  : orderDetailsMenuData
-          }
-          marginright="20px"
-          fontSize="18px"
-          padding="15px 15px 15px 25px"
-          borderRadius="5px"
-          page={currentTab}
-          handlePage={handleTab}
-        />
+      {(isBooking ? data : trackOrderData) && (
+        <Box mt="20px" width="100%">{activeTabPanel()}</Box>
       )}
-      {(isBooking ? data : trackOrderData) && activeTabPanel()}
     </>
   );
 
@@ -505,6 +496,13 @@ const OtherOrder = (props) => {
         formSubmit={formSubmitHandler}
         refundIsLoading={refundIsLoading}
         isBooking={isBooking}
+      />
+      <TrackOrderSheet
+        open={trackSheetOpen}
+        onClose={() => setTrackSheetOpen(false)}
+        steps={trackSteps}
+        trackOrderData={trackOrderData}
+        booking={isBooking ? data : undefined}
       />
       {sideDrawerOpen && trackOrderData && (
         <TrackParcelOrderDrawer

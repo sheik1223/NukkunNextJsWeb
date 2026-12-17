@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "react-query";
 import { placeApiAutocomplete_api } from "../../../ApiRoutes";
 import {
@@ -15,12 +16,21 @@ const getAutocompletePlace = async (searchKey) => {
   }
 };
 
+const DEBOUNCE_MS = 400;
+
 export default function useGetAutocompletePlace(searchKey, enabled) {
+  const [debouncedSearchKey, setDebouncedSearchKey] = useState(searchKey);
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearchKey(searchKey), DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [searchKey]);
+
   return useQuery(
-    ["places", searchKey],
-    () => getAutocompletePlace(searchKey),
+    ["places", debouncedSearchKey],
+    () => getAutocompletePlace(debouncedSearchKey),
     {
-      enabled: enabled,
+      enabled: enabled && debouncedSearchKey === searchKey,
       onError: onSingleErrorResponse,
     }
   );

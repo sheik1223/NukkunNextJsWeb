@@ -8,6 +8,7 @@ import {
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { CustomPaperBigCard } from "styled-components/CustomStyles.style";
+import dayjs from "dayjs";
 import { useRouter } from "next/router";
 import { useDispatch, useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
@@ -16,6 +17,7 @@ import { setDeliveryManInfoByDispatch } from "redux/slices/searchFilter";
 import StatusBadge from "components/common/StatusBadge";
 import CustomImageContainer from "components/CustomImageContainer";
 import CustomFormatedDateTime from "components/date/CustomFormatedDateTime";
+import { useGetProviderDetails } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/provider/useGetProviderDetails";
 
 export const CustomPaper = styled(CustomPaperBigCard)(({ theme }) => ({
   padding: "10px",
@@ -23,14 +25,14 @@ export const CustomPaper = styled(CustomPaperBigCard)(({ theme }) => ({
   boxShadow: "none",
 }));
 
-const RUNNING_STATUSES = ["pending", "confirmed", "picked_up", "ongoing"];
+const RUNNING_STATUSES = ["pending", "confirmed", "ongoing", "payment_failed"];
 
 const Trip = ({ order }) => {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const dispatch = useDispatch();
-  const { modules } = useSelector((state) => state.configData);
+  const { modules, configData } = useSelector((state) => state.configData);
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
   const status = order?.trip_status ?? "";
@@ -42,13 +44,25 @@ const Trip = ({ order }) => {
   const rentalModuleId =
     router.query.orderTabModule ??
     modules?.find((m) => m.module_type === "rental")?.id;
-  const cameFromOrders = router.query.page === "my-orders";
+
+  // The trip list does not always carry the provider's logo; then it is looked
+  // up from the provider (one request per provider, shared by its rows).
+  const listedLogo = order?.provider?.logo_full_url;
+  const { data: providerDetails } = useGetProviderDetails(
+    order?.provider?.id,
+    undefined,
+    !listedLogo,
+    rentalModuleId
+  );
+  const providerLogo = listedLogo || providerDetails?.logo_full_url;
   const tripStatusTarget = {
-    pathname: `/rental/trip-status/${order?.id}`,
-    query:
-      cameFromOrders && rentalModuleId
-        ? { orderTabModule: rentalModuleId }
-        : {},
+    pathname: "/profile",
+    query: {
+      page: "my-orders",
+      orderId: order?.id,
+      ...(rentalModuleId ? { orderTabModule: rentalModuleId } : {}),
+      ...(router.query.orderTab ? { orderTab: router.query.orderTab } : {}),
+    },
   };
 
   const goToDetails = () => {
@@ -61,7 +75,17 @@ const Trip = ({ order }) => {
     router.push(tripStatusTarget);
   };
 
-  const actionLabel = isRunning ? t("Track Order") : t("View Details");
+  // Phones follow Figma 5506-129223; wider screens keep their own copy and date.
+  const actionLabel = isMobile
+    ? t("Details")
+    : isRunning
+    ? t("Track Order")
+    : t("View Details");
+  const mobileDate = dayjs(order?.created_at).format(
+    configData?.timeformat === "12"
+      ? "D MMM YYYY, h:mm A"
+      : "D MMM YYYY, HH:mm"
+  );
 
   return (
     <Box
@@ -69,19 +93,20 @@ const Trip = ({ order }) => {
       sx={{
         cursor: "pointer",
         display: "grid",
-        gridTemplateColumns: { xs: "1fr 1fr", md: "2fr 2fr 1fr 1fr" },
+        gridTemplateColumns: { xs: "1fr auto", md: "2fr 2fr 1fr 1fr" },
         gridTemplateAreas: {
           xs: `"col1 col1" "col2 col2" "col3 col4"`,
           md: `"col1 col2 col3 col4"`,
         },
-        gap: { xs: "10px", md: "16px" },
+        columnGap: "16px",
+        rowGap: { xs: "8px", md: "16px" },
         alignItems: "center",
         width: "100%",
       }}
     >
       {/* Col 1: Provider image + Trip # + Status */}
       <Stack spacing={isMobile ? "4px" : "6px"} sx={{ minWidth: 0, gridArea: "col1" }}>
-        <Stack direction="row" alignItems="center" gap="10px">
+        <Stack direction="row" alignItems="center" gap={{ xs: "8px", md: "10px" }}>
           <Box
             sx={{
               width: { xs: 40, md: 52 },
@@ -90,12 +115,12 @@ const Trip = ({ order }) => {
               overflow: "hidden",
               flexShrink: 0,
               border: "1px solid",
-              borderColor: "divider",
-              backgroundColor: "background.secondary",
+              borderColor: { xs: "customColor.tagBg", md: "divider" },
+              backgroundColor: { xs: "background.paper", md: "background.secondary" },
             }}
           >
             <CustomImageContainer
-              src={order?.provider?.logo_full_url}
+              src={providerLogo}
               width="52px"
               height="52px"
               smWidth="40px"
@@ -110,7 +135,8 @@ const Trip = ({ order }) => {
                 fontWeight: 700,
                 color: "neutral.1050",
                 lineHeight: 1.1,
-                letterSpacing: "-0.54px",
+                letterSpacing: { xs: "-0.48px", md: "-0.54px" },
+                textTransform: { xs: "capitalize", md: "none" },
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
@@ -118,21 +144,32 @@ const Trip = ({ order }) => {
             >
               {order?.provider?.name}
             </Typography>
-            <Stack direction="row" alignItems="center" gap="8px" flexWrap="wrap">
+            <Stack
+              direction="row"
+              alignItems="center"
+              gap="8px"
+              flexWrap="wrap"
+              sx={{ pb: { xs: "2px", md: 0 } }}
+            >
               <Typography
                 sx={{
                   fontSize: "14px",
                   fontWeight: 400,
-                  color: "neutral.500",
+                  color: { xs: "customColor.textDefaultSecondary", md: "neutral.500" },
                   lineHeight: 1.3,
                   whiteSpace: "nowrap",
                 }}
               >
-                {t("Trip")} #{order?.id}
+                {t("Order")} #{order?.id}
               </Typography>
               <StatusBadge
-                status={status}
-                label={status.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())}
+                // Same name and green style as the trip details header.
+                status={status === "confirmed" ? "accepted" : status}
+                label={
+                  status === "confirmed"
+                    ? t("Accepted")
+                    : t(status.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase()))
+                }
               />
             </Stack>
           </Stack>
@@ -140,27 +177,29 @@ const Trip = ({ order }) => {
       </Stack>
 
       {/* Col 2: Vehicles + date */}
-      <Stack spacing="4px" sx={{ minWidth: 0, gridArea: "col2" }}>
+      <Stack spacing="4px" sx={{ minWidth: 0, gridArea: "col2", mb: { xs: "-4px", md: 0 } }}>
         {order?.trip_type !== "rental" && (
           <Typography
             sx={{
               fontSize: { xs: "12px", md: "14px" },
               fontWeight: 400,
-              color: "neutral.500",
-              lineHeight: 1.3,
+              color: { xs: "customColor.textDefaultSecondary", md: "neutral.500" },
+              lineHeight: { xs: 1.2, md: 1.3 },
+              letterSpacing: { xs: "-0.36px", md: "normal" },
             }}
           >
-            {order?.quantity} {t("Vehicles")}
+            {order?.quantity} {t(order?.quantity === 1 ? "Vehicle" : "Vehicles")}
           </Typography>
         )}
         <Typography
           sx={{
             fontSize: { xs: "12px", md: "13px" },
-            color: "neutral.500",
-            lineHeight: 1.3,
+            color: { xs: "customColor.textDefaultSecondary", md: "neutral.500" },
+            lineHeight: { xs: 1.2, md: 1.3 },
+            letterSpacing: { xs: "-0.36px", md: "normal" },
           }}
         >
-          <CustomFormatedDateTime date={order?.created_at} />
+          {isMobile ? mobileDate : <CustomFormatedDateTime date={order?.created_at} />}
         </Typography>
       </Stack>
 
@@ -180,7 +219,7 @@ const Trip = ({ order }) => {
             fontWeight: 700,
             color: "neutral.1050",
             lineHeight: 1.1,
-            letterSpacing: "-0.6px",
+            letterSpacing: { xs: "-0.54px", md: "-0.6px" },
             fontVariantNumeric: "tabular-nums",
           }}
         >
@@ -211,6 +250,7 @@ const Trip = ({ order }) => {
             textTransform: "none",
             fontSize: "14px",
             fontWeight: 600,
+            lineHeight: 1.2,
             letterSpacing: "-0.42px",
             flexShrink: 0,
             boxShadow: "none",

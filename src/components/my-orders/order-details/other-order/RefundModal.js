@@ -15,7 +15,7 @@ import CustomSelectWithFormik from "../../../custom-select/CustomSelectWithFormi
 import CustomTextFieldWithFormik from "../../../form-fields/CustomTextFieldWithFormik";
 import MultiFileUploader from "../../../multi-file-uploader/MultiFileUploader";
 import { useGetRefundReasons } from "../../../../api-manage/hooks/react-query/refund-request/useGetRefundReasons";
-import { getToken } from "../../../../helper-functions/getToken";
+import useIsLoggedIn from "hooks/useIsLoggedIn";
 import CloseIcon from "@mui/icons-material/Close";
 import { useTheme } from "@emotion/react";
 const acceptedFileInputFormat =
@@ -43,13 +43,14 @@ const RefundModal = (props) => {
   } = props;
   const { data: reasonsData, refetch } = useGetRefundReasons();
   const theme = useTheme();
+  const isLoggedIn = useIsLoggedIn();
   useEffect(() => {
     if (isBooking) return;
-    if (getToken()) {
+    if (isLoggedIn) {
       refetch();
     }
 
-  }, [isBooking]);
+  }, [isBooking, isLoggedIn]);
 
   const { t } = useTranslation();
   const RefundRequestFormik = useFormik({
@@ -68,6 +69,12 @@ const RefundModal = (props) => {
       } catch (err) { }
     },
   });
+
+  useEffect(() => {
+    if (open) {
+      RefundRequestFormik.resetForm();
+    }
+  }, [open]);
 
   let reasonsOption = [];
   if (reasonsData && reasonsData?.refund_reasons?.length > 0) {
@@ -98,35 +105,60 @@ const RefundModal = (props) => {
       onClose={onClose}
       aria-labelledby="alert-dialog-title"
       aria-describedby="alert-dialog-description"
+      PaperProps={{
+        sx: {
+          borderRadius: "16px",
+          width: { xs: "100%", sm: "480px" },
+          margin: { xs: "16px", sm: "32px" },
+        },
+      }}
     >
       <IconButton
         onClick={() => onClose()}
         sx={{
           zIndex: "99",
           position: "absolute",
-          top: 10,
-          right: 10,
-          backgroundColor: (theme) => theme.palette.neutral[100],
+          top: 12,
+          right: 12,
+          backgroundColor: theme.palette.neutral[100],
           borderRadius: "50%",
+          width: "32px",
+          height: "32px",
           [theme.breakpoints.down("md")]: {
             top: 10,
-            right: 5,
+            right: 10,
           },
         }}
       >
-        <CloseIcon sx={{ fontSize: "20px", fontWeight: "500" }} />
+        <CloseIcon sx={{ fontSize: "18px", color: theme.palette.text.primary }} />
       </IconButton>
-      <WrapperForCustomDialogConfirm>
+      <WrapperForCustomDialogConfirm width="100%">
         <CustomStackFullWidth spacing={1}>
           <Stack alignItems="start" justifyContent="center">
-            <DialogTitle id="alert-dialog-title" sx={{ padding: "10px 24px" }}>
-              <Typography>{t("What’s Wrong With This Order? ")}</Typography>
+            <DialogTitle
+              id="alert-dialog-title"
+              sx={{
+                padding: { xs: "16px 20px 4px", sm: "20px 24px 6px" },
+              }}
+            >
+              <Typography
+                sx={{
+                  fontSize: { xs: "16px", sm: "18px" },
+                  fontWeight: 700,
+                  letterSpacing: "-0.3px",
+                  color: theme.palette.neutral[1050],
+                }}
+              >
+                {t("What’s Wrong With This Order? ")}
+              </Typography>
             </DialogTitle>
           </Stack>
-          <DialogContent sx={{ padding: "10px 24px" }}>
+          <DialogContent
+            sx={{ padding: { xs: "8px 20px 20px", sm: "10px 24px 24px" } }}
+          >
             <CustomStackFullWidth>
               <form noValidate onSubmit={RefundRequestFormik.handleSubmit}>
-                <Stack spacing={2}>
+                <Stack spacing={2.5}>
                   <CustomStackFullWidth>
                     {reasonsOption?.length>0 ?(
                       <CustomSelectWithFormik
@@ -157,7 +189,7 @@ const RefundModal = (props) => {
                       rows="2"
                     />
                   </CustomStackFullWidth>
-                  <CustomStackFullWidth paddingTop="20px">
+                  <CustomStackFullWidth paddingTop="12px">
                     <MultiFileUploader
                       fileImagesHandler={fileImagesHandler}
                       totalFiles={RefundRequestFormik.values.identity_image}
@@ -170,7 +202,7 @@ const RefundModal = (props) => {
                     />
                   </CustomStackFullWidth>
                   <CustomStackFullWidth>
-                    <DialogActions sx={{ padding: "0px" }}>
+                    <DialogActions sx={{ padding: "4px 0px 0px" }}>
                       <Stack
                         alignItems="center"
                         justifyContent="center"
@@ -179,7 +211,14 @@ const RefundModal = (props) => {
                         <LoadingButton
                           type="submit"
                           variant="contained"
-                          sx={{ width: "100%" }}
+                          sx={{
+                            width: "100%",
+                            height: "44px",
+                            borderRadius: "10px",
+                            fontSize: "15px",
+                            fontWeight: 600,
+                            textTransform: "none",
+                          }}
                           loading={refundIsLoading}
                         >
                           {t("Submit Refund Request")}

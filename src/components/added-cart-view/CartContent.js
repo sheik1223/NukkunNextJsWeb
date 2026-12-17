@@ -11,12 +11,7 @@ import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import IconButton from "@mui/material/IconButton";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { useDispatch, useSelector } from "react-redux";
-import {
-  setDecrementToCartItem,
-  setIncrementToCartItem,
-  setRemoveItemFromCart,
-} from "redux/slices/cart";
+import { useSelector } from "react-redux";
 import FoodDetailModal from "../food-details/foodDetail-modal/FoodDetailModal";
 import VariationContent from "./VariationContent";
 import { toast } from "react-hot-toast";
@@ -49,51 +44,13 @@ const CartContent = (props) => {
   const { configData } = useSelector((state) => state.configData);
   const theme = useTheme();
   const isSmall = useMediaQuery(theme.breakpoints.down("md"));
-  const dispatch = useDispatch();
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const guestId = localStorage.getItem("guest_id");
   const { mutate, isLoading: removeIsLoading } = useDeleteCartItem();
   const { mutate: updateMutate, isLoading } = useCartItemUpdate();
 
-  const cartUpdateHandleSuccess = (res) => {
-    if (res) {
-      res?.forEach((item) => {
-        if (cartItem?.cartItemId === item?.id) {
-          const product = {
-            ...item?.item,
-            cartItemId: item?.id,
-            totalPrice: item?.price,
-            quantity: item?.quantity,
-            food_variations: item?.item?.food_variations,
-            selectedAddons: item?.item?.addons,
-            itemBasePrice: item?.item?.price,
-            selectedOption: item?.variation,
-          };
-
-          dispatch(setIncrementToCartItem(product)); // Dispatch the single product
-        }
-      });
-    }
-  };
-  const cartUpdateHandleSuccessDecrement = (res) => {
-    if (res) {
-      res?.forEach((item) => {
-        if (cartItem?.cartItemId === item?.id) {
-          const product = {
-            ...item?.item,
-            cartItemId: item?.id,
-            totalPrice: item?.price,
-            quantity: item?.quantity,
-            food_variations: item?.item?.food_variations,
-            selectedAddons: item?.item?.addons,
-            itemBasePrice: item?.item?.price,
-            selectedOption: item?.variation,
-          };
-          dispatch(setDecrementToCartItem(product));
-        }
-      });
-    }
-  };
+  const cartUpdateHandleSuccess = () => {};
+  const cartUpdateHandleSuccessDecrement = () => {};
   const handleIncrement = (cartItem) => {
     const updateQuantity = cartItem?.quantity + 1;
     const price =
@@ -173,7 +130,6 @@ const CartContent = (props) => {
   };
 
   const handleSuccess = () => {
-    dispatch(setRemoveItemFromCart(cartItem));
     toast.success(t(cart_item_remove));
   };
   const handleRemove = () => {

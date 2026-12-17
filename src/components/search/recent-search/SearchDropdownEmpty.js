@@ -336,7 +336,7 @@ const TopRestaurantsSection = ({ t, searchFromNav = false }) => {
     <CustomSlider
       items={stores}
       renderItem={(store) => (
-        <Link href={getStoreRedirectURL(store)}>
+        <Link href={getStoreRedirectURL(store) || "#"}>
           <StoreCard>
             <StoreImageBox>
               <NextImage

@@ -136,7 +136,7 @@ const MultiPrescriptionRoot = ({
         },
         onError: (error) => {
           error?.response?.data?.errors?.forEach((item) =>
-            toast.error(item.message, { position: "bottom-right" }),
+            toast.error(item.message),
           );
         },
       });

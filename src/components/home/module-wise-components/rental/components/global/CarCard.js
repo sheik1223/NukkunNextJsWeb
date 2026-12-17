@@ -3,13 +3,13 @@ import { Box, Stack } from "@mui/system";
 import {
   alpha,
   Button,
+  CircularProgress,
   IconButton,
   Tooltip,
   Typography,
   useTheme,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
-import StarIcon from "@mui/icons-material/Star";
 import GroupIcon from "@mui/icons-material/Group";
 import DirectionsCarFilledIcon from "@mui/icons-material/DirectionsCarFilled";
 import AirIcon from "@mui/icons-material/Air";
@@ -22,7 +22,13 @@ import RentWithIncrementDecrement from "components/home/module-wise-components/r
 import HorizontalCarCard from "./HorizontalCarCard";
 import { t } from "i18next";
 import WarningIcon from "@mui/icons-material/Warning";
-import React, { useEffect, useReducer, useState } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import {
   ACTIONS,
   carCardInitialState,
@@ -52,6 +58,12 @@ import { toast } from "react-hot-toast";
 import { onErrorResponse } from "api-manage/api-error-response/ErrorResponses";
 import { useAddWishlist } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/wishlist/useAddWishlist";
 import { mainPrice } from "components/home/module-wise-components/rental/components/utils/bookingHepler";
+import {
+  bookableDriverTypes,
+  buildTripOptions,
+  hasFlowPricing,
+  selectionFromSearch,
+} from "components/home/module-wise-components/rental/components/vehicle-details/vehicleTripOptions";
 import CustomImageContainer from "components/CustomImageContainer";
 import { not_logged_in_message } from "utils/toasterMessages";
 import {
@@ -70,8 +82,10 @@ import { LoadingButton } from "@mui/lab";
 import ChangeTripType from "components/home/module-wise-components/rental/components/vehicle-details/ChangeTripType";
 import ChangeTripHours from "components/home/module-wise-components/rental/components/vehicle-details/ChangeTripHours";
 import NextImage from "components/NextImage";
-import { RentalImageOverlay } from "components/cards/newCard/NewProductCard";
+import AutoImageSlider from "components/common/AutoImageSlider";
+import { DiscountBadge } from "components/cards/newCard/NewProductCard";
 import { useGetProviderDetails } from "components/home/module-wise-components/rental/rental-api-manage/hooks/react-query/provider/useGetProviderDetails";
+import { providerAllowsSchedule } from "components/home/module-wise-components/rental/components/utils/providerSchedule";
 
 const CarBookingModal = dynamic(() =>
   import(
@@ -110,6 +124,318 @@ export const handleBadgeRental = (data) => {
   }
 };
 
+const CarFeatureTag = ({
+  iconClass,
+  iconSize = 12,
+  label,
+  capitalize = false,
+}) => (
+  <Stack
+    direction="row"
+    alignItems="center"
+    justifyContent="center"
+    gap="4px"
+    sx={{ flexShrink: 0 }}
+  >
+    {iconClass && (
+      <Box
+        sx={{
+          width: 12,
+          height: 12,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          flexShrink: 0,
+        }}
+      >
+        <Box
+          component="i"
+          className={iconClass}
+          sx={{
+            fontSize: `${iconSize}px`,
+            lineHeight: 1,
+            display: "flex",
+            color: "neutral.1050",
+          }}
+        />
+      </Box>
+    )}
+    <Typography
+      sx={{
+        fontSize: { xs: "12px", md: "14px" },
+        fontWeight: 400,
+        color: "customColor.textDefaultSecondary",
+        lineHeight: 1.2,
+        letterSpacing: "-0.03em",
+        whiteSpace: "nowrap",
+        textTransform: capitalize ? "capitalize" : "none",
+      }}
+    >
+      {label}
+    </Typography>
+  </Stack>
+);
+
+const FEATURE_TAG_GAP = 12;
+
+// Shows as many tags as fit the card's width, then a "+N" for the rest. Cards
+// range from about 125px (two columns on a 320px phone) to about 400px, so the
+// split has to come from measuring, not from a fixed count. `alwaysHidden` is
+// the number of features with no tag of their own, which always count in +N.
+const CarFeatureTags = ({ tags, alwaysHidden = 0 }) => {
+  const rowRef = useRef(null);
+  const measureRef = useRef(null);
+  const [visibleCount, setVisibleCount] = useState(tags.length);
+  const total = tags.length + alwaysHidden;
+  const tagsSignature = tags.map((tag) => tag.label).join("|");
+
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const measure = measureRef.current;
+    if (!row || !measure) return undefined;
+
+    const fit = () => {
+      const available = row.getBoundingClientRect().width;
+      if (!available) return;
+      const [countNode, ...tagNodes] = Array.from(measure.children);
+      const widths = tagNodes.map((node) => node.getBoundingClientRect().width);
+      const countWidth = countNode.getBoundingClientRect().width;
+      const usedBy = (count) => {
+        const shown = widths.slice(0, count);
+        if (count < total) shown.push(countWidth);
+        return (
+          shown.reduce((sum, width) => sum + width, 0) +
+          FEATURE_TAG_GAP * Math.max(shown.length - 1, 0)
+        );
+      };
+      let count = widths.length;
+      while (count > 0 && usedBy(count) > available) count -= 1;
+      setVisibleCount(count);
+    };
+
+    fit();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    // The tags are observed too: their widths change when the web font loads.
+    const observer = new ResizeObserver(fit);
+    observer.observe(row);
+    Array.from(measure.children).forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [tagsSignature, total]);
+
+  const shownCount = Math.min(visibleCount, tags.length);
+  const moreCount = total - shownCount;
+
+  return (
+    <Stack
+      ref={rowRef}
+      direction="row"
+      gap={`${FEATURE_TAG_GAP}px`}
+      alignItems="center"
+      sx={{
+        position: "relative",
+        flexWrap: "nowrap",
+        overflow: "hidden",
+        minWidth: 0,
+      }}
+    >
+      {tags.slice(0, shownCount).map(({ key, ...tag }) => (
+        <CarFeatureTag key={key} {...tag} />
+      ))}
+      {moreCount > 0 && <CarFeatureTag label={`+${moreCount}`} />}
+      <Stack
+        ref={measureRef}
+        direction="row"
+        aria-hidden
+        sx={{
+          position: "absolute",
+          width: 0,
+          height: 0,
+          overflow: "hidden",
+          visibility: "hidden",
+        }}
+      >
+        <CarFeatureTag label={`+${total}`} />
+        {tags.map(({ key, ...tag }) => (
+          <CarFeatureTag key={key} {...tag} />
+        ))}
+      </Stack>
+    </Stack>
+  );
+};
+
+const CarCardImageOverlay = ({
+  discountText,
+  item,
+  isWishlisted,
+  isWishlistLoading,
+  onWishlist,
+  isUnavailable,
+}) => {
+  const theme = useTheme();
+  const totalVehicleCount = Number(
+    item?.total_vehicle_count ?? item?.total_vehicles ?? 0
+  );
+  const extraVehicleCount = Math.max(totalVehicleCount - 1, 0);
+  const showInfoButton = totalVehicleCount > 1;
+  const tooltipContent = showInfoButton
+    ? `${extraVehicleCount} ${t(
+        extraVehicleCount === 1
+          ? "More Similar Vehicle"
+          : "More Similar Vehicles"
+      )}`
+    : "";
+
+  return (
+    <>
+      {!!discountText && (
+        <Box sx={{ position: "absolute", top: 10, left: 10, zIndex: 2 }}>
+          <DiscountBadge>
+            <Typography
+              sx={{
+                fontSize: "12px",
+                fontWeight: 600,
+                color: alpha(theme.palette.whiteContainer.main, 0.95),
+                lineHeight: 1.3,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {discountText}
+            </Typography>
+          </DiscountBadge>
+        </Box>
+      )}
+
+      <IconButton
+        onClick={onWishlist}
+        aria-busy={isWishlistLoading}
+        sx={{
+          position: "absolute",
+          top: 10,
+          right: 10,
+          width: 26,
+          height: 26,
+          p: 0,
+          zIndex: 2,
+          borderRadius: "50%",
+          backgroundColor: theme.palette.background.secondary,
+          "&:hover": { backgroundColor: theme.palette.neutral[200] },
+        }}
+      >
+        {isWishlistLoading ? (
+          <CircularProgress
+            size={14}
+            sx={{ color: theme.palette.error.danger }}
+          />
+        ) : (
+          <i
+            className={isWishlisted ? "fi fi-sr-heart" : "fi fi-rr-heart"}
+            style={{
+              fontSize: "14px",
+              lineHeight: 1,
+              display: "flex",
+              color: theme.palette.error.danger,
+            }}
+          />
+        )}
+      </IconButton>
+
+      {showInfoButton && (
+        <Box
+          sx={{
+            position: "absolute",
+            bottom: 10,
+            right: 10,
+            zIndex: 2,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            height: 28,
+            maxWidth: "calc(100% - 20px)",
+            borderRadius: "999px",
+            backgroundColor: theme.palette.text.info,
+            color: theme.palette.whiteContainer.main,
+            cursor: "pointer",
+            overflow: "hidden",
+            transition: "max-width 0.3s ease, padding 0.3s ease",
+            "& .info-label": {
+              maxWidth: 0,
+              opacity: 0,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              fontSize: "12px",
+              fontWeight: 500,
+              lineHeight: 1.2,
+              transition:
+                "max-width 0.3s ease, opacity 0.25s ease, padding 0.3s ease",
+            },
+            "&:hover": {
+              paddingInlineStart: "6px",
+            },
+            "&:hover .info-label": {
+              maxWidth: 220,
+              opacity: 1,
+            },
+          }}
+        >
+          <Typography
+            component="span"
+            className="info-label"
+            sx={{ textOverflow: "ellipsis", overflow: "hidden" }}
+          >
+            {tooltipContent}
+          </Typography>
+          <Box
+            component="span"
+            sx={{
+              width: 28,
+              height: 28,
+              borderRadius: "50%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <i
+              className="fi fi-sr-info"
+              style={{
+                fontSize: "16px",
+                lineHeight: 1,
+                display: "flex",
+                color: theme.palette.whiteContainer.main,
+              }}
+            />
+          </Box>
+        </Box>
+      )}
+
+      {isUnavailable && (
+        <Box
+          sx={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            width: "100%",
+            backgroundColor: (theme) => alpha(theme.palette.primary.overLay, 0.5),
+            padding: "6px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 2,
+          }}
+        >
+          <Typography
+            align="center"
+            sx={{ color: theme.palette.whiteContainer.main, fontSize: "13px" }}
+          >
+            {t("Not available for booking")}
+          </Typography>
+        </Box>
+      )}
+    </>
+  );
+};
+
 const CarCard = ({
   data,
   setOpenModal,
@@ -117,13 +443,13 @@ const CarCard = ({
   direction = "column",
   showSameVehicleText = true,
   from,
+  // Grid cells (search results) size the card; sliders keep the 270px cap.
+  fullWidth = false,
 }) => {
   const theme = useTheme();
   const dispatch = useDispatch();
   const router = useRouter();
   const { ref: textRef, isEllipsed } = useTextEllipsis(data?.name);
-  const { data: providerDetails } = useGetProviderDetails(data?.provider?.id);
-  const scheduleOrderEnabled = providerDetails?.schedule_order !== false;
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [cartItemData, setCartItemData] = useState({});
   const [carDetails, setCarDetails] = useState({});
@@ -142,13 +468,25 @@ const CarCard = ({
     carCardReducer,
     carCardInitialState
   );
+  // Only the booking modal reads the schedule setting, so the provider is fetched
+  // when it opens, not for every card on a list.
+  const { data: providerDetails } = useGetProviderDetails(
+    data?.provider?.id,
+    undefined,
+    state.open
+  );
+  const scheduleOrderEnabled = providerAllowsSchedule(providerDetails);
   const { cartList } = useSelector((state) => state.cart);
+  const { configData } = useSelector((state) => state.configData);
   const rentalSearch = useSelector(
     (state) => state?.rentalSearch?.rentalSearch
   );
   const fromSearch = router?.query?.from;
-  const { mutate: addFavoriteMutation } = useAddWishlist();
-  const { mutate: removeFavoriteMutation } = useRemoveRentalWishList();
+  const { mutate: addFavoriteMutation, isLoading: addFavoriteIsLoading } =
+    useAddWishlist();
+  const { mutate: removeFavoriteMutation, isLoading: removeFavoriteIsLoading } =
+    useRemoveRentalWishList();
+  const isWishlistLoading = addFavoriteIsLoading || removeFavoriteIsLoading;
   const { mutate: userDataUpdateMutate, isLoading: userDataIsLoading } =
     usePostLocationUpdate();
   const { wishLists } = useSelector((state) => state?.wishList);
@@ -179,7 +517,7 @@ const CarCard = ({
             }
           },
           onError: (error) => {
-            toast.error(error.response.data.message);
+            toast.error(error?.response?.data?.message);
           },
         }
       );
@@ -200,7 +538,7 @@ const CarCard = ({
       {
         onSuccess: onSuccessHandlerForDelete,
         onError: (error) => {
-          toast.error(error.response.data.message);
+          toast.error(error?.response?.data?.message);
         },
       }
     );
@@ -503,6 +841,10 @@ const CarCard = ({
     });
 
   const toggleWishlist = (e) => {
+    // Not `disabled`: MUI gives that pointer-events: none, which would let the
+    // click fall through to the card and open the vehicle page.
+    e.stopPropagation();
+    if (isWishlistLoading) return;
     if (isWishlisted) {
       removeFromWishlistHandler(e);
     } else {
@@ -510,26 +852,70 @@ const CarCard = ({
     }
   };
 
-  const discountText =
-    data?.discount_price > 0
-      ? data?.discount_type === "percent"
-        ? `${data?.discount_price}% Off`
-        : `${getAmountWithSign(data?.discount_price)} Off`
-      : "";
+  // New API (§3, 15 Oct): per-flow `pricing` and `start_from`. On search
+  // results the card shows the searched option's rate for the searched trip
+  // type (the same rate the server sorts and filters on); elsewhere the
+  // lowest bookable rate. A fixed-amount discount comes off the whole trip,
+  // so the rate stays full and only percent discounts show a struck price.
+  const flowPricing = hasFlowPricing(data);
+  const isUnavailable =
+    flowPricing &&
+    bookableDriverTypes(data, configData?.rental_trip_types).length === 0;
+  const onSearchResults = router.pathname === "/rental/vehicle-search";
+  const searched = onSearchResults ? selectionFromSearch(rentalSearch) : null;
+  const cardDriveType =
+    (searched?.driverType && data?.pricing?.[searched.driverType]
+      ? searched.driverType
+      : null) ??
+    data?.start_from_driven_by ??
+    "driver";
+  const searchedOption =
+    flowPricing && searched
+      ? buildTripOptions(data, cardDriveType).find(
+          (option) => option.value === searched.tripType
+        )
+      : null;
+  const flowDiscount = data?.pricing?.[cardDriveType];
 
-  const basePrice = mainPrice(data, rentalSearch?.tripType);
-  const hasDiscount =
-    data?.discount_price > 0 || data?.provider?.discount?.discount > 0;
-  const discountedPrice = getDiscountedAmount(
-    basePrice,
-    data?.discount_price,
-    data?.discount_type,
-    data?.provider?.discount,
-    1,
-    data?.provider?.discount?.max_discount
-  );
-  const displayPrice = hasDiscount ? discountedPrice : basePrice;
-  const originalPrice = hasDiscount ? basePrice : 0;
+  let displayPrice;
+  let originalPrice;
+  let discountText;
+  if (flowPricing) {
+    displayPrice = searchedOption
+      ? searchedOption.unitPrice
+      : Number(data?.start_from) || 0;
+    originalPrice = searchedOption
+      ? searchedOption.originalUnitPrice || 0
+      : Number(data?.start_from_original) || 0;
+    const discountValue = Number(flowDiscount?.discount) || 0;
+    discountText =
+      discountValue > 0
+        ? flowDiscount?.discount_type === "percent"
+          ? `-${discountValue}%`
+          : `-${getAmountWithSign(discountValue)}`
+        : "";
+  } else {
+    // Older backends: driver-driven legacy fields.
+    discountText =
+      data?.discount_price > 0
+        ? data?.discount_type === "percent"
+          ? `-${data?.discount_price}%`
+          : `-${getAmountWithSign(data?.discount_price)}`
+        : "";
+    const basePrice = mainPrice(data, rentalSearch?.tripType);
+    const hasDiscount =
+      data?.discount_price > 0 || data?.provider?.discount?.discount > 0;
+    const discountedPrice = getDiscountedAmount(
+      basePrice,
+      data?.discount_price,
+      data?.discount_type,
+      data?.provider?.discount,
+      1,
+      data?.provider?.discount?.max_discount
+    );
+    displayPrice = hasDiscount ? discountedPrice : basePrice;
+    originalPrice = hasDiscount ? basePrice : 0;
+  }
   const isStore = data?.is_store ?? false;
 
   const shortenTransmission = (val) => {
@@ -574,6 +960,16 @@ const CarCard = ({
   const resolvedThumbnail =
     thumbnailCandidates.find((value) => isUsableImageUrl(value)) || "";
 
+  // `images_full_url` can hold null entries and repeat the thumbnail.
+  const sliderImages = Array.from(
+    new Set(
+      [
+        resolvedThumbnail,
+        ...(Array.isArray(data?.images_full_url) ? data.images_full_url : []),
+      ].filter((value) => isUsableImageUrl(value))
+    )
+  );
+
   const enrichedItem = {
     ...data,
     thumbnail_full_url: resolvedThumbnail,
@@ -594,6 +990,36 @@ const CarCard = ({
         ? data.fuel_type.replace("_", " ")
         : undefined,
   };
+
+  const featureTags = [
+    data?.seating_capacity && {
+      key: "seats",
+      iconClass: "fi fi-rr-users",
+      iconSize: 12,
+      label: `${data.seating_capacity} ${t("Seats")}`,
+    },
+    data?.air_condition > 0 && {
+      key: "ac",
+      iconClass: "fi fi-rr-wind",
+      iconSize: 11,
+      label: t("AC"),
+    },
+    enrichedItem?.transmission && {
+      key: "transmission",
+      iconClass: "fi fi-rr-command",
+      iconSize: 10,
+      label: enrichedItem.transmission,
+      capitalize: true,
+    },
+    data?.bag_capacity > 0 && {
+      key: "bags",
+      iconClass: "fi fi-rr-shopping-bag",
+      iconSize: 11,
+      label: `${data.bag_capacity} ${t(
+        Number(data.bag_capacity) === 1 ? "Bag" : "Bags"
+      )}`,
+    },
+  ].filter(Boolean);
 
   // List-view (currentView === 1) renders the horizontal/wide layout.
   // Grid (currentView === 0) falls through to the inline Box markup below.
@@ -629,18 +1055,11 @@ const CarCard = ({
         onClick={handleClick}
         sx={{
           width: "100%",
-          // Mobile: fill the column (max-width 100%); desktop: cap at 270px.
-          maxWidth: { xs: "100%", md: "270px" },
           flexShrink: 0,
           display: "flex",
           flexDirection: "column",
           borderRadius: "12px",
           cursor: "pointer",
-          gap: "8px",
-          "&:hover .card-img img": { transform: "scale(1.05)" },
-          "& > .MuiStack-root": {
-            px: "0 !important",
-          },
         }}
       >
         <Box
@@ -648,175 +1067,197 @@ const CarCard = ({
           sx={{
             position: "relative",
             backgroundColor: theme.palette.background.secondary,
-            border: `1px solid ${theme.palette.neutral[200]}`,
+            border: `1px solid ${theme.palette.customColor.tagBg}`,
             borderRadius: "12px",
             overflow: "hidden",
             width: "100%",
-            height: "136px",
-            maxHeight: "136px",
+            aspectRatio: "376 / 189.39",
             display: "block",
-            "& img": {
-              position: "absolute !important",
-              inset: "0 !important",
-              top: "0 !important",
-              left: "0 !important",
-              width: "100% !important",
-              height: "100% !important",
-              maxWidth: "100% !important",
-              maxHeight: "136px !important",
-              objectFit: "cover !important",
-              transition: "transform 0.3s ease",
-            },
           }}
         >
-          <NextImage
-            src={enrichedItem?.thumbnail_full_url}
+          {/* Slides only on hover or a dot click, not on its own. */}
+          <AutoImageSlider
+            images={sliderImages}
             alt={enrichedItem?.name}
-            width="340"
-            height="340"
-            objectFit="cover"
+            autoplay="hover"
           />
-          <RentalImageOverlay
+          <CarCardImageOverlay
             discountText={discountText}
             item={enrichedItem}
             isWishlisted={isWishlisted}
+            isWishlistLoading={isWishlistLoading}
             onWishlist={toggleWishlist}
+            isUnavailable={isUnavailable}
           />
         </Box>
 
-        <Stack
+        <Box
           sx={{
+            display: "flex",
             flexDirection: "column",
-            gap: "8px",
+            gap: { xs: "2px", md: "4px" },
             pt: "8px",
-            flex: 1,
+            px: "4px",
             minWidth: 0,
           }}
         >
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="space-between"
-            gap="8px"
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "4px",
+              minWidth: 0,
+            }}
           >
             <Stack
               direction="row"
               alignItems="center"
               gap="6px"
-              sx={{ flex: 1, minWidth: 0 }}
+              sx={{ pb: "2px" }}
             >
-              <Box
-                sx={{
-                  width: 16,
-                  height: 16,
-                  borderRadius: "50%",
-                  overflow: "hidden",
-                  flexShrink: 0,
-                  border: `1px solid ${theme.palette.neutral[200]}`,
-                  backgroundColor: theme.palette.background.secondary,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {enrichedItem?.store?.logo_full_url ? (
-                  <NextImage
-                    src={enrichedItem.store.logo_full_url}
-                    alt={enrichedItem?.store_name}
-                    width="16"
-                    height="16"
-                    objectFit="cover"
-                  />
-                ) : (
-                  <i
-                    className="fi fi-br-shop"
-                    style={{
-                      fontSize: "9px",
-                      lineHeight: 1,
-                      display: "flex",
-                      color: theme.palette.neutral[500],
-                    }}
-                  />
-                )}
-              </Box>
-              <Typography
-                sx={{
-                  fontSize: "13px",
-                  color: theme.palette.neutral[500],
-                  lineHeight: 1.3,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  fontFamily: "'DM Sans', sans-serif",
-                }}
-              >
-                {enrichedItem?.store_name}
-              </Typography>
-            </Stack>
-            {data?.avg_rating > 0 && (
               <Stack
                 direction="row"
                 alignItems="center"
-                gap="3px"
-                sx={{ flexShrink: 0 }}
+                gap="4px"
+                sx={{ flex: 1, minWidth: 0 }}
               >
-                <StarIcon sx={{ fontSize: "14px", color: "#F5B027" }} />
-                <Typography
+                <Box
                   sx={{
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    color: theme.palette.text.primary,
-                    lineHeight: 1.3,
-                    fontFamily: "'DM Sans', sans-serif",
+                    width: 15,
+                    height: 15,
+                    borderRadius: "50%",
+                    overflow: "hidden",
+                    flexShrink: 0,
+                    border: `1px solid ${theme.palette.customColor.tagBg}`,
+                    backgroundColor: theme.palette.background.paper,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
-                  {Number(data?.avg_rating).toFixed(1)}
+                  {enrichedItem?.store?.logo_full_url ? (
+                    <NextImage
+                      src={enrichedItem.store.logo_full_url}
+                      alt={enrichedItem?.store_name}
+                      width="15"
+                      height="15"
+                      objectFit="cover"
+                    />
+                  ) : (
+                    <i
+                      className="fi fi-br-shop"
+                      style={{
+                        fontSize: "9px",
+                        lineHeight: 1,
+                        display: "flex",
+                        color: theme.palette.neutral[500],
+                      }}
+                    />
+                  )}
+                </Box>
+                <Typography
+                  sx={{
+                    fontSize: { xs: "12px", md: "14px" },
+                    fontWeight: { xs: 600, md: 400 },
+                    color: theme.palette.customColor.textDefaultSecondary,
+                    lineHeight: 1.3,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {enrichedItem?.store_name}
                 </Typography>
               </Stack>
-            )}
-          </Stack>
+              {data?.avg_rating > 0 && (
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  gap="2px"
+                  sx={{ flexShrink: 0 }}
+                >
+                  <i
+                    className="fi fi-sr-star"
+                    style={{
+                      fontSize: "12px",
+                      lineHeight: 1,
+                      display: "flex",
+                      color: theme.palette.customColor.newBadge,
+                    }}
+                  />
+                  <Typography
+                    sx={{
+                      fontSize: { xs: "12px", md: "14px" },
+                      fontWeight: 600,
+                      color: theme.palette.customColor.textDefaultSecondary,
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {Number(data?.avg_rating).toFixed(1)}
+                  </Typography>
+                </Stack>
+              )}
+            </Stack>
 
-          <Typography
-            ref={textRef}
-            sx={{
-              fontSize: "16px",
-              fontWeight: 600,
-              color: theme.palette.text.primary,
-              lineHeight: 1.2,
-              fontFamily: "'DM Sans', sans-serif",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              textTransform: "capitalize",
-            }}
-          >
-            {data?.name}
-          </Typography>
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                gap: { xs: "4px", md: "6px" },
+                pb: "4px",
+                minWidth: 0,
+              }}
+            >
+              <Typography
+                ref={textRef}
+                sx={{
+                  fontSize: { xs: "14px", md: "16px" },
+                  fontWeight: 700,
+                  color: theme.palette.customColor.textNeutral,
+                  lineHeight: 1.1,
+                  letterSpacing: "-0.03em",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  textTransform: "capitalize",
+                }}
+              >
+                {data?.name}
+              </Typography>
 
-          <Stack sx={{ flexDirection: "column", gap: "2px" }}>
+              <CarFeatureTags
+                tags={featureTags}
+                alwaysHidden={data?.fuel_type ? 1 : 0}
+              />
+            </Box>
+          </Box>
+
+          <Box sx={{ display: "flex", flexDirection: "column" }}>
             <Typography
               sx={{
-                fontSize: "13px",
-                color: theme.palette.neutral[500],
+                fontSize: { xs: "12px", md: "14px" },
+                fontWeight: 400,
+                color: theme.palette.customColor.textDefaultSecondary,
                 lineHeight: 1.2,
-                fontFamily: "'DM Sans', sans-serif",
+                letterSpacing: "-0.03em",
               }}
             >
               {t("Start From")}
             </Typography>
             <Stack
               direction="row"
-              alignItems="baseline"
-              gap="6px"
-              flexWrap="nowrap"
+              alignItems="center"
+              gap="4px"
+              flexWrap="wrap"
+              sx={{ py: "2px" }}
             >
               <Typography
                 sx={{
                   fontSize: "18px",
                   fontWeight: 700,
-                  color: theme.palette.text.primary,
+                  color: theme.palette.neutral[1050],
                   lineHeight: 1.1,
-                  fontFamily: "'DM Sans', sans-serif",
+                  letterSpacing: "-0.03em",
                 }}
               >
                 {getAmountWithSign(displayPrice)}
@@ -824,171 +1265,20 @@ const CarCard = ({
               {originalPrice > displayPrice && (
                 <Typography
                   sx={{
-                    fontSize: "13px",
-                    color: theme.palette.neutral[500],
+                    fontSize: "14px",
+                    fontWeight: 400,
+                    color: theme.palette.customColor.textDefaultSecondary,
+                    lineHeight: 1.2,
+                    letterSpacing: "-0.03em",
                     textDecoration: "line-through",
-                    fontFamily: "'DM Sans', sans-serif",
                   }}
                 >
                   {getAmountWithSign(originalPrice)}
                 </Typography>
               )}
             </Stack>
-          </Stack>
-
-          <Stack
-            direction="row"
-            gap="6px"
-            alignItems="center"
-            sx={{
-              flexWrap: "nowrap",
-              overflowX: "auto",
-              overflowY: "hidden",
-              minWidth: 0,
-              scrollbarWidth: "none",
-              "&::-webkit-scrollbar": { display: "none" },
-              pt: "2px",
-            }}
-          >
-            {data?.seating_capacity && (
-              <Stack
-                direction="row"
-                alignItems="center"
-                gap="4px"
-                sx={{
-                  backgroundColor: alpha(theme.palette.text.primary, 0.06),
-                  borderRadius: "999px",
-                  px: "8px",
-                  py: "4px",
-                  flexShrink: 0,
-                }}
-              >
-                <i
-                  className="fi fi-rs-user"
-                  style={{
-                    fontSize: "12px",
-                    lineHeight: 1,
-                    display: "flex",
-                    color: theme.palette.text.primary,
-                  }}
-                />
-                <Typography
-                  sx={{
-                    fontSize: "12px",
-                    fontWeight: 500,
-                    color: theme.palette.text.primary,
-                    lineHeight: 1.2,
-                    fontFamily: "'DM Sans', sans-serif",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {data.seating_capacity} {t("Seats")}
-                </Typography>
-              </Stack>
-            )}
-            {data?.air_condition > 0 && (
-              <Stack
-                direction="row"
-                alignItems="center"
-                gap="4px"
-                sx={{
-                  backgroundColor: alpha(theme.palette.text.primary, 0.06),
-                  borderRadius: "999px",
-                  px: "8px",
-                  py: "4px",
-                  flexShrink: 0,
-                }}
-              >
-                <i
-                  className="fi fi-rs-wind"
-                  style={{
-                    fontSize: "12px",
-                    lineHeight: 1,
-                    display: "flex",
-                    color: theme.palette.text.primary,
-                  }}
-                />
-                <Typography
-                  sx={{
-                    fontSize: "12px",
-                    fontWeight: 500,
-                    color: theme.palette.text.primary,
-                    lineHeight: 1.2,
-                    fontFamily: "'DM Sans', sans-serif",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {t("AC")}
-                </Typography>
-              </Stack>
-            )}
-            {enrichedItem?.transmission && (
-              <Stack
-                direction="row"
-                alignItems="center"
-                gap="4px"
-                sx={{
-                  backgroundColor: alpha(theme.palette.text.primary, 0.06),
-                  borderRadius: "999px",
-                  px: "8px",
-                  py: "4px",
-                  flexShrink: 0,
-                }}
-              >
-                <i
-                  className="fi fi-rs-command"
-                  style={{
-                    fontSize: "12px",
-                    lineHeight: 1,
-                    display: "flex",
-                    color: theme.palette.text.primary,
-                  }}
-                />
-                <Typography
-                  sx={{
-                    fontSize: "12px",
-                    fontWeight: 500,
-                    color: theme.palette.text.primary,
-                    lineHeight: 1.2,
-                    fontFamily: "'DM Sans', sans-serif",
-                    whiteSpace: "nowrap",
-                    textTransform: "capitalize",
-                  }}
-                >
-                  {enrichedItem.transmission}
-                </Typography>
-              </Stack>
-            )}
-            {data?.fuel_type && (
-              <Stack
-                direction="row"
-                alignItems="center"
-                gap="4px"
-                sx={{
-                  backgroundColor: alpha(theme.palette.text.primary, 0.06),
-                  borderRadius: "999px",
-                  px: "8px",
-                  py: "4px",
-                  flexShrink: 0,
-                }}
-              >
-                <Typography
-                  sx={{
-                    fontSize: "12px",
-                    fontWeight: 500,
-                    color: theme.palette.text.primary,
-                    lineHeight: 1.2,
-                    fontFamily: "'DM Sans', sans-serif",
-                    whiteSpace: "nowrap",
-                    textTransform: "capitalize",
-                  }}
-                >
-                  +1
-                </Typography>
-              </Stack>
-            )}
-          </Stack>
-        </Stack>
+          </Box>
+        </Box>
       </Box>
 
       {state.open && (

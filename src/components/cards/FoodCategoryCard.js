@@ -3,6 +3,7 @@ import { Box, Stack, styled } from "@mui/system";
 import useTextEllipsis from "api-manage/hooks/custom-hooks/useTextEllipsis";
 import NextImage from "components/NextImage";
 import { getModuleId } from "helper-functions/getModuleId";
+import { getCategoryUrlParam } from "helper-functions/getCategoryUrlParam";
 import { useRouter } from "next/router";
 
 const FeatureImageBox = styled(Stack)(({ theme }) => ({
@@ -33,8 +34,10 @@ const FoodCategoryCard = (props) => {
     : queryModule || getModuleId();
 
   const handleClick = () => {
+    const param = getCategoryUrlParam(slug, id);
+    if (!param) return;
     router.push({
-      pathname: `/home/category/${slug || id}`,
+      pathname: `/home/category/${param}`,
       query: {
         id,
         ...(moduleValue ? { module: String(moduleValue) } : {}),
@@ -43,7 +46,7 @@ const FoodCategoryCard = (props) => {
   };
 
   return (
-    <Grid item sx={{ overflow: "hidden" }} onClick={handleClick}>
+    <Grid item onClick={handleClick}>
       <FeatureImageBox justifyContent="center" alignItems="center" spacing={1}>
         <Box
           sx={{

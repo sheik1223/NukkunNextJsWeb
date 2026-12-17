@@ -74,13 +74,16 @@ const RentWithIncrementDecrement = (props) => {
     buttonHeight,
     width,
     availableQuantity,
-    item
+    item,
+    buttonSx,
+    disabled = false,
   } = props;
 
 
   const theme = useTheme();
   const handleCart = (e) => {
     e.stopPropagation();
+    if (disabled) return;
     addToCartHandler?.(e);
 
     // handleCardHoverFromCartIconClick?.(e);
@@ -190,6 +193,7 @@ const RentWithIncrementDecrement = (props) => {
             <PrimaryToolTip text="Add to cart">
               <Stack onClick={(e) => handleCart(e)}>
                 <Button
+                  disabled={disabled}
                   sx={{
                     borderRadius: borderRadius,
                     paddingLeft: paddingLeft,
@@ -198,6 +202,7 @@ const RentWithIncrementDecrement = (props) => {
                     paddingTop: paddingTop,
                     fontSize: fontSize,
                     height: height,
+                    ...buttonSx,
                   }}
                   
                   variant="contained"

@@ -462,52 +462,54 @@ const RestaurantReviewModal = ({
                       </Box>
                     )}
 
-                    <Stack
-                      spacing={0.5}
-                      alignItems="center"
-                      onClick={() =>
-                        getCurrentModuleType() === "service"
-                          ? handleServiceRedirect(review?.item, router)
-                          : handleClick(review?.item)
-                      }
-                      sx={{
-                        cursor: "pointer",
-                        width: 84,
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Box
+                    {review?.item_id != null && (
+                      <Stack
+                        spacing={0.5}
+                        alignItems="center"
+                        onClick={() =>
+                          getCurrentModuleType() === "service"
+                            ? handleServiceRedirect(review?.item, router)
+                            : handleClick(review?.item)
+                        }
                         sx={{
+                          cursor: "pointer",
                           width: 84,
-                          height: 84,
-                          borderRadius: "8px",
-                          overflow: "hidden",
-                          border: `0.8px solid ${theme.palette.neutral[300]}`,
-                          p: "4px",
+                          flexShrink: 0,
                         }}
                       >
-                        <CustomImageContainer
-                          src={review.item_image_full_url}
-                          objectFit="cover"
-                          height="74px"
-                          borderRadius="6px"
-                        />
-                      </Box>
-                      <Typography
-                        textAlign="center"
-                        color={theme.palette.neutral[600]}
-                        fontSize="10px"
-                        fontWeight={400}
-                        sx={{
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          width: "100%",
-                        }}
-                      >
-                        {review.item_name}
-                      </Typography>
-                    </Stack>
+                        <Box
+                          sx={{
+                            width: 84,
+                            height: 84,
+                            borderRadius: "8px",
+                            overflow: "hidden",
+                            border: `0.8px solid ${theme.palette.neutral[300]}`,
+                            p: "4px",
+                          }}
+                        >
+                          <CustomImageContainer
+                            src={review.item_image_full_url}
+                            objectFit="cover"
+                            height="74px"
+                            borderRadius="6px"
+                          />
+                        </Box>
+                        <Typography
+                          textAlign="center"
+                          color={theme.palette.neutral[600]}
+                          fontSize="10px"
+                          fontWeight={400}
+                          sx={{
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            width: "100%",
+                          }}
+                        >
+                          {review.item_name}
+                        </Typography>
+                      </Stack>
+                    )}
                   </Stack>
 
                   {review.reply ? (
@@ -579,38 +581,40 @@ const RestaurantReviewModal = ({
                       </ReadMore>
                     </Stack>
                   </Grid>
-                  <Grid item xs={4} sm={4} md={2.5}>
-                    <Stack
-                      justifyContent="center"
-                      spacing={0.5}
-                      sx={{ cursor: "pointer" }}
-                      onClick={() => handleClick(review?.item)}
-                    >
+                  {review?.item_id != null && (
+                    <Grid item xs={4} sm={4} md={2.5}>
                       <Stack
-                        padding="7px"
-                        borderRadius="8px"
-                        sx={{
-                          border: ".8px solid",
-                          borderColor: (theme) => theme.palette.neutral[300],
-                        }}
+                        justifyContent="center"
+                        spacing={0.5}
+                        sx={{ cursor: "pointer" }}
+                        onClick={() => handleClick(review?.item)}
                       >
-                        <CustomImageContainer
-                          src={review.item_image_full_url}
-                          objectFit="cover"
-                          height="74px"
+                        <Stack
+                          padding="7px"
                           borderRadius="8px"
-                        />
+                          sx={{
+                            border: ".8px solid",
+                            borderColor: (theme) => theme.palette.neutral[300],
+                          }}
+                        >
+                          <CustomImageContainer
+                            src={review.item_image_full_url}
+                            objectFit="cover"
+                            height="74px"
+                            borderRadius="8px"
+                          />
+                        </Stack>
+                        <Typography
+                          textAlign="center"
+                          color={theme.palette.neutral[600]}
+                          fontSize="10px"
+                          fontWeight="400"
+                        >
+                          {review.item_name}
+                        </Typography>
                       </Stack>
-                      <Typography
-                        textAlign="center"
-                        color={theme.palette.neutral[600]}
-                        fontSize="10px"
-                        fontWeight="400"
-                      >
-                        {review.item_name}
-                      </Typography>
-                    </Stack>
-                  </Grid>
+                    </Grid>
+                  )}
                   {review.reply ? (
                     <Grid item xs={12}>
                       <Box

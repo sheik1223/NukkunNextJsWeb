@@ -333,6 +333,12 @@ const OtherModulePayment = (props) => {
     setIsCheckedOffline(false);
   }, [router.pathname]);
 
+  useEffect(() => {
+    if (!isPartialPaymentActive) {
+      setIsCheckedOffline(offlineMethod !== "");
+    }
+  }, [offlineMethod, isPartialPaymentActive]);
+
   // Fix double-click: reset openOfflineOptions when user switches away from offline
   useEffect(() => {
     if (!isCheckedOffline) {

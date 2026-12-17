@@ -19,7 +19,9 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import ScheduleOutlinedIcon from "@mui/icons-material/ScheduleOutlined";
 import CustomSlider from "components/common/CustomSlider";
+import ScheduleDrawer from "components/common/ScheduleDrawer";
 
 // react-slick breakpoint:X meant "apply for width <= X" (descending); these
 // Swiper breakpoints mean "apply for width >= X" (ascending) - shifted by +1.
@@ -45,6 +47,9 @@ import { ModuleTypes } from "helper-functions/moduleTypes";
 import { addWishListStore, removeWishListStore } from "redux/slices/wishList";
 import ShareOutlinedIcon from "@mui/icons-material/ShareOutlined";
 import VerifiedStoreBadge from "components/cards/VerifiedStoreBadge";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import MoreFromVendorDrawer from "./MoreFromVendorDrawer";
+import useGetVendorStores from "api-manage/hooks/react-query/store/useGetVendorStores";
 import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
 import { not_logged_in_message } from "utils/toasterMessages";
 import ClosedNowScheduleWise from "../closed-now/ClosedNowScheduleWise";
@@ -235,7 +240,16 @@ const Top2 = (props) => {
   const [state, dispatchLocal] = useReducer(reducer, initialState);
   const theme = useTheme();
   const [openShareModel, setOpenShareModel] = useState(false);
+  const [openScheduleDrawer, setOpenScheduleDrawer] = useState(false);
   const [openBogoDrawer, setOpenBogoDrawer] = useState(false);
+  const [vendorDrawerOpen, setVendorDrawerOpen] = useState(false);
+  const { view: vendorStoresView, isLoading: vendorStoresLoading } =
+    useGetVendorStores({
+      vendorId: storeDetails?.vendor_id,
+      currentStoreId: storeDetails?.id,
+      enabled: !!storeDetails?.vendor_id,
+    });
+  const hasOtherVendorStores = vendorStoresView.stores.length > 1;
   const [announcementExpanded, setAnnouncementExpanded] = useState(false);
   const [openAnnouncementModal, setOpenAnnouncementModal] = useState(false);
   const dispatchRedux = useDispatch();
@@ -362,7 +376,7 @@ const Top2 = (props) => {
 
   const isInWishList = () => {
     return !!wishLists?.store?.find(
-      (wishStore) => wishStore.id === storeDetails?.id,
+      (wishStore) => wishStore?.id === storeDetails?.id,
     );
   };
 
@@ -392,8 +406,14 @@ const Top2 = (props) => {
     toast(() => <span>{t("Your store URL has been copied")}</span>);
   };
 
+  const urlModuleParam =
+    typeof router.query.module === "string" ? router.query.module : undefined;
   const moduleType =
-    getCurrentModuleType() || storeShare?.moduleType || ModuleTypes.FOOD;
+    urlModuleParam ||
+    getCurrentModuleType() ||
+    storeShare?.moduleType ||
+    ModuleTypes.FOOD;
+  const storeModuleType = storeDetails?.module_type;
   const moduleLabelMap = {
     [ModuleTypes.FOOD]: t("Restaurant"),
     [ModuleTypes.GROCERY]: t("Grocery"),
@@ -402,20 +422,11 @@ const Top2 = (props) => {
   };
   const moduleLabel = moduleLabelMap[moduleType] || t("Store");
 
-  const moduleHref = `/${
-    moduleType === ModuleTypes.FOOD ? "restaurants" : "stores"
-  }/${moduleType || "all"}?module_id=${
-    storeShare?.moduleId || ""
-  }&module_type=${storeShare?.moduleType || moduleType}`;
-
   // Canonical deep-link format shared by the app and the website:
   // https://nukkun.in/store/<slug>?id=<id>&page=store&module=<module-slug>
   const currentModule = getModule();
   const shareModuleParam =
-    currentModule?.slug ||
-    currentModule?.id ||
-    storeShare?.moduleId ||
-    "";
+    currentModule?.slug || currentModule?.id || storeShare?.moduleId || "";
   const shareStoreSlugRaw = storeDetails?.slug || storeDetails?.id || "";
   let shareStoreSlug = String(shareStoreSlugRaw);
   if (
@@ -429,6 +440,11 @@ const Top2 = (props) => {
     storeDetails?.id && typeof window !== "undefined"
       ? `${window.location.origin}/store/${shareStoreSlug}?id=${storeDetails.id}&page=store&module=${shareModuleParam}`
       : "";
+  const moduleHref = `/${
+    moduleType === ModuleTypes.FOOD ? "restaurants" : "stores"
+  }/${moduleType || "all"}?module_id=${
+    storeShare?.moduleId || ""
+  }&module_type=${storeShare?.moduleType || moduleType}`;
 
   const ratingValue =
     Number(storeDetails?.avg_rating) === 0
@@ -729,12 +745,12 @@ const Top2 = (props) => {
                       key: "home",
                       label: t("Home"),
                       icon: <HomeOutlinedIcon style={{ fontSize: "14px" }} />,
-                      onRedirect: "/home",
+                      onRedirect: `/home?module=${moduleType}`,
                     },
                     {
                       key: "module",
                       label: moduleLabel,
-                      onRedirect: "/all-stores",
+                      onRedirect: `/all-stores?module=${moduleType}`,
                     },
                     {
                       key: "store",
@@ -818,6 +834,39 @@ const Top2 = (props) => {
                       >
                         {storeDetails?.address}
                       </Typography>
+                    </Stack>
+                  )}
+
+                  {hasOtherVendorStores && (
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      spacing={0.25}
+                      onClick={() => setVendorDrawerOpen(true)}
+                      sx={{
+                        cursor: "pointer",
+                        alignSelf: "flex-start",
+                        color: "info.blue",
+                        "&:hover": { textDecoration: "underline" },
+                      }}
+                    >
+                      <Typography
+                        sx={{
+                          fontSize: "14px",
+                          fontWeight: 700,
+                          color: "inherit",
+                          lineHeight: 1.2,
+                        }}
+                      >
+                        {t("More from same Vendor")}
+                      </Typography>
+                      <ChevronRightIcon
+                        sx={{
+                          fontSize: "18px",
+                          transform: (theme) =>
+                            theme.direction === "rtl" ? "scaleX(-1)" : "none",
+                        }}
+                      />
                     </Stack>
                   )}
                 </Stack>
@@ -993,7 +1042,7 @@ const Top2 = (props) => {
                         <FavoriteBorderIcon
                           sx={{
                             fontSize: "16px",
-                            color: theme.palette.primary.main,
+                            color: theme.palette.common.black,
                           }}
                         />
                       </FloatingIconButton>
@@ -1006,7 +1055,7 @@ const Top2 = (props) => {
                         <FavoriteIcon
                           sx={{
                             fontSize: "16px",
-                            color: theme.palette.primary.main,
+                            color: theme.palette.error.red,
                           }}
                         />
                       </FloatingIconButton>
@@ -1017,17 +1066,31 @@ const Top2 = (props) => {
                       <DirectionsIcon
                         sx={{
                           fontSize: "16px",
-                          color: theme.palette.primary.main,
+                          color: theme.palette.common.black,
                         }}
                       />
                     </FloatingIconButton>
                   </Tooltip>
+                  {storeModuleType !== ModuleTypes.ECOMMERCE && (
+                    <Tooltip title={t("View Store Time")} arrow>
+                      <FloatingIconButton
+                        onClick={() => setOpenScheduleDrawer(true)}
+                      >
+                        <ScheduleOutlinedIcon
+                          sx={{
+                            fontSize: "16px",
+                            color: theme.palette.common.black,
+                          }}
+                        />
+                      </FloatingIconButton>
+                    </Tooltip>
+                  )}
                   <Tooltip title={t("Share")} arrow>
                     <FloatingIconButton onClick={() => setOpenShareModel(true)}>
                       <ShareOutlinedIcon
                         sx={{
                           fontSize: "16px",
-                          color: theme.palette.primary.main,
+                          color: theme.palette.common.black,
                         }}
                       />
                     </FloatingIconButton>
@@ -1341,12 +1404,11 @@ const Top2 = (props) => {
           </Box>
         )}
 
-        <Box sx={{ px: { xs: 2, md: 0 } }}>
-          <BogoBanner
-            storeId={storeDetails?.id}
-            onClick={() => setOpenBogoDrawer(true)}
-          />
-        </Box>
+        <BogoBanner
+          storeId={storeDetails?.id}
+          onClick={() => setOpenBogoDrawer(true)}
+          px={{ xs: 2, md: 2 }}
+        />
       </CustomStackFullWidth>
 
       <BogoStoreOffersDrawer
@@ -1377,6 +1439,12 @@ const Top2 = (props) => {
           url={storeShareUrl}
         />
       )}
+      <ScheduleDrawer
+        open={openScheduleDrawer}
+        onClose={() => setOpenScheduleDrawer(false)}
+        schedules={storeDetails?.schedules}
+        title={t("Store Time")}
+      />
 
       {/* Announcement Modal */}
       <CustomModal
@@ -1428,6 +1496,16 @@ const Top2 = (props) => {
           </Typography>
         </Box>
       </CustomModal>
+
+      {/* Mounted only once opened so the store page pays nothing for it. */}
+      {vendorDrawerOpen && (
+        <MoreFromVendorDrawer
+          open={vendorDrawerOpen}
+          onClose={() => setVendorDrawerOpen(false)}
+          view={vendorStoresView}
+          isLoading={vendorStoresLoading}
+        />
+      )}
     </PageBackground>
   );
 };

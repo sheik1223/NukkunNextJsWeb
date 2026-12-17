@@ -11,6 +11,8 @@ const BasicDateTimePicker = ({
   height,
   sx,
   disabled,
+  format,
+  openPickerIcon,
 }) => {
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -31,6 +33,8 @@ const BasicDateTimePicker = ({
         }}
         timeSteps={{ minutes: 1 }}
         onChange={handleDateChange}
+        format={format}
+        slots={openPickerIcon ? { openPickerIcon } : undefined}
         slotProps={{
           desktopPaper: {
             sx: {

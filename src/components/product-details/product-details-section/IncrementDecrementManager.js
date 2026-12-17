@@ -1,6 +1,6 @@
 import React from "react";
 import PropTypes from "prop-types";
-import { alpha, Stack, Typography, useTheme } from "@mui/material";
+import { Stack, Typography, useTheme } from "@mui/material";
 import { CustomStackFullWidth } from "../../../styled-components/CustomStyles.style";
 import { t } from "i18next";
 import {
@@ -8,6 +8,23 @@ import {
   getDiscountedAmount,
 } from "../../../helper-functions/CardHelpers";
 import { Box } from "@mui/system";
+
+// Total label / amount type styles, shared with the pharmacy card layout.
+export const totalLabelSx = {
+  fontSize: { xs: "13px", md: "16px" },
+  fontWeight: 500,
+  lineHeight: 1.1,
+  letterSpacing: "-0.03em",
+  textTransform: "capitalize",
+  color: "neutral.1050",
+};
+export const totalAmountSx = {
+  fontWeight: 700,
+  fontSize: { xs: "16px", md: "20px" },
+  lineHeight: 1.1,
+  letterSpacing: "-0.03em",
+  color: "neutral.1050",
+};
 
 const QuantityButton = ({ onClick, disabled, icon, ariaLabel, theme }) => (
   <Box
@@ -24,7 +41,7 @@ const QuantityButton = ({ onClick, disabled, icon, ariaLabel, theme }) => (
       borderRadius: "8px",
       cursor: disabled ? "not-allowed" : "pointer",
       color: disabled
-        ? alpha(theme.palette.text.secondary, 0.4)
+        ? theme.palette.customColor.textDefaultSecondary
         : theme.palette.neutral?.[1050] ?? theme.palette.text.primary,
       transition: "color 0.15s ease",
       flexShrink: 0,
@@ -69,33 +86,18 @@ const IncrementDecrementManager = (props) => {
         }}
       >
         <Stack direction="row" spacing={1} alignItems="baseline">
-          <Typography
-            sx={{
-              fontSize: { xs: "13px", md: "16px" },
-              fontWeight: 500,
-              color: theme.palette.text.secondary,
-            }}
-          >
-            {t("Total")}
-          </Typography>
-          <Typography
-            sx={{
-              fontWeight: 700,
-              fontSize: { xs: "16px", md: "20px" },
-              color: theme.palette.text.primary,
-            }}
-          >
-            {totalAmount}
-          </Typography>
+          <Typography sx={totalLabelSx}>{t("Total")}</Typography>
+          <Typography sx={totalAmountSx}>{totalAmount}</Typography>
         </Stack>
 
         <Stack
           direction="row"
           alignItems="center"
-          gap="4px"
+          gap="8px"
           sx={{
-            p: "4px",
-            backgroundColor: theme.palette.background.secondary,
+            height: 44,
+            px: "12px",
+            backgroundColor: theme.palette.background.default,
             borderRadius: "8px",
             flexShrink: 0,
           }}
@@ -109,13 +111,11 @@ const IncrementDecrementManager = (props) => {
           />
           <Box
             sx={{
-              width: 36,
+              width: 32,
               height: 36,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: theme.palette.background.paper,
-              borderRadius: "6px",
               flexShrink: 0,
             }}
           >
@@ -123,7 +123,7 @@ const IncrementDecrementManager = (props) => {
               sx={{
                 fontWeight: 700,
                 fontSize: "18px",
-                letterSpacing: "-0.54px",
+                letterSpacing: "-0.03em",
                 lineHeight: 1.1,
                 fontVariantNumeric: "tabular-nums",
                 color: "neutral.1050",

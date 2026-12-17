@@ -8,10 +8,11 @@ export const WishList = async () => {
   return getApiContent(data);
 };
 
-export const useGetWishList = (onSuccessHandler) => {
+export const useGetWishList = (onSuccessHandler, options = {}) => {
   return useQuery("get-rental-wishlist", () => WishList(), {
     enabled: false,
     retry: false,
     onSuccess: onSuccessHandler,
+    ...options,
   });
 };

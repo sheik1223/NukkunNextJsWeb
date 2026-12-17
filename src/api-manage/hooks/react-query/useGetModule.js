@@ -1,4 +1,4 @@
-import MainApi from "../../MainApi";
+import MainApi, { baseUrl } from "../../MainApi";
 import { useQuery } from "react-query";
 import { moduleList } from "../../ApiRoutes";
 import { getApiList } from "../../getApiContent";
@@ -17,11 +17,66 @@ const injectServiceModule = (data) => {
   return [...data];
 };
 
+// The module list barely changes, yet a dozen components ask for it (many call
+// `refetch()`, which ignores react-query's staleTime). So the answer is kept
+// for a while in localStorage, where it also survives page reloads. It is keyed
+// by what the response depends on - backend, zone and language - so a different
+// zone or language, or another client's backend on the same localhost, never
+// gets a list that isn't theirs.
+const MODULE_CACHE_STORAGE_KEY = "module-list-cache";
+const MODULE_CACHE_TTL_MS = 10 * 60 * 1000;
+
+const moduleCacheKey = () => {
+  if (typeof window === "undefined") return null;
+  let language = "";
+  try {
+    language = JSON.parse(localStorage.getItem("language-setting")) || "";
+  } catch {
+    language = "";
+  }
+  return [
+    baseUrl,
+    normalizeZoneIdForKey(localStorage.getItem("zoneid")),
+    language,
+  ].join("|");
+};
+
+const readModuleCache = (key) => {
+  if (!key) return null;
+  try {
+    const cached = JSON.parse(localStorage.getItem(MODULE_CACHE_STORAGE_KEY));
+    const fresh = Date.now() - cached?.savedAt < MODULE_CACHE_TTL_MS;
+    return cached?.key === key && fresh && Array.isArray(cached.data)
+      ? cached.data
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeModuleCache = (key, data) => {
+  if (!key || !Array.isArray(data) || data.length === 0) return;
+  try {
+    localStorage.setItem(
+      MODULE_CACHE_STORAGE_KEY,
+      JSON.stringify({ key, savedAt: Date.now(), data }),
+    );
+  } catch {
+    // Storage full or blocked: just go uncached.
+  }
+};
+
 const getModule = async () => {
+  const cacheKey = moduleCacheKey();
+  const cached = readModuleCache(cacheKey);
+  if (cached) return cached;
+
   const { data } = await MainApi.get(moduleList);
   // return filterOutRiderShareModules(data);
   // return data;
-  return injectServiceModule(getApiList(data));
+  const modules = injectServiceModule(getApiList(data));
+  writeModuleCache(cacheKey, modules);
+  return modules;
 };
 
 const normalizeZoneIdForKey = (zoneId) => {

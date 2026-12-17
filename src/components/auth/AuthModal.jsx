@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useQueryClient } from "react-query";
+import { useRouter } from "next/router";
 import CustomModal from "components/modal";
 import SignIn from "components/auth/sign-in";
 import SignUp from "components/auth/sign-up/SignUp";
@@ -26,6 +28,8 @@ import PhoneInputForm from "components/auth/sign-in/social-login/PhoneInputForm"
 import { toast } from "react-hot-toast";
 import { t } from "i18next";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
+import { regenerateSessionUuid } from "helper-functions/sessionUuid";
+import { resetCheckoutKey } from "helper-functions/checkoutKey";
 import { useGetWishList } from "api-manage/hooks/react-query/rental-wishlist/useGetWishlist";
 
 export const setUpRecaptcha = () => {
@@ -59,7 +63,9 @@ const AuthModal = ({
   setModalFor,
   initialView = "landing",
 }) => {
+  const router = useRouter();
   const { configData } = useSelector((state) => state.configData);
+  const { selectedModule } = useSelector((state) => state.utilsData);
   const [loginInfo, setLoginInfo] = useState({});
   const [internalView, setInternalView] = useState(initialView); // "landing" | "password" | "otp"
   const [userInfo, setUserInfo] = useState(null);
@@ -73,6 +79,7 @@ const AuthModal = ({
   const user = medium === "google" ? userInfo : fbUserInfo;
   const jwt = medium === "google" ? jwtToken : fbJwtToken;
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
   const recaptchaWrapperRef = useRef(null);
   const { mutate, isLoading } = useUpdateUserInfo();
   const { mutate: loginMutation, isLoading: loginIsLoading } = useSignIn();
@@ -101,8 +108,13 @@ const AuthModal = ({
   const { refetch } = useWishListGet({}, false, onSuccessHandler);
   const { refetch: rentalWishlistRefetch } = useGetWishList(onSuccessHandler);
 
-  const handleSuccess = async (value) => {
+  const handleSuccess = async (value, isLoginTransition = true) => {
     localStorage.setItem("token", value);
+    regenerateSessionUuid();
+    resetCheckoutKey();
+    if (isLoginTransition) {
+      queryClient.clear();
+    }
     toast.success(t(loginSuccessFull));
     if (zoneid) {
       if (moduleType === "rental") {
@@ -111,7 +123,16 @@ const AuthModal = ({
         await refetch();
       }
     }
-    await profileRefatch();
+    const profileResult = await profileRefatch();
+    if (profileResult?.data) {
+      dispatch(setUser(profileResult.data?.data));
+    }
+
+    if (router.pathname === "/track-order") {
+      const currentModuleType =
+        selectedModule?.module_type ?? getCurrentModuleType();
+      router.push(`/profile?page=my-orders&module=${currentModuleType}`);
+    }
     handleClose?.();
   };
   const handleRegistrationOnSuccess = (token) => {
@@ -122,7 +143,7 @@ const AuthModal = ({
   const handleUpdateUserInfo = (values) => {
     mutate(values, {
       onSuccess: (res) => {
-        handleSuccess(res?.token);
+        handleSuccess(res?.token, false);
       },
       onError: onErrorResponse,
     });

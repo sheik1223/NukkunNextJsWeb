@@ -10,6 +10,7 @@ export const FoodDetailModalStyle = styled(Box)(({ theme, foodmodal }) => ({
   maxHeight: "100%",
   minHeight: foodmodal ? "320px" : "auto",
   width: "100%",
+  transition: "max-width 0.25s ease, min-height 0.25s ease",
   padding: "0%",
   [theme.breakpoints.up("md")]: {
     padding: "1%",

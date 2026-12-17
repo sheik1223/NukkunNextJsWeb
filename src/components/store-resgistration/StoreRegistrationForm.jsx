@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { setZoneId } from "utils/zoneIdStorage";
 import {
   CustomButton,
   CustomStackFullWidth,
@@ -28,6 +29,7 @@ import useGetZoneList from "api-manage/hooks/react-query/zone-list/zone-list";
 import { ActonButtonsSection } from "components/deliveryman-registration/CustomStylesDeliveryman";
 import BusinessTin from "components/store-resgistration/BusinessTin";
 import { shadows } from "@mui/system";
+import { MOBILE_NAV_QUERY } from "utils/navBreakpoint";
 
 export const generateInitialValues = (languages, allData) => {
   const initialValues = {
@@ -81,7 +83,7 @@ const StoreRegistrationForm = ({ setActiveStep, setFormValues }) => {
   const initialValues = generateInitialValues(configData?.language, allData);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
-  const isBottomMenu = useMediaQuery("(max-width: 1180px)");
+  const isBottomMenu = useMediaQuery(MOBILE_NAV_QUERY);
 
   const RestaurantJoinFormik = useFormik({
     initialValues,
@@ -353,7 +355,7 @@ const StoreRegistrationForm = ({ setActiveStep, setFormValues }) => {
         "currentLatLng",
         JSON.stringify(configData?.default_location)
       );
-      localStorage.setItem("zoneid", zoneData?.data?.zone_id);
+      setZoneId(zoneData?.data?.zone_id);
     }
   }, [configData?.default_location, zoneData?.data]);
 
