@@ -13,7 +13,7 @@ const firebaseConfig = {
   apiKey: "AIzaSyCeDk5dWaHmJja_LfEE5fRlOt54BnOgAy4",
   authDomain: "nukkun-multi-shopping.firebaseapp.com",
   projectId: "nukkun-multi-shopping",
-  storageBucket: "nukkun-multi-shopping.appspot.com",
+  storageBucket: "nukkun-multi-shopping.firebasestorage.app",
   messagingSenderId: "1002039695049",
   appId: "1:1002039695049:web:bc161578a73bef5b6d9f18",
   measurementId: "G-71B3T2PV1C",
